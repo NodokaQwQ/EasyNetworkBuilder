@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.1.1",
+      "hash": "3833f66604238886f882f4f8b1309288954040cc",
+      "image": "docker.io/nodokaqwq/enb@sha256:19a35b5707ab9ecd10e38c8ec319f0562dc696dd8d3768d2ce13352edbbd0d3b",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.1.0"
+      ],
+      "published_at": "2026-11-29T15:29:30.199207Z",
+      "notes": "Head 0.1.1：修复服务管理首次保存授权误发配置读取；托管已有 EasyTier 网络时优先复用发现配置，仅补全缺失项。已有密钥经确认由后端加密复用，不回显；受支持高级段保留为模板，不支持字段只读登记并要求模板审核。保存重新核对发现来源，登记不重启或修改已有实例。设备发现、SSH 与 Node 部署无需托管网络。\n\n仅支持 Head 0.1.0 → 0.1.1；Node 保持 0.1.0，独立宿主机更新器不变。沿用 root 受控单实例 Compose、本地 SQLite、/app/data 单可写 bind 及 restore-data-v1；有停机，失败恢复原镜像与完整停机数据，快照后写入可能丢失。不自动升级线上，不移动 latest。\n\n干净源码构建 Linux/amd64；Head 全仓 race/vet、前端807测试/build及定向ESLint、release4/updater18测试、镜像冒烟通过。隔离真实Compose验证0.1.0升级与注入就绪失败回滚、旧配置保留；发现托管API使用固定CLI假数据验证，不等于跨服务器或生产端到端验收。完整记录见 releases/0.1.1.md。\n"
+    },
+    {
       "version": "0.1.0",
       "hash": "8968ffc28564d2674f4d2712443d490ff8255207",
       "image": "docker.io/nodokaqwq/enb@sha256:4ba07c6f769f587d8f294859416194c5785555320af7db42a488f528acbcbf47",
