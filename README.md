@@ -1,4 +1,8 @@
-# ENB · Easy Network Builder
+<p align="center">
+  <img src="docs/brand/enb-logo.png" alt="ENB Logo" width="128" height="128" />
+</p>
+
+<h1 align="center">ENB · Easy Network Builder</h1>
 
 **自托管的服务器监控、代理节点管理与虚拟内网运维面板。**
 
