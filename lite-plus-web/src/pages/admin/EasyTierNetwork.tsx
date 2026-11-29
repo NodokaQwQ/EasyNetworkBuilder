@@ -8,13 +8,15 @@ import EasyTierAdvanced from "./EasyTierAdvanced";
 
 const HubIcon = materialSymbol("Hub");
 const AddIcon = materialSymbol("Add");
+const RefreshIcon = materialSymbol("Refresh");
 const SettingsIcon = materialSymbol("Settings");
 
-type Network = { revision: number; mode: string; name: string; cidr: string; peers: string[] | null; has_secret: boolean; observer_host_id: string; needs_recovery?: boolean };
+type Network = { revision: number; mode: string; name: string; cidr: string; peers: string[] | null; has_secret: boolean; observer_host_id: string; needs_recovery?: boolean; template_review_required?: boolean };
 type SSH = { address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; has_credentials?: boolean };
 type Host = { id: string; hostname: string; ipv4: string; listen_port: number; rpc_port: number; peer_id: string; state: string; ssh: SSH };
 type HostForm = Omit<Host, "state" | "peer_id"> & { ssh: SSH & { password: string; private_key: string; passphrase: string; sudo_password: string } };
 type NetworkForm = { revision: number; mode: string; name: string; cidr: string; peers: string; secret: string; read_only: boolean; config: string; advanced_template: boolean };
+type DetectedNetwork = { source_revision: string; rpc: string; instance: string; peer_count: number; name: string; cidr: string; peers: string[]; has_secret: boolean; missing: string[]; warnings: string[]; can_deploy: boolean };
 type Check = { confirmation_token: string; directory: string; image: string; ipv4: string; listen_port: number; rpc_port: number; seed: boolean };
 type Job = { id: string; peer_id: string; status: string; stage: string; error: string };
 
@@ -27,12 +29,15 @@ async function mutate(method: string, params: object) {
   return payload.result;
 }
 
-export default function EasyTierNetwork({ onChanged }: { onChanged: () => Promise<void> }) {
+export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = false }: { onChanged: () => Promise<void>; hasDiscoveredNetwork?: boolean }) {
   const { call } = useRPC2Call();
   const [network, setNetwork] = useState<Network>();
   const [hosts, setHosts] = useState<Host[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [networkForm, setNetworkForm] = useState<NetworkForm | null>(null);
+  const [detected, setDetected] = useState<DetectedNetwork>();
+  const [reuseSecret, setReuseSecret] = useState(false);
+  const [enrollmentConfirmed, setEnrollmentConfirmed] = useState(false);
   const [hostForm, setHostForm] = useState<HostForm | null>(null);
   const [authorizedTarget, setAuthorizedTarget] = useState(false);
   const [verified, setVerified] = useState(false);
@@ -65,8 +70,14 @@ export default function EasyTierNetwork({ onChanged }: { onChanged: () => Promis
   async function action(fn: () => Promise<void>) { setBusy(true); setError(""); setMessage(""); try { await fn(); } catch (e) { setError(String(e)); } finally { setBusy(false); } }
   function editNetwork() {
     if (!network) return;
+    setDetected(undefined); setReuseSecret(false); setEnrollmentConfirmed(false);
     setNetworkForm({ revision: network.revision, mode: network.mode || "create", name: network.name || "", cidr: network.cidr || "10.144.144.0/24", peers: (network.peers || []).join("\n"), secret: "", read_only: !!network.name && !network.has_secret, config: "", advanced_template: false });
     setError("");
+  }
+  async function enrollDiscovered() {
+    const d: DetectedNetwork = await call("admin:virtualnet.network.detect", {});
+    setDetected(d); setReuseSecret(d.has_secret && d.can_deploy); setEnrollmentConfirmed(false);
+    setNetworkForm({ revision: network?.revision || 0, mode: "import", name: d.name, cidr: d.cidr, peers: d.peers.join("\n"), secret: "", read_only: !d.can_deploy, config: "", advanced_template: false });
   }
   function editHost(h?: Host) {
     setHostForm({ id: h?.id || "", hostname: h?.hostname || "", ipv4: h?.ipv4 || "", listen_port: h?.listen_port || 11010, rpc_port: h?.rpc_port || 15888, ssh: { address: h?.ssh.address || "", port: h?.ssh.port || 22, username: h?.ssh.username || "root", fingerprint: h?.ssh.fingerprint || "", auth_type: h?.ssh.auth_type || "key", sudo: h?.ssh.sudo || false, password: "", private_key: "", passphrase: "", sudo_password: "" } });
@@ -94,7 +105,8 @@ export default function EasyTierNetwork({ onChanged }: { onChanged: () => Promis
     <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
       <HubIcon />
       <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700 }}>EasyTier 网络</Typography>
-      <Button variant="outlined" startIcon={<SettingsIcon />} disabled={blocked || !network} onClick={editNetwork}>{network?.name ? "网络配置 / 连接入口" : "创建 / 导入网络"}</Button>
+      {!network?.name && hasDiscoveredNetwork && <Button variant="contained" startIcon={<HubIcon />} disabled={blocked || !network} onClick={() => void action(enrollDiscovered)}>托管已发现网络</Button>}
+      <Button variant="outlined" startIcon={<SettingsIcon />} disabled={blocked || !network} onClick={editNetwork}>{network?.name ? "网络配置 / 连接入口" : "手动创建 / 导入其他配置"}</Button>
       <Button variant="contained" startIcon={<AddIcon />} disabled={blocked || !network?.has_secret} onClick={() => editHost()}>添加服务器</Button>
     </Stack>
     <Alert severity="info">仅管理一个网络。创建、导入不会修改已有 EasyTier；新服务器使用独立 SSH 管理地址。部署 EasyTier 与部署 ENB Node 分开进行。Docker 安装、防火墙放行、已有实例接管和 TOML 更新需在高级维护中单独预检确认。</Alert>
@@ -110,7 +122,8 @@ export default function EasyTierNetwork({ onChanged }: { onChanged: () => Promis
         {network.observer_host_id && <Button size="small" variant="outlined" disabled={blocked} onClick={() => setSelection("rpc")}>切回原有 Head RPC</Button>}
       </Stack>
       {!network.has_secret && <Alert severity="warning">只读模式继续使用原 RPC 发现；添加成员需补充真实网络密钥。RPC 可访问不代表拥有入网凭据。</Alert>}
-    </> : <Typography color="text.secondary">尚未创建或导入网络，原有设备发现和 Node 功能仍可使用。</Typography>}
+      {network.template_review_required && <Alert severity="warning">发现配置包含不支持的字段；请先在高级维护中核对并保存受支持模板，再补充密钥以启用部署。</Alert>}
+    </> : <Typography color="text.secondary">{hasDiscoveredNetwork ? "已发现现有网络，尚未托管组网配置。无需重新导入即可使用下方设备与 Node 管理；托管时优先复用已发现配置，仅补全缺失项。" : "尚未托管组网配置；原有设备发现和 Node 功能不要求导入网络。"}</Typography>}
     {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
     {hosts.map(h => <Paper key={h.id} variant="outlined" sx={{ p: 2, borderRadius: "12px", bgcolor: "background.paper" }}><Stack spacing={1.25}>
       <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
@@ -139,25 +152,34 @@ export default function EasyTierNetwork({ onChanged }: { onChanged: () => Promis
     {network?.name && <EasyTierAdvanced network={network} hosts={hosts} onChanged={async () => { await refresh(); await onChanged(); }} />}
 
     <Dialog open={!!networkForm} onClose={() => !busy && setNetworkForm(null)} maxWidth="sm" fullWidth>
-      <DialogTitle>{network?.name ? "单一网络配置" : "创建 / 导入 EasyTier 网络"}</DialogTitle>
+      <DialogTitle>{detected ? "托管已发现网络 · 补全配置" : network?.name ? "单一网络配置" : "创建 / 导入 EasyTier 网络"}</DialogTitle>
       <DialogContent><Stack spacing={2.5} sx={dialogStyles}>
-        <Alert severity="warning">仅支持基础共享密钥组网。网络身份与地址范围保存后不可替换；不轮换已有密钥，不修改已部署成员。连接入口变更仅用于后续部署。</Alert>
+        <Alert severity="warning">仅支持共享密钥组网；受支持的高级配置会保留为后续部署模板。此处网络身份与地址范围保存后不可替换；不轮换已有密钥，不修改已部署成员。连接入口变更仅用于后续部署。</Alert>
         {error && <Alert severity="error">{error}</Alert>}
+        {detected && <>
+          <Alert severity="info" action={<Button color="inherit" size="small" startIcon={<RefreshIcon />} disabled={busy} onClick={() => void action(enrollDiscovered)}>重新探测</Button>}>复用当前发现来源：{detected.rpc} · {detected.instance || "默认实例"} · {detected.peer_count} 台设备。只填写尚未读取到的信息；实例名不作为网络名，设备 IP 不猜测网段，RPC 地址不作为入网入口。保存仅建立托管记录，不修改或重启现有实例。</Alert>
+          <Typography variant="body2">待补全：{detected.missing.filter(key => detected.can_deploy || key !== "secret").map(key => ({ name: "共享网络名称", cidr: "IPv4 网段", peers: "可达连接入口", secret: "网络密钥（可选择只读）" })[key]).join("、") || "无；请核对已识别信息"}</Typography>
+          {detected.warnings.map(w => <Alert key={w} severity="warning">{w}</Alert>)}
+          {detected.has_secret && detected.can_deploy && <FormControlLabel control={<Checkbox checked={reuseSecret} disabled={networkForm?.read_only} onChange={(_, v) => { setReuseSecret(v); if (v) setNetworkForm(current => current ? { ...current, secret: "" } : null); }} />} label="复用发现来源中的现有网络密钥（不显示明文，不生成新密钥）" />}
+        </>}
         {networkForm && <>
-          <TextField size="small" select label="方式" value={networkForm.mode} disabled={!!network?.name} onChange={e => setNetworkForm({ ...networkForm, mode: e.target.value, config: "" })}><MenuItem value="create">创建新网络</MenuItem><MenuItem value="import">导入已有网络</MenuItem></TextField>
-          <TextField size="small" label="网络名称（必须与已有网络一致）" value={networkForm.name} disabled={!!network?.name} onChange={e => setNetworkForm({ ...networkForm, name: e.target.value })} />
-          <TextField size="small" label="虚拟 IPv4 地址段" value={networkForm.cidr} disabled={!!network?.name} onChange={e => setNetworkForm({ ...networkForm, cidr: e.target.value })} helperText="使用私有地址段或 100.64.0.0/10 范围；成员手动指定地址。" />
-          {!network?.has_secret && <TextField size="small" type="password" autoComplete="new-password" label={networkForm.mode === "create" ? "网络密钥（留空随机生成并加密保存）" : "已有网络密钥"} value={networkForm.secret} onChange={e => setNetworkForm({ ...networkForm, secret: e.target.value })} />}
+          {!detected && <TextField size="small" select label="方式" value={networkForm.mode} disabled={!!network?.name} onChange={e => setNetworkForm({ ...networkForm, mode: e.target.value, config: "" })}><MenuItem value="create">创建新网络</MenuItem><MenuItem value="import">导入已有网络</MenuItem></TextField>}
+          <TextField size="small" label="网络名称（必须与已有网络一致）" value={networkForm.name} disabled={!!network?.name || !!detected?.name} onChange={e => setNetworkForm({ ...networkForm, name: e.target.value })} helperText={detected?.name ? "已从当前实例配置读取" : undefined} />
+          <TextField size="small" label="虚拟 IPv4 地址段" value={networkForm.cidr} disabled={!!network?.name || !!detected?.cidr} onChange={e => setNetworkForm({ ...networkForm, cidr: e.target.value })} helperText={detected?.cidr ? "已从明确报告的 IPv4 前缀读取；不根据单个设备地址猜测" : "使用私有地址段或 100.64.0.0/10 范围；缺失时请按现有配置核实。"} />
+          {!network?.has_secret && !reuseSecret && detected?.can_deploy !== false && !network?.template_review_required && !networkForm.read_only && <TextField size="small" type="password" autoComplete="new-password" label={networkForm.mode === "create" ? "网络密钥（留空随机生成并加密保存）" : "已有网络密钥"} value={networkForm.secret} onChange={e => setNetworkForm({ ...networkForm, secret: e.target.value })} />}
           <TextField size="small" multiline minRows={3} label="连接入口（每行一个 tcp:// 或 udp://host:port）" value={networkForm.peers} onChange={e => setNetworkForm({ ...networkForm, peers: e.target.value })} helperText="新网络先部署首台服务器，再把其可达地址添加为入口。不会自动放行云安全组或防火墙。" />
-          {!network?.name && networkForm.mode === "import" && <>
-            <FormControlLabel control={<Checkbox checked={networkForm.read_only} onChange={(_, v) => setNetworkForm({ ...networkForm, read_only: v })} />} label="只读导入（没有网络密钥，不允许部署成员）" />
+          {!network?.has_secret && networkForm.mode === "import" && <>
+            <FormControlLabel control={<Checkbox checked={networkForm.read_only} disabled={detected?.can_deploy === false || network?.template_review_required} onChange={(_, v) => { setNetworkForm({ ...networkForm, read_only: v, secret: v ? "" : networkForm.secret }); if (v) setReuseSecret(false); }} />} label="仅登记为只读（不保存密钥，不允许部署新成员）" />
+            {!detected && !network?.name && <>
             <TextField size="small" multiline minRows={4} label="可选：粘贴 EasyTier TOML" value={networkForm.config} onChange={e => setNetworkForm({ ...networkForm, config: e.target.value })} helperText={networkForm.advanced_template ? "保留受支持的 ACL、路由和 flags 为后续部署模板；本机身份、地址和监听由规划覆盖。不支持路径、日志和安全模式凭据。" : "只提取网络身份和 peer；本机名称、地址和监听不复用。含 ACL、路由、安全模式等高级配置将拒绝导入，不静默降级。"} />
             <FormControlLabel control={<Checkbox checked={networkForm.advanced_template} onChange={(_,v) => setNetworkForm({ ...networkForm, advanced_template: v })} />} label="高级模板导入：我理解 ACL／路由配置可能导致断网，并确认保留支持的高级段落" />
             <Button variant="outlined" component="label">导入 TOML 文件<input hidden type="file" accept=".toml,text/plain" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (file.size > 65536) { setError("配置文件不能超过 64 KiB"); return; } void file.text().then(config => setNetworkForm(current => current ? { ...current, config } : null)).catch(e => setError(String(e))); }} /></Button>
+            </>}
           </>}
+          {detected && <FormControlLabel control={<Checkbox checked={enrollmentConfirmed} onChange={(_, v) => setEnrollmentConfirmed(v)} />} label="我已核对当前网络身份、地址范围及入口，确认登记托管；不改动现有实例" />}
         </>}
       </Stack></DialogContent>
-      <DialogActions><Button disabled={busy} onClick={() => setNetworkForm(null)}>取消</Button><Button variant="contained" disabled={busy} onClick={() => networkForm && void action(async () => { await mutate("admin:virtualnet.network.save", { ...networkForm, peers: networkForm.peers.split("\n").map(p => p.trim()).filter(Boolean) }); setNetworkForm(null); await refresh(); })}>保存网络</Button></DialogActions>
+      <DialogActions><Button disabled={busy} onClick={() => setNetworkForm(null)}>取消</Button><Button variant="contained" disabled={busy || !!detected && (!enrollmentConfirmed || !networkForm?.name.trim() || !networkForm?.cidr.trim() || !networkForm.read_only && (!networkForm.peers.trim() || !reuseSecret && !networkForm.secret))} onClick={() => networkForm && void action(async () => { await mutate("admin:virtualnet.network.save", { ...networkForm, name: networkForm.name.trim(), cidr: networkForm.cidr.trim(), secret: networkForm.read_only ? "" : networkForm.secret, reuse_discovery: !!detected, discovery_revision: detected?.source_revision, confirmed_discovery: enrollmentConfirmed, use_discovered_secret: !!detected && reuseSecret && !networkForm.read_only, peers: networkForm.peers.split("\n").map(p => p.trim()).filter(Boolean) }); setNetworkForm(null); await refresh(); await onChanged(); })}>{detected ? "确认托管网络" : "保存网络"}</Button></DialogActions>
     </Dialog>
 
     <Dialog open={!!hostForm} onClose={() => !busy && setHostForm(null)} maxWidth="sm" fullWidth>

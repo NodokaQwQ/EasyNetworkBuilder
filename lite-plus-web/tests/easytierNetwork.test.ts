@@ -50,3 +50,19 @@ test("seed readiness is not reported as verified inter-host connectivity", () =>
   assert.match(source, /setSelection\(h\)/);
   assert.match(source, /confirmed: true.*await onChanged\(\)/);
 });
+
+test("existing discovery offers enrollment with only missing fields, not a full reimport", () => {
+  assert.match(page, /hasDiscoveredNetwork=\{!!discovery\?\.peers\.length\}/);
+  assert.match(page, /无需导入网络/);
+  assert.match(source, /托管已发现网络/);
+  assert.match(source, /admin:virtualnet\.network\.detect/);
+  assert.match(source, /name: d\.name, cidr: d\.cidr, peers: d\.peers\.join/);
+  assert.match(source, /setReuseSecret\(d\.has_secret && d\.can_deploy\)/);
+  assert.match(source, /待补全/);
+  assert.match(source, /use_discovered_secret:/);
+  assert.match(source, /confirmed_discovery: enrollmentConfirmed/);
+  assert.match(source, /discovery_revision: detected\?\.source_revision/);
+  assert.match(source, /template_review_required/);
+  assert.match(source, /!enrollmentConfirmed/);
+  assert.doesNotMatch(source.slice(source.indexOf("async function enrollDiscovered"), source.indexOf("function editHost")), /10\.144\.144\.0\/24/);
+});

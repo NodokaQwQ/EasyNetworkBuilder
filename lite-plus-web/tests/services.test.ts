@@ -32,3 +32,12 @@ test("service messages share keys and explain web-only protection", () => {
   assert.match(serviceMessages.zh.boundary, /不限制.*SSH/);
   assert.match(serviceMessages.en.boundary, /CLI access is unchanged/);
 });
+test("saving host authorization does not read a service before permission exists", () => {
+  const source = readFileSync("src/pages/admin/services/index.tsx", "utf8");
+  const confirmation = source.slice(source.indexOf('let digest = "";'), source.indexOf("const result = await operate(pending.action"));
+  assert.match(confirmation, /pending\.action !== "policy"/);
+  assert.match(confirmation, /pending\.action !== "release"/);
+  assert.match(confirmation, /operate\("read"/);
+  const backend = readFileSync("../lite-plus/web/rpc/jsonrpc/services.go", "utf8");
+  assert.ok(backend.indexOf('if in.Action == "policy"') < backend.indexOf("virtualnet.ServiceDialProfile"));
+});

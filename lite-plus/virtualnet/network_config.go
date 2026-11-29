@@ -190,7 +190,7 @@ func SaveNetworkTemplate(db *gorm.DB, revision uint64, text string) error {
 	if err != nil {
 		return errors.New("could not encrypt template")
 	}
-	r := db.Model(&Network{}).Where("id = 1 AND revision = ?", revision).Updates(map[string]any{"template": sealed, "revision": revision + 1})
+	r := db.Model(&Network{}).Where("id = 1 AND revision = ?", revision).Updates(map[string]any{"template": sealed, "template_review_required": false, "revision": revision + 1})
 	if r.Error != nil || r.RowsAffected != 1 {
 		return errors.New("could not save template; reload network")
 	}

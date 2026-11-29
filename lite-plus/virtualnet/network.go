@@ -22,34 +22,40 @@ import (
 // Network is deliberately a singleton. Identity replacement, key rotation and
 // multiple overlays are not supported by the first managed-network implementation.
 type Network struct {
-	ID             uint      `json:"-" gorm:"primaryKey"`
-	Revision       uint64    `json:"revision"`
-	Mode           string    `json:"mode"`
-	Name           string    `json:"name"`
-	CIDR           string    `json:"cidr"`
-	Peers          []string  `json:"peers" gorm:"serializer:json"`
-	Secret         string    `json:"-"`
-	Template       string    `json:"-" gorm:"type:longtext"`
-	HasTemplate    bool      `json:"has_template" gorm:"-"`
-	Recovery       string    `json:"-" gorm:"type:longtext"`
-	NeedsRecovery  bool      `json:"needs_recovery" gorm:"-"`
-	HasSecret      bool      `json:"has_secret" gorm:"-"`
-	ObserverHostID string    `json:"observer_host_id"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID                     uint      `json:"-" gorm:"primaryKey"`
+	Revision               uint64    `json:"revision"`
+	Mode                   string    `json:"mode"`
+	Name                   string    `json:"name"`
+	CIDR                   string    `json:"cidr"`
+	Peers                  []string  `json:"peers" gorm:"serializer:json"`
+	Secret                 string    `json:"-"`
+	Template               string    `json:"-" gorm:"type:longtext"`
+	HasTemplate            bool      `json:"has_template" gorm:"-"`
+	Recovery               string    `json:"-" gorm:"type:longtext"`
+	NeedsRecovery          bool      `json:"needs_recovery" gorm:"-"`
+	HasSecret              bool      `json:"has_secret" gorm:"-"`
+	TemplateReviewRequired bool      `json:"template_review_required"`
+	ObserverHostID         string    `json:"observer_host_id"`
+	UpdatedAt              time.Time `json:"updated_at"`
 }
 
 func (Network) TableName() string { return "enb_virtualnet_network" }
 
 type NetworkInput struct {
-	Revision         uint64   `json:"revision"`
-	Mode             string   `json:"mode"`
-	Name             string   `json:"name"`
-	CIDR             string   `json:"cidr"`
-	Peers            []string `json:"peers"`
-	Secret           string   `json:"secret"`
-	ReadOnly         bool     `json:"read_only"`
-	Config           string   `json:"config"`
-	AdvancedTemplate bool     `json:"advanced_template"`
+	Revision               uint64   `json:"revision"`
+	Mode                   string   `json:"mode"`
+	Name                   string   `json:"name"`
+	CIDR                   string   `json:"cidr"`
+	Peers                  []string `json:"peers"`
+	Secret                 string   `json:"secret"`
+	ReadOnly               bool     `json:"read_only"`
+	Config                 string   `json:"config"`
+	AdvancedTemplate       bool     `json:"advanced_template"`
+	ReuseDiscovery         bool     `json:"reuse_discovery"`
+	ConfirmedDiscovery     bool     `json:"confirmed_discovery"`
+	UseDiscoveredSecret    bool     `json:"use_discovered_secret"`
+	DiscoveryRevision      string   `json:"discovery_revision"`
+	templateReviewRequired bool
 }
 
 func LoadNetwork(db *gorm.DB) (Network, error) {
@@ -151,6 +157,10 @@ func SaveNetwork(db *gorm.DB, in NetworkInput) (Network, error) {
 	if err := importNetworkConfig(&in); err != nil {
 		return Network{}, err
 	}
+	// A TOML import must not restore credentials after read-only was selected.
+	if in.ReadOnly {
+		in.Secret = ""
+	}
 	in.Name = strings.TrimSpace(in.Name)
 	prefix, err := netip.ParsePrefix(in.CIDR)
 	privateRange := false
@@ -185,6 +195,7 @@ func SaveNetwork(db *gorm.DB, in NetworkInput) (Network, error) {
 			return errors.New("resolve the pending identity recovery before editing network settings")
 		}
 		template := old.Template
+		reviewRequired := old.TemplateReviewRequired || in.templateReviewRequired
 		if in.AdvancedTemplate && in.Config != "" {
 			doc, err := DecodeNetworkTOML(in.Config)
 			if err != nil {
@@ -199,6 +210,10 @@ func SaveNetwork(db *gorm.DB, in NetworkInput) (Network, error) {
 			if err != nil {
 				return errors.New("could not encrypt imported template")
 			}
+			reviewRequired = false
+		}
+		if reviewRequired && in.Secret != "" {
+			return errors.New("review and save a supported template before adding deployment credentials")
 		}
 		if old.ID != 0 && (old.Name != in.Name || old.CIDR != in.CIDR || old.Mode != in.Mode || in.Secret != "" && old.Secret != "") {
 			return errors.New("network identity, address range and existing secret cannot be replaced; this panel manages one network")
@@ -221,6 +236,7 @@ func SaveNetwork(db *gorm.DB, in NetworkInput) (Network, error) {
 			return errors.New("provide a network secret or explicitly import as read only")
 		}
 		saved = Network{ID: 1, Revision: old.Revision + 1, Mode: in.Mode, Name: in.Name, CIDR: prefix.String(), Peers: in.Peers, Secret: secret, Template: template, ObserverHostID: old.ObserverHostID}
+		saved.TemplateReviewRequired = reviewRequired
 		if err := tx.Save(&saved).Error; err != nil {
 			return errors.New("could not save EasyTier network")
 		}

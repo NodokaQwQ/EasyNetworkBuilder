@@ -18,6 +18,7 @@ import (
 
 func init() {
 	reg("virtualnet.network", virtualnetNetwork, "Read the single managed EasyTier network without secrets")
+	reg("virtualnet.network.detect", virtualnetNetworkDetect, "Read safe enrollment defaults from the existing discovery source without exposing secrets")
 	reg("virtualnet.network.save", virtualnetNetworkSave, "Create/import one EasyTier network; never modify an existing remote service")
 	reg("virtualnet.network.hosts", virtualnetNetworkHosts, "List bootstrap hosts and redacted SSH credentials")
 	reg("virtualnet.network.fingerprint", virtualnetNetworkFingerprint, "Probe an explicitly authorized remote bootstrap host without credentials")
@@ -48,6 +49,17 @@ func virtualnetNetwork(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.Js
 	return n, nil
 }
 
+func virtualnetNetworkDetect(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if e := denyAPIKey(ctx); e != nil {
+		return nil, e
+	}
+	d, err := virtualnet.DetectNetwork(ctx)
+	if err != nil {
+		return nil, virtualnetError(err)
+	}
+	return d, nil
+}
+
 func virtualnetNetworkSave(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	if e := denyAPIKey(ctx); e != nil {
 		return nil, e
@@ -60,7 +72,13 @@ func virtualnetNetworkSave(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 	if req.BindParams(&in) != nil {
 		return nil, virtualnetError(errors.New("invalid network request"))
 	}
-	n, err := virtualnet.SaveNetwork(dbcore.GetDBInstance(), in)
+	var n virtualnet.Network
+	var err error
+	if in.ReuseDiscovery {
+		n, err = virtualnet.SaveDiscoveredNetwork(ctx, dbcore.GetDBInstance(), in)
+	} else {
+		n, err = virtualnet.SaveNetwork(dbcore.GetDBInstance(), in)
+	}
 	if err != nil {
 		return nil, virtualnetError(err)
 	}

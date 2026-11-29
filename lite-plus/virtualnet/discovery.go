@@ -70,12 +70,19 @@ func Discover(ctx context.Context) (Discovery, error) {
 			return d, err
 		}
 	}
+	d, _, err := discoverRPC(ctx)
+	return d, err
+}
+
+// Raw verbose output stays server-side; only explicit network enrollment may
+// reuse its configuration, never the public device-discovery response.
+func discoverRPC(ctx context.Context) (Discovery, []byte, error) {
 	portal := os.Getenv("ENB_EASYTIER_RPC")
 	instance := os.Getenv("ENB_EASYTIER_INSTANCE")
 	if DiscoverySettings != nil {
 		s, err := DiscoverySettings()
 		if err != nil {
-			return Discovery{}, err
+			return Discovery{}, nil, err
 		}
 		if s.EasyTierRPC != "" {
 			portal = s.EasyTierRPC
@@ -83,10 +90,10 @@ func Discover(ctx context.Context) (Discovery, error) {
 		}
 	}
 	if portal == "" {
-		return Discovery{}, errors.New("configure ENB_EASYTIER_RPC to enable EasyTier discovery")
+		return Discovery{}, nil, errors.New("configure ENB_EASYTIER_RPC to enable EasyTier discovery")
 	}
 	if _, _, err := net.SplitHostPort(portal); err != nil {
-		return Discovery{}, errors.New("invalid EasyTier RPC address")
+		return Discovery{}, nil, errors.New("invalid EasyTier RPC address")
 	}
 	bin := os.Getenv("ENB_EASYTIER_CLI")
 	if bin == "" {
@@ -104,13 +111,13 @@ func Discover(ctx context.Context) (Discovery, error) {
 	cmd.Stdout = out
 	cmd.Stderr = io.Discard
 	if err := cmd.Run(); err != nil {
-		return Discovery{}, errors.New("EasyTier CLI query failed; check binary version, RPC access and instance selection")
+		return Discovery{}, nil, errors.New("EasyTier CLI query failed; check binary version, RPC access and instance selection")
 	}
 	peers, err := ParseRoutes(out.Bytes())
 	if err != nil {
-		return Discovery{}, err
+		return Discovery{}, nil, err
 	}
-	return Discovery{RPC: portal, Instance: instance, ReadOnly: true, Peers: peers}, nil
+	return Discovery{RPC: portal, Instance: instance, ReadOnly: true, Peers: peers}, out.Bytes(), nil
 }
 
 // Decode only an allowlist. In particular node_info.config and network secrets never leave this function.

@@ -115,8 +115,8 @@ export default function VirtualNetwork() {
         <Button variant="outlined" startIcon={<RefreshIcon />} disabled={busy} onClick={() => void action(refresh)}>{t("virtualnet.refresh")}</Button>
       </Stack>
     </Stack>
-    <EasyTierNetwork onChanged={refresh} />
-    <Alert severity="info">设备发现为只读；EasyTier 创建 / 导入和服务器接入请使用上方网络管理。已有设备的 ENB Node 部署与组网部署相互独立。</Alert>
+    <EasyTierNetwork onChanged={refresh} hasDiscoveredNetwork={!!discovery?.peers.length} />
+    <Alert severity="info">已发现设备可直接配置 SSH 和部署 Node，无需导入网络。需要托管组网时，可在上方复用当前发现配置并补全缺失信息；不会自动接管或修改已有 EasyTier。</Alert>
     <Alert severity="info">{t("virtualnet.deletion_notice")}</Alert>
     {!settings && <Alert severity="warning">{t("virtualnet.load_failed")}</Alert>}
     {settings && !settings.control_url && <Alert severity="warning" action={<Button color="inherit" onClick={() => setSettingsForm({ ...settings })}>{t("virtualnet.deployment_settings")}</Button>}>{t("virtualnet.control_missing")}</Alert>}
