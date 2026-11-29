@@ -3397,7 +3397,7 @@ function GenerateCommandButton({ node, settings, initiallyOpen = false, onClose 
                   <Text size="1" color="gray">
                     {t(
                       "admin.nodeTable.monthRotateHint",
-                      "流量重置时间按厂商账单填写，Lite-Plus 会换算到北京时间才重置。",
+                      "流量重置时间按厂商账单填写，EasyNetworkBuilder 会换算到北京时间才重置。",
                     )}
                   </Text>
                 </Flex>
@@ -3924,7 +3924,7 @@ function EditButton({ node, initiallyOpen = false, onClose }: { node: NodeDetail
               <p className="text-sm leading-6 text-muted-foreground">
                 {t(
                   "admin.nodeEdit.trafficResetDay_description",
-                  "0 表示关闭；1-31 为每月重置日。流量重置时间按厂商账单填写，Lite-Plus 会换算到北京时间才重置。存量数据为北京时间 0:00。保存后同步到 Agent。",
+                  "0 表示关闭；1-31 为每月重置日。流量重置时间按厂商账单填写，EasyNetworkBuilder 会换算到北京时间才重置。存量数据为北京时间 0:00。保存后同步到 Agent。",
                 )}
               </p>
             </div>
@@ -3972,7 +3972,7 @@ function EditButton({ node, initiallyOpen = false, onClose }: { node: NodeDetail
                 e.currentTarget.value = formatBytes(traffic_limit);
               }}
             ></SettingCardShortTextInput>
-            <div className="mt-5 border-t border-gray-200 pt-4 dark:border-gray-700">
+            <div className="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
               <SettingCardShortTextInput
                 aria-label={t("admin.nodeEdit.trafficResetAllowance")}
                 bordless

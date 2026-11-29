@@ -160,7 +160,14 @@ function QrPanel({
       </Stack>
       {src ? (
         <Box sx={{ display: "flex", justifyContent: "center" }}>
-          <Box sx={{ bgcolor: "#fff", p: 0.75, borderRadius: 1 }}>
+          <Box
+            sx={{
+              bgcolor: "#FFFFFF",
+              p: 0.75,
+              borderRadius: "12px",
+              border: "1px solid var(--md-sys-color-outline-variant, #C5C3D5)",
+            }}
+          >
             <Box component="img" src={src} alt={label} sx={{ width: 220, height: 220, display: "block" }} />
           </Box>
         </Box>
@@ -188,8 +195,8 @@ function MetaChips({ protocol, transport, security, name }: { protocol: string; 
           label={protocol}
           sx={{
             ...chipSx,
-            bgcolor: (theme) => (theme.palette.mode === "dark" ? "rgba(59, 130, 246, 0.18)" : "#E8F4FD"),
-            color: (theme) => (theme.palette.mode === "dark" ? "#93C5FD" : "#1565C0"),
+            bgcolor: "var(--md-sys-color-secondary-container, #E0DEF2)",
+            color: "var(--md-sys-color-on-secondary-container, #1D1B37)",
           }}
         />
       ) : null}
@@ -199,8 +206,8 @@ function MetaChips({ protocol, transport, security, name }: { protocol: string; 
           label={transport}
           sx={{
             ...chipSx,
-            bgcolor: (theme) => (theme.palette.mode === "dark" ? "rgba(245, 158, 11, 0.18)" : "#FFF6D8"),
-            color: (theme) => (theme.palette.mode === "dark" ? "#FCD34D" : "#B45309"),
+            bgcolor: "var(--ops-color-warning-container, #FEF3C7)",
+            color: "var(--ops-color-on-warning-container, #92400E)",
           }}
         />
       ) : null}
@@ -210,8 +217,8 @@ function MetaChips({ protocol, transport, security, name }: { protocol: string; 
           label={security}
           sx={{
             ...chipSx,
-            bgcolor: (theme) => (theme.palette.mode === "dark" ? "rgba(139, 92, 246, 0.2)" : "#F3E8FF"),
-            color: (theme) => (theme.palette.mode === "dark" ? "#C4B5FD" : "#7C3AED"),
+            bgcolor: "var(--md-sys-color-tertiary-container, #FAE8FF)",
+            color: "var(--md-sys-color-on-tertiary-container, #701A75)",
           }}
         />
       ) : null}

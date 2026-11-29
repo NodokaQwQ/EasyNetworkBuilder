@@ -1,6 +1,6 @@
 # EasyTier 接入与受管 Node 部署
 
-ENB 读取已有 EasyTier 实例发现设备，不创建或修改组网。不要直接套用示例覆盖现有网络服务。
+ENB 保留已有 EasyTier RPC 发现和 Node 部署；新增源码支持**单一网络**创建/导入、SSH 部署新 EasyTier 成员和 SSH 观测点。新增流程与版本/验收边界见 [单一网络管理](NETWORK.md)，不自动接管或覆盖现有网络服务。
 
 ## Head 接入
 

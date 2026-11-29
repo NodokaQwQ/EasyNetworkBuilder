@@ -89,6 +89,7 @@ type webAppManifestIcon struct {
 
 var (
 	documentTitlePattern         = regexp.MustCompile(`(?is)<title(?:\s[^>]*)?>.*?</title\s*>`)
+	descriptionMetaPattern       = regexp.MustCompile(`(?is)<meta\s+[^>]*name\s*=\s*["']description["'][^>]*>`)
 	appleApplicationTitlePattern = regexp.MustCompile(`(?is)<meta\s+[^>]*name\s*=\s*["']apple-mobile-web-app-title["'][^>]*>`)
 	applicationIconPattern       = regexp.MustCompile(`(?is)<link\s+[^>]*rel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>`)
 	appleTouchIconPattern        = regexp.MustCompile(`(?is)<link\s+[^>]*rel\s*=\s*["']apple-touch-icon["'][^>]*>`)
@@ -281,8 +282,8 @@ func renderWebAppManifest(siteName, description string) webAppManifest {
 		StartURL:        "/",
 		Scope:           "/",
 		Display:         "standalone",
-		BackgroundColor: "#ffffff",
-		ThemeColor:      "#2563eb",
+		BackgroundColor: "#F9F8FC",
+		ThemeColor:      "#5845FF",
 		Orientation:     "portrait-primary",
 		Icons: []webAppManifestIcon{{
 			Src:     "/favicon.ico",
@@ -293,14 +294,19 @@ func renderWebAppManifest(siteName, description string) webAppManifest {
 	}
 }
 
-func injectSiteDescription(html, description string) string {
-	for _, placeholder := range []string{
-		config.DefaultSiteDescription,
-		"A simple server monitor tool.",
-	} {
-		html = strings.ReplaceAll(html, placeholder, description)
+func injectSiteDescription(htmlStr, description string) string {
+	description = strings.TrimSpace(description)
+	if description == "" {
+		description = config.DefaultSiteDescription
 	}
-	return html
+	metaTag := `<meta name="description" content="` + html.EscapeString(description) + `" />`
+	if location := descriptionMetaPattern.FindStringIndex(htmlStr); location != nil {
+		return htmlStr[:location[0]] + metaTag + htmlStr[location[1]:]
+	}
+	if location := headClosePattern.FindStringIndex(htmlStr); location != nil {
+		return htmlStr[:location[0]] + metaTag + htmlStr[location[0]:]
+	}
+	return htmlStr
 }
 
 func init() {

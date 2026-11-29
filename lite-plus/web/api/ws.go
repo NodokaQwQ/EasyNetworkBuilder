@@ -16,13 +16,18 @@ import (
 	"github.com/nuomiiiii/lite/database/dbcore"
 	"github.com/nuomiiiii/lite/database/models"
 	"github.com/nuomiiiii/lite/database/trafficledger"
+	"github.com/nuomiiiii/lite/pkg/config"
 	v2 "github.com/nuomiiiii/lite/protocol/v2"
 	agent_runtime "github.com/nuomiiiii/lite/web/agent"
 	"golang.org/x/sync/singleflight"
 	"gorm.io/gorm"
 )
 
-const wsClientsSnapshotTTL = 500 * time.Millisecond
+const (
+	wsClientsSnapshotTTL             = 500 * time.Millisecond
+	maxPublicClientsWSMessageBytes   = 4096
+	publicClientsWSIdleTimeout       = 2 * time.Minute
+)
 
 type wsClientsSnapshotKey struct {
 	db       *gorm.DB
@@ -212,20 +217,47 @@ func GetClients(c *gin.Context) {
 		return
 	}
 	defer conn.Close()
+	conn.SetReadLimit(maxPublicClientsWSMessageBytes)
 
 	// 初始化用户信息
 	session, _ := c.Cookie("session_token")
-	isLogin := false
-	if _, err = accounts.GetUserBySession(session); err == nil {
-		isLogin = true
+	authHeader := c.GetHeader("Authorization")
+	userUUID := ""
+	wasUserLogin := false
+	wasAPIKeyLogin := false
+	if isApiKeyValid(authHeader) {
+		wasAPIKeyLogin = true
+	} else if session != "" {
+		if user, err := accounts.GetUserBySession(session); err == nil && user.UUID != "" {
+			userUUID = user.UUID
+			wasUserLogin = true
+		}
 	}
 	group := strings.TrimSpace(c.Query("group"))
 
 	// 请求
 	for {
+		_ = conn.SetReadDeadline(time.Now().Add(publicClientsWSIdleTimeout))
 		_, data, err := conn.ReadMessage()
 		if err != nil {
 			return
+		}
+		isLogin := false
+		switch {
+		case wasAPIKeyLogin:
+			if !isApiKeyValid(authHeader) {
+				return
+			}
+			isLogin = true
+		case wasUserLogin:
+			if !accounts.SessionStillValid(userUUID, session) {
+				return
+			}
+			isLogin = true
+		default:
+			if privateSite, _ := config.GetAs[bool](config.PrivateSiteKey, false); privateSite && !hasTempAccess(c) {
+				return
+			}
 		}
 		message := string(data)
 

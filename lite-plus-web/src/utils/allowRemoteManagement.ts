@@ -21,6 +21,7 @@ export function isMCPManagementPath(pathname: string): boolean {
 export function isRemoteManagementPath(pathname: string): boolean {
   const path = pathname.replace(/\/$/, "") || "/";
   return (
+    path === "/admin/services" ||
     path === "/admin/exec" ||
     path === "/admin/remote-management/schedules" ||
     path.startsWith("/admin/remote-management/schedules/") ||

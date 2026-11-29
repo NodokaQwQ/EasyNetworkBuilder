@@ -62,6 +62,7 @@ test("keeps the admin navigation in the intended groups", () => {
       "/admin/notification/center",
       "/admin/monitoring",
       "/admin/nodemgt",
+      "/admin/services",
       "/admin/remote-management",
       "/admin/notifications",
       "/admin/appearance",

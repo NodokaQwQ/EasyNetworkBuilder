@@ -106,8 +106,8 @@ export function useAdminShell() {
     });
     const release = {
       tag_name: "2.2.3",
-      name: "Lite-Plus 2.2.3",
-      html_url: "https://github.com/nuomiiiii/Lite-Plus/releases/tag/2.2.3",
+      name: "EasyNetworkBuilder 2.2.3",
+      html_url: "https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/2.2.3",
       published_at: new Date().toISOString(),
       body: [
         "<!-- lite-version-hash: b2c3d4e -->",
@@ -115,7 +115,7 @@ export function useAdminShell() {
         "## 重要提示",
         "",
         "> [!IMPORTANT]",
-        "> Lite-Plus 2.3.0 版本 目前仍处于管理页面UI焕新阶段，更新会较为频繁，如果不是追新党，可以静待2.3.1 版本更新",
+        "> EasyNetworkBuilder 版本更新说明本地预览。",
         "",
         "## 主要更新",
         "",
@@ -140,13 +140,13 @@ export function useAdminShell() {
         "Linux 一键安装：",
         "",
         "```",
-        "curl -fsSL https://raw.githubusercontent.com/nuomiiiii/Lite-Plus/main/install-lite.sh -o install-lite.sh && chmod +x install-lite.sh && sudo ./install-lite.sh",
+        "docker compose pull && docker compose up -d",
         "```",
         "",
         "Docker：",
         "",
         "```",
-        "docker run -d --name lite -p 28777:28777 ghcr.io/nuomiiiii/lite-plus:latest",
+        "docker pull docker.io/nodokaqwq/enb:latest",
         "```",
         "",
         "预览填充段落，用来把说明撑出滚动条：",
@@ -545,5 +545,14 @@ export function useAdminShell() {
 export function logout() {
   clearStoredRemoteGrant();
   clearAdminNodeLiveDataCache();
-  window.open("/api/logout", "_self");
+  void fetch("/api/logout", { method: "POST" })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Logout failed (${response.status})`);
+      }
+      window.location.assign("/");
+    })
+    .catch(() => {
+      toast.error("退出登录失败，请重试");
+    });
 }

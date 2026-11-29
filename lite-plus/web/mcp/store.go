@@ -412,7 +412,7 @@ func pruneUnusedMCPClients(db *gorm.DB, now time.Time) error {
 	if !db.Migrator().HasTable(&models.MCPClient{}) {
 		return nil
 	}
-	stale := now.Add(-24 * time.Hour)
+	stale := now.Add(-15 * time.Minute)
 	return db.Exec(`
 		DELETE FROM mcp_clients
 		WHERE created_at < ?

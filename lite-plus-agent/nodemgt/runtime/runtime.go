@@ -23,24 +23,28 @@ import (
 )
 
 type Runtime struct {
-	opMu          sync.Mutex
-	mu            sync.Mutex
-	dir           string
-	certs         *certstore.Store
-	geo           *geostore.Store
-	cores         []coreadapter.Core
-	users         []coreadapter.UserSpec
-	denied        map[string]struct{}
-	expiredDenied map[string]struct{}
-	quotaDenied   map[string]struct{}
-	usageSync     map[string]*userUsageSync
-	lastSnap      json.RawMessage
-	ops           opLog
-	quota         *quota.Ledger
-	cancel        context.CancelFunc
-	result        func(method string, params any)
-	sender        func(method string, params any) error
-	geoBusy       atomic.Bool
+	opMu               sync.Mutex
+	mu                 sync.Mutex
+	dir                string
+	certs              *certstore.Store
+	geo                *geostore.Store
+	cores              []coreadapter.Core
+	users              []coreadapter.UserSpec
+	denied             map[string]struct{}
+	expiredDenied      map[string]struct{}
+	quotaDenied        map[string]struct{}
+	usageSync          map[string]*userUsageSync
+	lastSnap           json.RawMessage
+	ops                opLog
+	quota              *quota.Ledger
+	cancel             context.CancelFunc
+	result             func(method string, params any)
+	sender             func(method string, params any) error
+	geoBusy            atomic.Bool
+	coreSelections     map[string]coreSelection // guarded by opMu
+	coreUpdateBusy     atomic.Bool
+	coreUpdatesEnabled atomic.Bool
+	installCore func(context.Context,string,string,string)(string,error) // optional installer for isolated tests
 }
 
 type sentUsageBatch struct {
@@ -144,6 +148,10 @@ func Start(configFile string, result func(method string, params any)) (*Runtime,
 		cancel:        cancel,
 		result:        result,
 	}
+	if err := rt.initCores(); err != nil {
+		cancel()
+		return nil, err
+	}
 	global = rt
 	log.Printf("Lite-Plus Agent cores: xray %s linked=%v; sing-box %s linked=%v",
 		coreadapter.XrayVersion, rt.cores[0].Linked(),
@@ -185,8 +193,13 @@ func Current() *Runtime { return global }
 
 func (r *Runtime) SetSender(fn func(method string, params any) error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.sender = fn
+	r.mu.Unlock()
+	// Report only once a real transport has been attached, not from Start's
+	// background loop (which may also be used by offline tools/tests).
+	r.opMu.Lock()
+	r.reportCoresLocked()
+	r.opMu.Unlock()
 }
 
 func (r *Runtime) loop(ctx context.Context) {
@@ -194,6 +207,10 @@ func (r *Runtime) loop(ctx context.Context) {
 	usageTick := time.NewTicker(15 * time.Second)
 	certTick := time.NewTicker(time.Minute)
 	geoTick := time.NewTicker(12 * time.Hour)
+	coreTick := time.NewTicker(6 * time.Hour)
+	coreReportTick := time.NewTicker(time.Minute)
+	defer coreTick.Stop()
+	defer coreReportTick.Stop()
 	defer expireTick.Stop()
 	defer usageTick.Stop()
 	defer certTick.Stop()
@@ -210,6 +227,12 @@ func (r *Runtime) loop(ctx context.Context) {
 			r.reloadRenewedFileCerts()
 		case <-geoTick.C:
 			r.refreshGeo(ctx)
+		case <-coreTick.C:
+			r.checkCoreUpdates()
+		case <-coreReportTick.C:
+			r.opMu.Lock()
+			r.reportCoresLocked()
+			r.opMu.Unlock()
 		}
 	}
 }
@@ -241,6 +264,14 @@ func (r *Runtime) HandleControl(params any, eventID string) bool {
 	}
 	status, lastErr, fp := "applied", "", ""
 	switch cmd.Kind {
+	case "coreConfigure":
+		if err := r.configureCore(cmd.Payload, cmd.OperationID); err != nil {
+			status, lastErr = "failed", err.Error()
+		}
+		r.reportCoresLocked()
+	case "coreCheck":
+		r.checkCoreUpdates()
+		r.reportCoresLocked()
 	case "needCSR":
 		var p struct {
 			Domain   string   `json:"domain"`

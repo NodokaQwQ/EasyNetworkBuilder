@@ -1,7 +1,7 @@
 {
-  "name": "Lite-Plus",
-  "short_name": "Lite",
-  "description": "Lite-Plus丨更适合MJJ的养老探针",
+  "name": "EasyNetworkBuilder",
+  "short_name": "ENB",
+  "description": "EasyNetworkBuilder — EasyTier Mesh 组网、代理内核与多节点运维控制台",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F9F8FC",

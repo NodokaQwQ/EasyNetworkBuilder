@@ -75,7 +75,7 @@ export default function ThemePreviewImage({
         className="km-theme-preview-fallback"
         data-visible={status === "error" ? "true" : "false"}
       >
-        <ImageIcon size={iconSize} className="text-gray-400" />
+        <ImageIcon size={iconSize} className="text-[var(--md-sys-color-on-surface-variant)]" />
         {fallbackLabel ? (
           <Text size="1" color="gray" align="center">
             {fallbackLabel}

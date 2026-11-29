@@ -69,7 +69,7 @@ const PriceTags = ({
       {ip4 && (
         <Badge size="1" variant="soft" className="text-sm" color="green">
           <label className="flex justify-center items-center gap-1 text-xs">
-            <div className="border-2 rounded-4xl border-green-500"></div>
+            <div className="border-2 rounded-4xl border-[var(--ops-color-healthy)]"></div>
             V4
           </label>
         </Badge>
@@ -78,7 +78,7 @@ const PriceTags = ({
       {ip6 && (
         <Badge size="1" variant="soft" className="text-sm" color="green">
           <label className="flex justify-center items-center gap-1 text-xs">
-            <div className="border-2 rounded-4xl border-green-500"></div>
+            <div className="border-2 rounded-4xl border-[var(--ops-color-healthy)]"></div>
             V6
           </label>
         </Badge>

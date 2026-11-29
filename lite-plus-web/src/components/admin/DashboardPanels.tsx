@@ -157,7 +157,7 @@ export function SummaryPanel({
         </Box>
       </div>
       <div className="mt-2 flex min-w-0 items-baseline gap-1">
-        <div className="min-w-0 text-2xl font-bold tabular-nums text-foreground">{value}</div>
+        <div className="min-w-0 font-mono text-2xl font-bold tabular-nums text-foreground">{value}</div>
         {valueAside ? (
           <span className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground">（{valueAside}）</span>
         ) : null}
@@ -685,13 +685,13 @@ export function LatencyPanel({
       ) : charts ? (
         <div className="grid grid-cols-1 gap-4 @min-[44rem]:grid-cols-2">
           {/* Left Line Chart: Average Latency (ms) */}
-          <div className="min-w-0 rounded-xl bg-[var(--gray-a2)] p-2.5">
+          <div className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--md-sys-color-surface-container-low)] p-2.5">
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <span className="size-2 rounded-full" style={{ background: CHART_COLORS.inbound }} />
                 {t("admin_dashboard.average_latency")} (ms)
               </span>
-              <span className="font-semibold tabular-nums text-muted-foreground">
+              <span className="font-mono font-semibold tabular-nums text-muted-foreground">
                 {charts.latency.average.toFixed(2)} ms
               </span>
             </div>
@@ -700,7 +700,7 @@ export function LatencyPanel({
               className="h-[132px] w-full aspect-auto"
             >
               <LineChart data={points} margin={{ top: 4, right: 6, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={36} />
                 <YAxis
                   width={44}
@@ -711,7 +711,7 @@ export function LatencyPanel({
                 />
                 <Tooltip
                   content={({ active, payload, label }) => active && payload?.length ? (
-                    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="text-muted-foreground">{label}</div>
                       <div className="mt-1 font-medium tabular-nums" style={{ color: CHART_COLORS.inbound }}>
                         {t("admin_dashboard.average_latency")}: {Number(payload[0]?.value ?? 0).toFixed(2)} ms
@@ -733,13 +733,13 @@ export function LatencyPanel({
           </div>
 
           {/* Right Line Chart: Packet Loss Rate (%) */}
-          <div className="min-w-0 rounded-xl bg-[var(--gray-a2)] p-2.5">
+          <div className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--md-sys-color-surface-container-low)] p-2.5">
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <span className="size-2 rounded-full" style={{ background: CHART_COLORS.outbound }} />
                 {t("admin_dashboard.average_packet_loss")} (%)
               </span>
-              <span className="font-semibold tabular-nums text-muted-foreground">
+              <span className="font-mono font-semibold tabular-nums text-muted-foreground">
                 {averageLoss.toFixed(2)}%
               </span>
             </div>
@@ -748,7 +748,7 @@ export function LatencyPanel({
               className="h-[132px] w-full aspect-auto"
             >
               <LineChart data={points} margin={{ top: 4, right: 6, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={36} />
                 <YAxis
                   width={40}
@@ -759,7 +759,7 @@ export function LatencyPanel({
                 />
                 <Tooltip
                   content={({ active, payload, label }) => active && payload?.length ? (
-                    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="text-muted-foreground">{label}</div>
                       <div className="mt-1 font-medium tabular-nums" style={{ color: CHART_COLORS.outbound }}>
                         {t("admin_dashboard.average_packet_loss")}: {Number(payload[0]?.value ?? 0).toFixed(2)}%
@@ -1319,7 +1319,7 @@ export function TrafficTrendPanel({
             className="min-h-[220px] w-full flex-1 aspect-auto"
           >
             <LineChart data={projected.rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={28} />
               <YAxis
                 tickLine={false}
@@ -1343,7 +1343,7 @@ export function TrafficTrendPanel({
                     .sort((a, b) => b.val - a.val);
 
                   return (
-                    <div className="max-h-72 min-w-[205px] overflow-y-auto rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="max-h-72 min-w-[205px] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="mb-1.5 flex items-center justify-between gap-3 border-b border-[var(--gray-a5)] pb-1">
                         <span className="text-muted-foreground">{label}</span>
                         <span className="font-semibold tabular-nums text-foreground">

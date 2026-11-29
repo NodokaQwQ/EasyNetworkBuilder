@@ -5,6 +5,10 @@ import (
 	"encoding/json"
 )
 
+// MaxBatchSize caps the number of JSON-RPC requests accepted in a single batch
+// to prevent memory/CPU amplification from unbounded batch arrays.
+const MaxBatchSize = 32
+
 // ParseRequest 解析单个 JSON-RPC 请求。返回请求与错误（解析层面）。
 
 // ParseRequests 解析单个或批量 JSON-RPC 请求。返回请求切片与错误（解析层面），
@@ -32,6 +36,9 @@ func ParseRequests(data []byte) ([]*JsonRpcRequest, *JsonRpcError) {
 		}
 		if len(arr) == 0 {
 			return nil, &JsonRpcError{Code: InvalidRequest, Message: "empty batch"}
+		}
+		if len(arr) > MaxBatchSize {
+			return nil, &JsonRpcError{Code: InvalidRequest, Message: "batch size exceeds limit"}
 		}
 		res := make([]*JsonRpcRequest, 0, len(arr))
 		for i := range arr {

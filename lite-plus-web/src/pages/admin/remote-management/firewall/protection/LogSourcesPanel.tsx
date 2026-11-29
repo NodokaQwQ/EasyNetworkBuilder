@@ -83,7 +83,7 @@ export default function LogSourcesPanel({ sources, stats, policies, disabled, bu
       </Stack></AdminListFiltersBar>
     {!sources.length ? <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 2.5 }}>
-        <Box sx={{ display: "flex", p: 1.25, borderRadius: "12px", bgcolor: "var(--md-sys-color-primary-container, #DFDBFF)", color: "var(--md-sys-color-on-primary-container, #10085E)" }}><File size={24} /></Box>
+        <Box sx={{ display: "flex", p: 1.25, borderRadius: "12px", bgcolor: "var(--md-sys-color-secondary-container, #E0DEF2)", color: "var(--md-sys-color-on-secondary-container, #1D1B37)" }}><File size={24} /></Box>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{text("sources_empty_title")}</Typography>
           <Typography variant="body2" color="text.secondary">{text("sources_intro")}</Typography>

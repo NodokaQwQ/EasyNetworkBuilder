@@ -185,6 +185,6 @@ test("logout clears stored remote grants", () => {
     "utf8",
   );
   const clear = shellSource.indexOf("clearStoredRemoteGrant()");
-  const logoutNav = shellSource.indexOf('window.open("/api/logout", "_self")');
-  assert.ok(clear >= 0 && logoutNav > clear);
+  const logoutReq = shellSource.indexOf('fetch("/api/logout", { method: "POST" })');
+  assert.ok(clear >= 0 && logoutReq > clear);
 });

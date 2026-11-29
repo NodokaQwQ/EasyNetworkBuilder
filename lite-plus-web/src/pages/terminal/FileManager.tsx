@@ -902,7 +902,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
             onChange={(event) => setPathInput(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && void load(pathInput)}
             slotProps={{ input: { disableUnderline: true } }}
-            sx={{ minWidth: 0, flex: 1, "& .MuiInputBase-input": { py: 0, fontSize: 12, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" } }}
+            sx={{ minWidth: 0, flex: 1, "& .MuiInputBase-input": { py: 0, fontSize: 12, fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)" } }}
           />
         </div>
       </div>

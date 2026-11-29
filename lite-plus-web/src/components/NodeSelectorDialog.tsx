@@ -75,7 +75,7 @@ const NodeSelectorDialog: React.FC<NodeSelectorDialogProps> = ({
         <Dialog.Title>{title || t("common.select")}</Dialog.Title>
         <Flex direction="column" gap="4">
           <Flex justify="between" align="center" gap="2">
-            <label className="text-sm text-gray-600">
+            <label className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
               {t("common.selected_total", {
                 count: temp.length,
                 total: totalCount,

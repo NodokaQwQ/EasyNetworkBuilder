@@ -1,6 +1,7 @@
 package connection
 
 import (
+	"io"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -63,6 +64,9 @@ func (sc *SafeConn) Close() error {
 }
 func (sc *SafeConn) ReadMessage() (int, []byte, error) {
 	return sc.conn.ReadMessage()
+}
+func (sc *SafeConn) NextReader() (int, io.Reader, error) {
+	return sc.conn.NextReader()
 }
 func (sc *SafeConn) ReadJSON(v interface{}) error {
 	return sc.conn.ReadJSON(v)

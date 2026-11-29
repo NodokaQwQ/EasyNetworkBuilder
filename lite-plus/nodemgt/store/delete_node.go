@@ -109,6 +109,7 @@ func deleteNodeTx(tx *gorm.DB, nodeUUID string) error {
 	if err := deleteWhere(tx, &models.NodeProfile{}, "node_uuid = ?", nodeUUID); err != nil {
 		return err
 	}
+	if err := deleteWhere(tx, &models.CoreProfile{}, "node_uuid = ?", nodeUUID); err != nil { return err }
 	return deleteWhere(tx, &models.ControlCommand{}, "node_uuid = ?", nodeUUID)
 }
 
@@ -152,6 +153,7 @@ func purgeMissingNodesTx(tx *gorm.DB) error {
 		&models.Certificate{},
 		&models.ControlCommand{},
 		&models.NodeProfile{},
+		&models.CoreProfile{},
 		&models.UserIP{},
 	} {
 		if err := add(model); err != nil {

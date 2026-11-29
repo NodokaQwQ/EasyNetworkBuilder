@@ -95,6 +95,11 @@
       ]
     },
     {
+      "labelKey": "services.title",
+      "path": "/admin/services",
+      "icon": "Layers3"
+    },
+    {
       "labelKey": "navigation.remote_management",
       "path": "/admin/remote-management",
       "icon": "Terminal",

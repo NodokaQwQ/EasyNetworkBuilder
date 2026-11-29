@@ -43,7 +43,12 @@ import {
   Shield,
 } from "@/components/admin/muiIcons";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
-import { uploadArchive } from "@/utils/archiveUpload";
+import {
+  ArchiveUploadError,
+  cancelArchiveUpload,
+  mergeArchiveUpload,
+  uploadArchive,
+} from "@/utils/archiveUpload";
 import {
   createCompletedUploadState,
   createProcessingUploadState,
@@ -92,8 +97,13 @@ export default function SiteSettings() {
     });
   };
 
-  const downloadBackup = async (scope: "full" | "config") => {
-    const response = await fetch(`/api/admin/download/backup?scope=${scope}`);
+  const downloadBackup = async (scope: "full" | "config", twoFactorCode?: string) => {
+    const payload = twoFactorCode?.trim() ? { "2fa_code": twoFactorCode.trim() } : {};
+    const response = await fetch(`/api/admin/download/backup?scope=${scope}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
     if (!response.ok) {
       const body = await response.text();
       let message = body || `HTTP ${response.status}`;
@@ -975,7 +985,7 @@ function CustomPanel({
             }
             sx={{
               ...settingsFieldSx,
-              "& textarea": { whiteSpace: "pre-wrap", fontSize: 12, fontFamily: "Consolas, monospace", lineHeight: 1.8 },
+              "& textarea": { whiteSpace: "pre-wrap", fontSize: 12, fontFamily: "var(--font-mono)", lineHeight: 1.8 },
             }}
           />
         </>
@@ -1113,7 +1123,7 @@ function FaviconPanel({
           <Typography sx={{ fontSize: 12, lineHeight: 1.8, color: "text.secondary", textAlign: "center" }}>
             {t(
               "settings.site.reset_favicon_hint",
-              "当前自定义图标将被替换为 Lite-Plus 默认图标。之后可以重新上传。",
+              "当前自定义图标将被替换为 EasyNetworkBuilder 默认图标。之后可以重新上传。",
             )}
           </Typography>
         </Stack>
@@ -1159,11 +1169,16 @@ function BackupPanel({
 }: {
   open: boolean;
   onClose: () => void;
-  downloadBackup: (scope: "full" | "config") => Promise<void>;
+  downloadBackup: (scope: "full" | "config", twoFactorCode?: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<"menu" | "restore">("menu");
   const [downloading, setDownloading] = useState<"full" | "config" | "">("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [needTwoFactor, setNeedTwoFactor] = useState(false);
+  const [pendingUploadID, setPendingUploadID] = useState("");
+  const [mergingPending, setMergingPending] = useState(false);
+  const pendingUploadIDRef = useRef("");
   const [restoreState, setRestoreState] = useState<UploadProgressState | null>(null);
   const restoreController = useRef<AbortController | null>(null);
   const restoreStateRef = useRef<UploadProgressState | null>(null);
@@ -1183,13 +1198,26 @@ function BackupPanel({
 
   useEffect(() => {
     if (open) return;
+    if (pendingUploadIDRef.current) {
+      void cancelArchiveUpload("/api/admin/upload", pendingUploadIDRef.current);
+      pendingUploadIDRef.current = "";
+    }
+    setPendingUploadID("");
+    setMergingPending(false);
     setMode("menu");
     setDownloading("");
+    setTwoFactorCode("");
+    setNeedTwoFactor(false);
     if (!restoreStateRef.current || restoreStateRef.current.canCancel) {
       setRestoreState(null);
       restoreStateRef.current = null;
     }
   }, [open]);
+
+  const isTwoFactorError = (reason: unknown) => {
+    const msg = reason instanceof Error ? reason.message : String(reason || "");
+    return /2fa/i.test(msg);
+  };
 
   const setTracked = (state: UploadProgressState | null) => {
     restoreStateRef.current = state;
@@ -1201,6 +1229,11 @@ function BackupPanel({
       toast.error(t("theme.invalid_file_type", "仅支持 .zip 文件"));
       return;
     }
+    if (pendingUploadIDRef.current) {
+      void cancelArchiveUpload("/api/admin/upload", pendingUploadIDRef.current);
+      pendingUploadIDRef.current = "";
+      setPendingUploadID("");
+    }
     const controller = new AbortController();
     restoreController.current = controller;
     try {
@@ -1209,12 +1242,16 @@ function BackupPanel({
         purpose: "backup",
         file,
         signal: controller.signal,
+        mergeAuth: twoFactorCode.trim() ? { "2fa_code": twoFactorCode.trim() } : undefined,
+        keepSessionOnAuthError: true,
         onStateChange: (state) => {
           const nextState =
             state.stage === "merging" ? createProcessingUploadState(state) : state;
           setTracked(withUploadProgressCopy(nextState, restoreCopy));
         },
       });
+      setTwoFactorCode("");
+      setNeedTwoFactor(false);
       setTracked(
         withUploadProgressCopy(
           createCompletedUploadState(restoreStateRef.current),
@@ -1225,12 +1262,51 @@ function BackupPanel({
       if (reason instanceof DOMException && reason.name === "AbortError") {
         setTracked(null);
       } else {
+        if (reason instanceof ArchiveUploadError && reason.status === 401 && reason.uploadID) {
+          pendingUploadIDRef.current = reason.uploadID;
+          setPendingUploadID(reason.uploadID);
+          setNeedTwoFactor(true);
+          setTracked(null);
+        } else if (isTwoFactorError(reason)) {
+          setNeedTwoFactor(true);
+          setTracked(null);
+        }
         toast.error(
           reason instanceof Error ? reason.message : t("settings.site.backup_restore_error"),
         );
       }
     } finally {
       restoreController.current = null;
+    }
+  };
+
+  const confirmPendingBackupRestore = async () => {
+    const uploadID = pendingUploadIDRef.current;
+    const code = twoFactorCode.trim();
+    if (!uploadID || !code) return;
+    setMergingPending(true);
+    try {
+      await mergeArchiveUpload({
+        basePath: "/api/admin/upload",
+        uploadID,
+        mergeAuth: { "2fa_code": code },
+      });
+      pendingUploadIDRef.current = "";
+      setPendingUploadID("");
+      setTwoFactorCode("");
+      setNeedTwoFactor(false);
+      setTracked(
+        withUploadProgressCopy(
+          createCompletedUploadState(restoreStateRef.current),
+          restoreCopy,
+        ),
+      );
+    } catch (reason) {
+      toast.error(
+        reason instanceof Error ? reason.message : t("settings.site.backup_restore_error"),
+      );
+    } finally {
+      setMergingPending(false);
     }
   };
 
@@ -1344,12 +1420,48 @@ function BackupPanel({
               if (file) void uploadBackup(file);
             }}
           />
+          {needTwoFactor ? (
+            <Stack direction="row" spacing={1} sx={{ mt: 1.5, alignItems: "center" }}>
+              <TextField
+                fullWidth
+                size="small"
+                label={t("account.two_factor_code", "两步验证码 (2FA)")}
+                placeholder="000000"
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value)}
+                sx={settingsFieldSx}
+              />
+              {pendingUploadID ? (
+                <SettingsTextButton
+                  disabled={mergingPending || !twoFactorCode.trim()}
+                  onClick={() => void confirmPendingBackupRestore()}
+                >
+                  {mergingPending ? (
+                    <CircularProgress size={14} />
+                  ) : (
+                    t("common.confirm", "确认恢复")
+                  )}
+                </SettingsTextButton>
+              ) : null}
+            </Stack>
+          ) : null}
           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
             {t("settings.site.zip_only", "仅支持 ZIP 备份。选择文件后即开始上传与恢复。")}
           </Typography>
         </>
       ) : (
         <>
+          {needTwoFactor ? (
+            <TextField
+              fullWidth
+              size="small"
+              label={t("account.two_factor_code", "两步验证码 (2FA)")}
+              placeholder="000000"
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value)}
+              sx={{ ...settingsFieldSx, mb: 1.5 }}
+            />
+          ) : null}
           <SettingsDetailRow
             icon={<Folder size={21} />}
             title={t("settings.site.backup_full", "完整备份")}
@@ -1360,7 +1472,11 @@ function BackupPanel({
                 onClick={async () => {
                   setDownloading("full");
                   try {
-                    await downloadBackup("full");
+                    await downloadBackup("full", twoFactorCode);
+                    setTwoFactorCode("");
+                    setNeedTwoFactor(false);
+                  } catch (reason) {
+                    if (isTwoFactorError(reason)) setNeedTwoFactor(true);
                   } finally {
                     setDownloading("");
                   }
@@ -1383,7 +1499,11 @@ function BackupPanel({
                 onClick={async () => {
                   setDownloading("config");
                   try {
-                    await downloadBackup("config");
+                    await downloadBackup("config", twoFactorCode);
+                    setTwoFactorCode("");
+                    setNeedTwoFactor(false);
+                  } catch (reason) {
+                    if (isTwoFactorError(reason)) setNeedTwoFactor(true);
                   } finally {
                     setDownloading("");
                   }

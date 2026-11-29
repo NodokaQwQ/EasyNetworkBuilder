@@ -246,10 +246,21 @@ func publicGetRecordsByUUID(ctx context.Context, req *rpc.JsonRpcRequest) (any, 
 	return response, nil
 }
 
-func publicGetPublicPingTasks(_ context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+func publicGetPublicPingTasks(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	pingTasks, err := tasks.GetAllPingTasks()
 	if err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, err.Error(), nil)
+	}
+	isLogin := isLoginFromCtx(ctx)
+	hidden := map[string]bool{}
+	if !isLogin {
+		var hiddenClients []models.Client
+		if err := dbcore.GetDBInstance().Select("uuid").Where("hidden = ?", true).Find(&hiddenClients).Error; err != nil {
+			return nil, rpc.MakeError(rpc.InternalError, "failed to resolve visible clients", nil)
+		}
+		for _, cli := range hiddenClients {
+			hidden[cli.UUID] = true
+		}
 	}
 	type publicPingTask struct {
 		Id        uint     `json:"id"`
@@ -260,17 +271,30 @@ func publicGetPublicPingTasks(_ context.Context, _ *rpc.JsonRpcRequest) (any, *r
 		Interval  int      `json:"interval"`
 		Weight    int      `json:"weight"`
 	}
-	out := make([]publicPingTask, len(pingTasks))
-	for i, task := range pingTasks {
-		out[i] = publicPingTask{
+	out := make([]publicPingTask, 0, len(pingTasks))
+	for _, task := range pingTasks {
+		visibleClients := task.Clients
+		if !isLogin && len(hidden) > 0 && len(task.Clients) > 0 {
+			filtered := make([]string, 0, len(task.Clients))
+			for _, uuid := range task.Clients {
+				if !hidden[uuid] {
+					filtered = append(filtered, uuid)
+				}
+			}
+			if len(filtered) == 0 {
+				continue
+			}
+			visibleClients = filtered
+		}
+		out = append(out, publicPingTask{
 			Id:        task.Id,
 			Name:      task.Name,
-			Clients:   task.Clients,
+			Clients:   visibleClients,
 			DefaultOn: task.DefaultOn,
 			Type:      task.Type,
 			Interval:  task.Interval,
 			Weight:    task.Weight,
-		}
+		})
 	}
 	return out, nil
 }

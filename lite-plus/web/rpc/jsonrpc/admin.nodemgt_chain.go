@@ -21,6 +21,9 @@ func nodemgtChainList(_ context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 }
 
 func nodemgtChainUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if err := denyAPIKey(ctx); err != nil {
+		return nil, err
+	}
 	var p struct {
 		ID                string   `json:"id"`
 		Name              string   `json:"name"`
@@ -63,6 +66,9 @@ func nodemgtChainUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc
 }
 
 func nodemgtChainDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if err := denyAPIKey(ctx); err != nil {
+		return nil, err
+	}
 	var p struct {
 		ID string `json:"id"`
 	}

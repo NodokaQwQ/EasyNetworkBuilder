@@ -3,6 +3,7 @@
 package firewall
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -327,7 +328,7 @@ func (b linuxBackend) dumpHost() ([]byte, error) {
 	case v2.FirewallBackendNFT:
 		out, err := runCmd(dumpTimeout, "nft", "list", "ruleset")
 		if err != nil {
-			return nil, nil
+			return nil, fmt.Errorf("nft list ruleset: %w", err)
 		}
 		return append([]byte(nftHostMark), out...), nil
 	case v2.FirewallBackendIptables:

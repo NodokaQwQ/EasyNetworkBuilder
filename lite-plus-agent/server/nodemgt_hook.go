@@ -26,6 +26,7 @@ func StartNodemgtRuntime(configFile string) {
 		}
 		return nil
 	})
+	rt.EnableCoreUpdates()
 }
 
 func nodemgtRuntimeHandle() func(any, string) bool {

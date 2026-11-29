@@ -639,7 +639,7 @@ export default function NodeUsageStats({
               mt: 2,
               height: 8,
               borderRadius: 99,
-              bgcolor: "var(--md-sys-color-primary-container, #DFDBFF)",
+              bgcolor: "var(--md-sys-color-secondary-container, #E0DEF2)",
               "& .MuiLinearProgress-bar": { bgcolor: CHART_COLORS.inbound, borderRadius: 99 },
             }}
           />
@@ -735,13 +735,13 @@ export default function NodeUsageStats({
           {points.length ? (
           <ChartContainer config={{ cpu: { label: "CPU", color: CHART_COLORS.cpu } }} className="h-[180px] w-full aspect-auto">
             <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={28} />
               <YAxis hide domain={[0, 100]} />
               <Tooltip
                 content={({ active, payload, label }) =>
                   active && payload?.length ? (
-                    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="text-muted-foreground">{label}</div>
                       <div className="mt-1 font-medium">{Number(payload[0]?.value ?? 0).toFixed(1)}%</div>
                     </div>
@@ -760,13 +760,13 @@ export default function NodeUsageStats({
           <ChartContainer config={{ mem: { label: "Mem", color: CHART_COLORS.memory } }} className="h-[180px] w-full aspect-auto">
             <AreaChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs><ChartGradient id={`${gradientId}-mem`} color={CHART_COLORS.memory} /></defs>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={28} />
               <YAxis hide domain={[0, 100]} />
               <Tooltip
                 content={({ active, payload, label }) =>
                   active && payload?.length ? (
-                    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="text-muted-foreground">{label}</div>
                       <div className="mt-1 font-medium">{Number(payload[0]?.value ?? 0).toFixed(1)}%</div>
                     </div>
@@ -785,13 +785,13 @@ export default function NodeUsageStats({
           <ChartContainer config={{ disk: { label: "Disk", color: CHART_COLORS.disk } }} className="h-[180px] w-full aspect-auto">
             <AreaChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs><ChartGradient id={`${gradientId}-disk`} color={CHART_COLORS.disk} /></defs>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={28} />
               <YAxis hide domain={[0, 100]} />
               <Tooltip
                 content={({ active, payload, label }) =>
                   active && payload?.length ? (
-                    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="text-muted-foreground">{label}</div>
                       <div className="mt-1 font-medium">{Number(payload[0]?.value ?? 0).toFixed(1)}%</div>
                     </div>
@@ -816,13 +816,13 @@ export default function NodeUsageStats({
                 <ChartGradient id={`${gradientId}-in`} color={CHART_COLORS.inbound} />
                 <ChartGradient id={`${gradientId}-out`} color={CHART_COLORS.outbound} />
               </defs>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={28} />
               <YAxis hide />
               <Tooltip
                 content={({ active, payload, label }) =>
                   active && payload?.length ? (
-                    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="text-muted-foreground">{label}</div>
                       {payload.map((item) => (
                         <div key={String(item.dataKey)} className="mt-1 font-medium" style={{ color: item.color }}>
@@ -865,7 +865,7 @@ export default function NodeUsageStats({
           className="h-[200px] w-full aspect-auto [&_.recharts-wrapper]:overflow-visible [&_.recharts-surface]:overflow-visible"
         >
           <BarChart data={daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
             <YAxis
               tickLine={false}
@@ -878,7 +878,7 @@ export default function NodeUsageStats({
             <Tooltip
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
-                  <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                     <div className="text-muted-foreground">{label}</div>
                     {payload.map((item) => (
                       <div key={String(item.dataKey)} className="mt-1 font-medium" style={{ color: item.color }}>

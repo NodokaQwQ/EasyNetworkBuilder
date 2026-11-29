@@ -1,6 +1,8 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
+import { serviceMessages } from "@/pages/admin/services/messages";
+import { coreMessages } from "@/pages/admin/nodemgt/coreMessages";
 import {
   ADMIN_UI_LANGUAGES,
   LANGUAGE_STORAGE_KEY,
@@ -28,7 +30,7 @@ export async function loadUiLocale(language: string) {
   const lng = resolveUiLanguage(language);
   let pending = localeLoads.get(lng);
   if (!pending) {
-    pending = localeLoaders[lng]().then((mod) => mod.default);
+    pending = localeLoaders[lng]().then((mod) => ({ ...mod.default, services: lng.startsWith("zh") ? serviceMessages.zh : serviceMessages.en, proxyCores: lng.startsWith("zh") ? coreMessages.zh : coreMessages.en }));
     localeLoads.set(lng, pending);
   }
   const data = await pending;

@@ -13,6 +13,8 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Plus, Server, X } from "@/components/admin/muiIcons";
 import { toast } from "sonner";
@@ -35,6 +37,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { LiveDataResponse, Record as LiveRecord } from "@/types/LiveData";
 import RemoteSession, { type ConnectionState, type RemoteNode } from "./RemoteSession";
+import { defaultWorkspaceTarget, workspaceCanOpen, type WorkspaceTarget, type HostCall } from "./workspaceTarget";
 import { getRemoteLaunchTarget } from "@/utils/remoteLaunch";
 import { createRandomId } from "@/utils/randomId";
 import {
@@ -70,6 +73,7 @@ import "./Terminal.css";
 type RemoteTab = {
   id: string;
   uuid: string;
+  target: WorkspaceTarget;
 };
 
 const maxTabs = 16;
@@ -313,6 +317,7 @@ function TerminalWorkspaceInner() {
   const [pickerSide, setPickerSide] = useState<PickerOrigin>("right");
   const [sessionSheetOpen, setSessionSheetOpen] = useState(false);
   const [pickerUUID, setPickerUUID] = useState("");
+  const [pickerTarget, setPickerTarget] = useState<WorkspaceTarget>(defaultWorkspaceTarget);
   const [live, setLive] = useState<Record<string, LiveRecord>>({});
   const [online, setOnline] = useState<Set<string>>(new Set());
   const [connectionByTab, setConnectionByTab] = useState<Record<string, ConnectionState>>({});
@@ -372,7 +377,7 @@ function TerminalWorkspaceInner() {
     };
   }, [compact, workspaceEntered]);
 
-  const addTab = useCallback((uuid: string) => {
+  const addTab = useCallback((uuid: string, target: WorkspaceTarget = defaultWorkspaceTarget) => {
     if (!uuid) return;
     if (!isRemoteGrantLive(grantRef.current, grantExpiresAtRef.current)) {
       setReauthOpen(true);
@@ -382,7 +387,7 @@ function TerminalWorkspaceInner() {
       toast.error(t("terminal.session.max_tabs", { count: maxTabs }));
       return;
     }
-    const tab = { id: createRandomId(), uuid };
+    const tab = { id: createRandomId(), uuid, target };
     setTabs((current) => [...current, tab]);
     setActiveID(tab.id);
   }, [t, tabs.length]);
@@ -544,6 +549,7 @@ function TerminalWorkspaceInner() {
   const createRemoteSession = useCallback((uuid: string, signal?: AbortSignal) => {
     let outcome: Promise<{ session_id: string; browser_ticket: string }>;
     const queued = sessionQueue.current.catch(() => undefined).then(async () => {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       const grant = grantRef.current;
       if (!grant) {
         handleGrantRejected();
@@ -554,7 +560,9 @@ function TerminalWorkspaceInner() {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({ uuid, grant, page_id: pageIDRef.current }),
-        signal,
+        // Keep the rotation response even when the tab closes mid-request.
+        // RemoteSession releases the resulting lease after disposal.
+        signal: AbortSignal.timeout(60000),
       });
       const payload = await response.json().catch(() => ({}));
       const rotated = captureRotatedRemoteGrant(payload);
@@ -594,6 +602,42 @@ function TerminalWorkspaceInner() {
       return { ...current, [tabId]: state };
     });
   }, []);
+
+  // Host and Agent sessions share one rotating grant. Serialize ALL consumers;
+  // mutating SSH requests are never automatically retried or replayed over WS.
+  const callHost = useCallback<HostCall>((uuid, operation, params = {}, signal) => {
+    const queued = sessionQueue.current.catch(() => undefined).then(async () => {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (!isRemoteGrantLive(grantRef.current, grantExpiresAtRef.current)) {
+        handleGrantRejected(); throw new Error(t("terminal.session.errors.grant_required"));
+      }
+      const response = await fetch("/api/rpc2", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: createRandomId(),
+          method: operation === "terminal" ? "admin:virtualnet.workspace.terminal" : "admin:virtualnet.workspace.host",
+          params: { ...params, uuid, operation, grant: grantRef.current, page_id: pageIDRef.current } }),
+        // Do not abort an in-flight grant rotation: consume its response even if
+        // the tab closed. The caller discards results after its cleanup.
+        signal: AbortSignal.timeout(60000),
+      });
+      const payload = await response.json();
+      const result = payload.result || {};
+      const rotated = captureRotatedRemoteGrant(result);
+      if (rotated) {
+        grantRef.current = rotated.grant;
+        if (rotated.expiresAt) grantExpiresAtRef.current = rotated.expiresAt;
+        saveStoredRemoteGrant("remote", rotated.grant, grantExpiresAtRef.current, pageIDRef.current);
+      }
+      if (!response.ok || payload.error || result.error) {
+        const message = String(payload.error?.message || result.error || `HTTP ${response.status}`);
+        if (!rotated && /grant/i.test(message)) handleGrantRejected();
+        throw new Error(localizeRemoteError(message, t));
+      }
+      return operation === "terminal" ? result : result.result;
+    });
+    sessionQueue.current = queued.then(() => undefined, () => undefined);
+    return queued;
+  }, [handleGrantRejected, t]);
 
   useEffect(() => {
     if (!nodesLoaded || !workspaceEntered || !grantLive || initialized.current) return;
@@ -672,10 +716,10 @@ function TerminalWorkspaceInner() {
     return tabs.map((tab) => {
       const count = (counts.get(tab.uuid) || 0) + 1;
       counts.set(tab.uuid, count);
-      const name = nodeMap.get(tab.uuid)?.name || tab.uuid.slice(0, 8);
+      const name = `${nodeMap.get(tab.uuid)?.name || tab.uuid.slice(0, 8)} · ${t(`workspace_target.${tab.target}`)}`;
       return count === 1 ? name : `${name} (${count})`;
     });
-  }, [nodeMap, tabs]);
+  }, [nodeMap, tabs, t]);
 
   const closeTab = useCallback((id: string) => {
     const index = tabs.findIndex((tab) => tab.id === id);
@@ -703,13 +747,13 @@ function TerminalWorkspaceInner() {
     });
   }, []);
 
-  const openNode = useCallback((uuid: string) => {
+  const openNode = useCallback((uuid: string, target: WorkspaceTarget = defaultWorkspaceTarget) => {
     const node = nodes.find((item) => item.uuid === uuid);
     if (!node) {
       toast.error(t("terminal.session.node_not_found"));
       return;
     }
-    addTab(uuid);
+    addTab(uuid, target);
   }, [addTab, nodes, t]);
 
   const openPicker = (side: PickerOrigin = "right") => {
@@ -718,6 +762,7 @@ function TerminalWorkspaceInner() {
       return;
     }
     setSessionSheetOpen(false);
+    setPickerTarget(defaultWorkspaceTarget);
     if (!compact) setPickerSide(side);
     const orderedNodes = orderRemoteNodes(nodes);
     setPickerUUID((current) => {
@@ -729,11 +774,11 @@ function TerminalWorkspaceInner() {
 
   const confirmPicker = () => {
     if (!pickerUUID) return;
-    if (!online.has(pickerUUID)) {
+    if (!workspaceCanOpen(pickerTarget, pickerUUID, online)) {
       toast.error(t("terminal.session.node_offline"));
       return;
     }
-    openNode(pickerUUID);
+    openNode(pickerUUID, pickerTarget);
     setPickerOpen(false);
   };
 
@@ -888,9 +933,15 @@ function TerminalWorkspaceInner() {
         </Stack>
       </Box>
       <Box className="remote-picker-body">
+        <ToggleButtonGroup exclusive fullWidth size="small" value={pickerTarget} onChange={(_, value: WorkspaceTarget | null) => value && setPickerTarget(value)} aria-label={t("workspace_target.label")} sx={{ mb: 1.5 }}>
+          <ToggleButton value="host">{t("workspace_target.host")}</ToggleButton>
+          <ToggleButton value="container">{t("workspace_target.container")}</ToggleButton>
+        </ToggleButtonGroup>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{t(`workspace_target.${pickerTarget}_hint`)}</Typography>
         <RemoteNodePicker
           nodes={nodes}
           onlineSet={online}
+          allowOffline={pickerTarget === "host"}
           selectedUUID={pickerUUID}
           openedUUIDs={openedUUIDs}
           columns={2}
@@ -909,7 +960,7 @@ function TerminalWorkspaceInner() {
           <Button onClick={() => setPickerOpen(false)}>{t("common.cancel")}</Button>
           <Button
             variant="contained"
-            disabled={!pickerUUID || !online.has(pickerUUID)}
+            disabled={!workspaceCanOpen(pickerTarget, pickerUUID, online)}
             onClick={confirmPicker}
             sx={{ gap: 0.75 }}
           >
@@ -1017,7 +1068,10 @@ function TerminalWorkspaceInner() {
                 active={activeID === tab.id}
                 compact={compact}
                 createSession={createRemoteSession}
-                onDuplicate={() => openNode(tab.uuid)}
+                target={tab.target}
+                callHost={callHost}
+                onOpenTarget={(target) => openNode(tab.uuid, target)}
+                onDuplicate={() => openNode(tab.uuid, tab.target)}
                 onConnectionChange={handleConnectionChange}
               />
             );

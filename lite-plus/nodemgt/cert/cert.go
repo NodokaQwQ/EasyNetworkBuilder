@@ -274,14 +274,16 @@ func IssueACME(ctx context.Context, req Request) (*Result, error) {
 			val:   val,
 		})
 	}
+	defer func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		defer cleanupCancel()
+		for _, item := range pending {
+			deleteTXT(cleanupCtx, cf, item.recID)
+		}
+	}()
 	if err := createDNS01Records(ctx, cf, pending); err != nil {
 		return nil, err
 	}
-	defer func() {
-		for _, item := range pending {
-			deleteTXT(ctx, cf, item.recID)
-		}
-	}()
 	for _, item := range pending {
 		if err := waitTXT(ctx, item.fqdn, item.val); err != nil {
 			return nil, err
@@ -407,6 +409,19 @@ func resolveZone(ctx context.Context, token, domain string) (string, string, err
 	return "", "", fmt.Errorf("cloudflare zone not found for %s", domain)
 }
 
+const maxCloudflareResponseBytes = 2 << 20
+
+func readCloudflareBody(body io.Reader) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, maxCloudflareResponseBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxCloudflareResponseBytes {
+		return nil, fmt.Errorf("cloudflare response exceeds %d bytes", maxCloudflareResponseBytes)
+	}
+	return raw, nil
+}
+
 func lookupCloudflareZone(ctx context.Context, token, name string) (string, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfAPIBase+"/zones?name="+url.QueryEscape(name), nil)
 	if err != nil {
@@ -418,7 +433,10 @@ func lookupCloudflareZone(ctx context.Context, token, name string) (string, stri
 		return "", "", err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := readCloudflareBody(resp.Body)
+	if err != nil {
+		return "", "", err
+	}
 	var out struct {
 		Success bool `json:"success"`
 		Result  []struct {
@@ -514,7 +532,10 @@ func createTXT(ctx context.Context, cf Cloudflare, name, content string) (string
 		return "", err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := readCloudflareBody(resp.Body)
+	if err != nil {
+		return "", err
+	}
 	var out struct {
 		Success bool `json:"success"`
 		Result  struct {
@@ -548,8 +569,11 @@ func updateTXT(ctx context.Context, cf Cloudflare, fqdn, content string) (string
 	if err != nil {
 		return "", err
 	}
-	raw, _ := io.ReadAll(resp.Body)
+	raw, err := readCloudflareBody(resp.Body)
 	resp.Body.Close()
+	if err != nil {
+		return "", err
+	}
 	var listed struct {
 		Success bool `json:"success"`
 		Result  []struct {
@@ -575,7 +599,10 @@ func updateTXT(ctx context.Context, cf Cloudflare, fqdn, content string) (string
 		return "", err
 	}
 	defer resp.Body.Close()
-	raw, _ = io.ReadAll(resp.Body)
+	raw, err = readCloudflareBody(resp.Body)
+	if err != nil {
+		return "", err
+	}
 	var out struct {
 		Success bool `json:"success"`
 		Errors  []struct {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -28,17 +29,51 @@ import (
 	"github.com/nuomiiiii/lite/web/protection"
 )
 
+const (
+	maxAgentHTTPCompressedBytes = 4 << 20
+	maxAgentHTTPBodyBytes       = 8 << 20
+	maxAgentWSMessageBytes      = 8 << 20
+)
+
+var errAgentBodyTooLarge = errors.New("agent request body too large")
+
 func readMaybeCompressedBody(r *http.Request) ([]byte, error) {
 	defer r.Body.Close()
 	if strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip") {
-		zr, err := gzip.NewReader(r.Body)
+		compressed := io.LimitReader(r.Body, maxAgentHTTPCompressedBytes+1)
+		zr, err := gzip.NewReader(compressed)
 		if err != nil {
 			return nil, err
 		}
 		defer zr.Close()
-		return io.ReadAll(zr)
+		out, err := io.ReadAll(io.LimitReader(zr, maxAgentHTTPBodyBytes+1))
+		if err != nil {
+			return nil, err
+		}
+		if len(out) > maxAgentHTTPBodyBytes {
+			return nil, errAgentBodyTooLarge
+		}
+		return out, nil
 	}
-	return io.ReadAll(r.Body)
+	out, err := io.ReadAll(io.LimitReader(r.Body, maxAgentHTTPBodyBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(out) > maxAgentHTTPBodyBytes {
+		return nil, errAgentBodyTooLarge
+	}
+	return out, nil
+}
+
+func extractAgentBearerToken(c *gin.Context) string {
+	if c == nil || c.Request == nil {
+		return ""
+	}
+	auth := strings.TrimSpace(c.GetHeader("Authorization"))
+	if strings.HasPrefix(auth, "Bearer ") {
+		return strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+	}
+	return ""
 }
 
 func bindV2Params[T any](raw any, target *T) error {
@@ -158,15 +193,16 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 		return v2.Success(req.ID, gin.H{"status": "success"})
 	case v2.MethodNodemgtControlResult:
 		var params struct {
-			OperationID string `json:"operation_id"`
-			Status      string `json:"status"`
-			Error       string `json:"error"`
-			Fingerprint string `json:"fingerprint"`
-			CSRPEM      string `json:"csr_pem"`
-			CertID      string `json:"cert_id"`
-			Domain      string `json:"domain"`
-			Issuer      string `json:"issuer"`
-			NotAfter    string `json:"not_after"`
+			OperationID string          `json:"operation_id"`
+			Status      string          `json:"status"`
+			Error       string          `json:"error"`
+			Fingerprint string          `json:"fingerprint"`
+			CSRPEM      string          `json:"csr_pem"`
+			CertID      string          `json:"cert_id"`
+			Domain      string          `json:"domain"`
+			Issuer      string          `json:"issuer"`
+			NotAfter    string          `json:"not_after"`
+			CoreStatus  json.RawMessage `json:"core_status"`
 		}
 		if err := bindV2Params(req.Params, &params); err != nil {
 			return v2.Error(req.ID, -32602, "invalid nodemgt control result", err.Error())
@@ -178,6 +214,14 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 			}
 		}
 		st := store.New(dbcore.GetDBInstance())
+		if len(params.CoreStatus) > 0 {
+			if err := st.SaveCoreStatus(uuid, params.CoreStatus); err != nil {
+				return v2.Error(req.ID, -32602, "invalid core status", nil)
+			}
+			if params.OperationID == "" {
+				return v2.Success(req.ID, gin.H{"status": "success"})
+			}
+		}
 		if err := control.HandleResult(st, control.Result{
 			NodeUUID:    uuid,
 			OperationID: params.OperationID,
@@ -267,6 +311,10 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 func UploadV2RPC(c *gin.Context) {
 	bytesBody, err := readMaybeCompressedBody(c.Request)
 	if err != nil {
+		if errors.Is(err, errAgentBodyTooLarge) {
+			c.JSON(http.StatusRequestEntityTooLarge, v2.Error(nil, -32600, "request body too large", nil))
+			return
+		}
 		c.JSON(http.StatusBadRequest, v2.Error(nil, -32700, "invalid compressed body", err.Error()))
 		return
 	}
@@ -298,10 +346,12 @@ func WebSocketV2RPC(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "error": "Failed to upgrade to WebSocket." + err.Error()})
 		return
 	}
+	unsafeConn.SetReadLimit(maxAgentWSMessageBytes)
 	conn := connection.NewSafeConn(unsafeConn)
 	defer conn.Close()
 	attachAgentWebSocketKeepalive(conn)
 
+	authToken := extractAgentBearerToken(c)
 	uuid, ok := clientUUIDFromContext(c)
 	if !ok {
 		conn.WriteJSON(v2.Error(nil, -32001, "invalid token", nil))
@@ -332,12 +382,30 @@ func WebSocketV2RPC(c *gin.Context) {
 
 	for {
 		refreshAgentWebSocketReadDeadline(conn)
-		_, message, err := conn.ReadMessage()
+		_, reader, err := conn.NextReader()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				logger.Errorf("client-api", "Client %s v2 connection error: %v", uuid, err)
 			}
 			return
+		}
+		message, err := io.ReadAll(io.LimitReader(reader, maxAgentWSMessageBytes+1))
+		if err != nil {
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+				logger.Errorf("client-api", "Client %s v2 read error: %v", uuid, err)
+			}
+			return
+		}
+		if len(message) > maxAgentWSMessageBytes {
+			_ = conn.WriteJSON(v2.Error(nil, -32013, "message too large", nil))
+			return
+		}
+		if authToken != "" {
+			currentUUID, tokenErr := clients.GetClientUUIDByToken(authToken)
+			if tokenErr != nil || currentUUID != uuid {
+				_ = conn.WriteJSON(v2.Error(nil, -32001, "token revoked or expired", nil))
+				return
+			}
 		}
 		message = bytes.TrimSpace(message)
 		var req v2.Request

@@ -165,6 +165,7 @@ test("menus, snackbars, dialogs, switches, chips and easing follow the MD3 compo
   assert.match(theme, /MuiMenu:[\s\S]*?paper: \{\s*borderRadius: MD3_SHAPE\.xs,[\s\S]*?backgroundColor: tokens\.surfaceContainer,/);
   assert.match(theme, /MuiDialog:[\s\S]*?backgroundColor: tokens\.surfaceContainerHigh,/);
   assert.match(theme, /MuiSwitch:[\s\S]*?width: 48,\s*height: 28,/);
+  assert.match(theme, /sizeSmall:\s*\{[\s\S]*?width: 40,\s*height: 24,\s*padding: 0,[\s\S]*?left: 20,\s*transform: "translateY\(-50%\)"/);
   assert.match(theme, /thumb: \{\s*width: 14,\s*height: 14,/);
   assert.match(theme, /"& \.MuiSwitch-thumb": \{\s*width: 20,\s*height: 20,/);
   const menu = readFileSync("src/components/admin/adminMenu.ts", "utf8");

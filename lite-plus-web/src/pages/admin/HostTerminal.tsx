@@ -11,7 +11,18 @@ export default function HostTerminal({ ticket }: { ticket: string }) {
   const { t } = useTranslation();
   useEffect(() => {
     if (!container.current) return;
-    const terminal = new Terminal({ cursorBlink: true, disableStdin: true, fontSize: 13 });
+    const terminal = new Terminal({
+      cursorBlink: true,
+      disableStdin: true,
+      fontSize: 13,
+      fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", monospace',
+      theme: {
+        background: "#0B0A0F",
+        foreground: "#E4E3ED",
+        cursor: "#ACA3FF",
+        selectionBackground: "rgba(172, 163, 255, 0.28)",
+      },
+    });
     const fit = new FitAddon(); terminal.loadAddon(fit); terminal.open(container.current);
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/admin/client/host-terminal`);
     ws.binaryType = "arraybuffer";
@@ -33,5 +44,5 @@ export default function HostTerminal({ ticket }: { ticket: string }) {
     ws.onerror = () => setError(t("hostctl.connection_failed"));
     return () => { ws.onclose = null; ws.onerror = null; window.clearInterval(heartbeat); input.dispose(); observer.disconnect(); ws.close(); terminal.dispose(); };
   }, [ticket, t]);
-  return <Box>{error && <Alert severity="warning">{error}</Alert>}<Box ref={container} sx={{ height: 420, minWidth: 0, bgcolor: "#000", p: 1 }} /></Box>;
+  return <Box>{error && <Alert severity="warning" sx={{ mb: 1 }}>{error}</Alert>}<Box ref={container} sx={{ height: 420, minWidth: 0, bgcolor: "#0B0A0F", borderRadius: "12px", border: "1px solid", borderColor: "divider", overflow: "hidden", p: 1.5 }} /></Box>;
 }

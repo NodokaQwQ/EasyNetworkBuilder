@@ -17,6 +17,7 @@ func TestVirtualNetworkRequiresHumanSession(t *testing.T) {
 		"pause":   virtualnetPause, "resume": virtualnetResume,
 		"permissions": virtualnetPermissions, "permissions.save": virtualnetPermissionsSave,
 		"host": virtualnetHost, "host.terminal": virtualnetHostTerminal,
+		"workspace.host": virtualnetWorkspaceHost, "workspace.terminal": virtualnetWorkspaceTerminal,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := handler(context.Background(), &rpc.JsonRpcRequest{}); err == nil {

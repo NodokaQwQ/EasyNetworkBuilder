@@ -76,6 +76,21 @@ func TestClosePeerCancelsActiveTerminal(t *testing.T) {
 	}
 }
 
+func TestWorkspaceTicketRetainsSavedIdentityAndVirtualOnlyMode(t *testing.T) {
+	p := virtualnet.Profile{PeerID: "workspace-peer", Address: "203.0.113.8", VirtualIPv4: "100.99.1.2", AuthType: "password", Password: "encrypted-fixture"}
+	key, err := IssueWorkspaceAtEpoch(p, 9, "user", "login", accounts.UserSecurityEpoch("user"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, ok := takeTicket(key, "user", "login")
+	if !ok || !v.virtualOnly || v.profile != p || v.revision != 9 {
+		t.Fatal("workspace identity or route binding lost")
+	}
+	if _, ok = takeTicket(key, "user", "login"); ok {
+		t.Fatal("workspace ticket replay accepted")
+	}
+}
+
 func TestHostTerminalRejectsAnonymousBeforeUpgrade(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	recorder := httptest.NewRecorder()

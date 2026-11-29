@@ -20,6 +20,7 @@ import (
 	"github.com/nuomiiiii/lite/utils/instancekey"
 	"github.com/nuomiiiii/lite/web/api"
 	"github.com/nuomiiiii/lite/web/backup"
+	"github.com/nuomiiiii/lite/web/security"
 )
 
 type backupScope string
@@ -398,6 +399,11 @@ func buildBackupArchive(path, contentDir string, scope backupScope, now time.Tim
 // monitoring history) or a configuration-only package for restoring this
 // Lite instance. Exported archives are not intended for upstream Komari.
 func DownloadBackup(c *gin.Context) {
+	c.Header("Cache-Control", "no-store, private")
+	if !security.RemoteOriginAllowed(c.Request) {
+		api.RespondError(c, http.StatusForbidden, "Cross-origin request is not allowed")
+		return
+	}
 	scope, err := parseBackupScope(c.Query("scope"))
 	if err != nil {
 		api.RespondError(c, http.StatusBadRequest, err.Error())

@@ -1,4 +1,4 @@
-// Package virtualnet provides read-only EasyTier discovery and explicitly authorized SSH provisioning.
+// Package virtualnet provides EasyTier discovery and explicitly authorized SSH provisioning.
 package virtualnet
 
 import (
@@ -60,7 +60,16 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 // Set once by database initialization; keeps discovery independent of dbcore.
 var DiscoverySettings func() (Settings, error)
 
+// Optional singleton-network observer. Legacy RPC discovery remains available
+// until the administrator explicitly selects a managed SSH observation host.
+var NetworkObserver func(context.Context) (Discovery, bool, error)
+
 func Discover(ctx context.Context) (Discovery, error) {
+	if NetworkObserver != nil {
+		if d, selected, err := NetworkObserver(ctx); selected || err != nil {
+			return d, err
+		}
+	}
 	portal := os.Getenv("ENB_EASYTIER_RPC")
 	instance := os.Getenv("ENB_EASYTIER_INSTANCE")
 	if DiscoverySettings != nil {
@@ -206,6 +215,15 @@ func FindPeer(ctx context.Context, id, address string) (Peer, error) {
 	a, err := netip.ParseAddr(address)
 	if err != nil || a.IsLoopback() || a.IsUnspecified() || a.IsMulticast() {
 		return Peer{}, errors.New("invalid virtual address")
+	}
+	if interfaces, err := net.InterfaceAddrs(); err != nil {
+		return Peer{}, errors.New("could not verify local virtual addresses")
+	} else {
+		for _, value := range interfaces {
+			if prefix, err := netip.ParsePrefix(value.String()); err == nil && prefix.Addr().Unmap() == a.Unmap() {
+				return Peer{}, errors.New("local virtual address is not a deployment target")
+			}
+		}
 	}
 	for _, p := range d.Peers {
 		if p.Local && (p.IPv4 == a.String() || p.IPv6 == a.String()) {

@@ -150,8 +150,8 @@ function DetailSectionHeader({
 
 const solidButtonSx = {
   textTransform: "none" as const,
-  bgcolor: `var(--md-sys-color-primary-container, ${LITE_BLUE_SOFT_STRONG})`,
-  color: `var(--md-sys-color-on-primary-container, ${LITE_BLUE})`,
+  bgcolor: `var(--md-sys-color-secondary-container, ${LITE_BLUE_SOFT_STRONG})`,
+  color: `var(--md-sys-color-on-secondary-container, ${LITE_BLUE})`,
   minHeight: 36,
   height: 36,
   px: 1.75,
@@ -161,14 +161,14 @@ const solidButtonSx = {
   borderRadius: "9999px",
   boxShadow: "none",
   "&:hover": {
-    bgcolor: `var(--md-sys-color-primary-container, ${LITE_BLUE_SOFT_STRONG})`,
+    bgcolor: `var(--md-sys-color-secondary-container, ${LITE_BLUE_SOFT_STRONG})`,
     boxShadow: "none",
     filter: "brightness(0.96)",
   },
   "html.dark &": {
-    bgcolor: "#1D0EAA",
-    color: "#DFDBFF",
-    "&:hover": { bgcolor: "#2616C4", boxShadow: "none", filter: "none" },
+    bgcolor: "#3A3663",
+    color: "#E0DEF2",
+    "&:hover": { bgcolor: "#454073", boxShadow: "none", filter: "none" },
   },
   "& .MuiButton-startIcon": { mr: 0.75, ml: 0 },
   "& .MuiButton-endIcon": { ml: 0.5, mr: 0 },
@@ -1029,8 +1029,8 @@ export function BillingPanel({ node, onSaved, onBusyChange }: { node: NodeDetail
     "&:hover": { bgcolor: bg, boxShadow: "none", filter: "brightness(0.97)" },
   });
 
-  const primaryTonalBg = `var(--md-sys-color-primary-container, ${LITE_BLUE_SOFT_STRONG})`;
-  const primaryTonalFg = `var(--md-sys-color-on-primary-container, ${LITE_BLUE})`;
+  const primaryTonalBg = `var(--md-sys-color-secondary-container, ${LITE_BLUE_SOFT_STRONG})`;
+  const primaryTonalFg = `var(--md-sys-color-on-secondary-container, ${LITE_BLUE})`;
   const healthyTonalBg = "var(--ops-color-healthy-container, rgba(34, 197, 94, 0.16))";
   const healthyTonalFg = "var(--ops-color-on-healthy-container, #065F46)";
 

@@ -1374,7 +1374,7 @@ function GithubPanel({
           <SettingsDetailRow
             icon={providerIcon}
             title={provider}
-            description={t("account.sso_linked", "已关联当前 Lite-Plus 账户")}
+            description={t("account.sso_linked", "已关联当前 EasyNetworkBuilder 账户")}
             action={
               <Chip
                 size="small"
@@ -1386,7 +1386,7 @@ function GithubPanel({
           />
           <SettingsFacts rows={[[`${provider} ID`, uniqueId || "—"]]} />
           <Typography sx={{ fontSize: 12, lineHeight: 1.8, color: "text.secondary" }}>
-            {t("account.unbind_sso_hint", "解绑后，无法再通过这个 {{provider}} 账户登录 Lite-Plus。", {
+            {t("account.unbind_sso_hint", "解绑后，无法再通过这个 {{provider}} 账户登录 EasyNetworkBuilder。", {
               provider,
             })}
           </Typography>
@@ -1404,7 +1404,7 @@ function GithubPanel({
           />
           <SettingsFacts
             rows={[
-              [t("account.lite_account", "Lite-Plus 账户"), account?.username || "—"],
+              [t("account.lite_account", "EasyNetworkBuilder 账户"), account?.username || "—"],
               [
                 t("account.sso_binding", "{{provider}} 绑定", { provider }),
                 t("account_settings.sso_not_bound"),
@@ -1589,7 +1589,12 @@ function TwoFactorPanel({
           ) : qr ? (
             <Stack sx={{ alignItems: "center", mb: 1 }}>
               <Box
-                sx={{ bgcolor: "#fff", p: 1, borderRadius: 1, border: "1px solid #DFE3E8" }}
+                sx={{
+                  bgcolor: "#FFFFFF",
+                  p: 1,
+                  borderRadius: "12px",
+                  border: "1px solid var(--md-sys-color-outline-variant, #C5C3D5)",
+                }}
               >
                 <Box component="img" src={qr} alt="" sx={{ width: 174, height: 174, display: "block" }} />
               </Box>

@@ -6,11 +6,11 @@ export const LITE_BLUE_SOFT_STRONG = "rgba(88, 69, 255, 0.16)";
 /** Same online/offline marks as the MUI server list (MD3 Ops semantic tokens). */
 export const NODE_ONLINE = "#10B981";
 export const NODE_OFFLINE = "#F43F5E";
-export const LITE_NAME = "Lite-Plus";
+export const LITE_NAME = "EasyNetworkBuilder";
 /** Mobile header wordmark only. Do not use this for sitename or other copy. */
-export const LITE_NAME_MOBILE = "Lite-Plus";
-export const LITE_ADMIN_TITLE = `${LITE_NAME} Monitor`;
-export const DEFAULT_SITE_DESCRIPTION = "Lite-Plus";
+export const LITE_NAME_MOBILE = "EasyNetworkBuilder";
+export const LITE_ADMIN_TITLE = `${LITE_NAME} Console`;
+export const DEFAULT_SITE_DESCRIPTION = "EasyNetworkBuilder";
 /** dash.neburst.com grey.200 / background.neutral */
 export const NEBURST_NEUTRAL = "#F3F2F8";
 /** Admin form controls use a neutral surface; grey fill is reserved for disabled state. */

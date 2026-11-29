@@ -20,6 +20,7 @@ import (
 	"github.com/nuomiiiii/lite/nodemgt/sub"
 	"github.com/nuomiiiii/lite/pkg/config"
 	"github.com/nuomiiiii/lite/utils/httpsserver"
+	logger "github.com/nuomiiiii/lite/utils/log"
 	"gorm.io/gorm"
 )
 
@@ -427,6 +428,7 @@ func servePanel(c *gin.Context, st *store.Store, cfg Config) {
 		c.Next()
 		return
 	}
+	c.Set(logger.RedactedPathContextKey, NormalizePath(cfg.Path)+":redacted")
 	if dedicatedListen(cfg) {
 		c.String(http.StatusNotFound, "not found")
 		c.Abort()

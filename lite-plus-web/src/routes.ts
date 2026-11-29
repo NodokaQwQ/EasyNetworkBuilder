@@ -243,6 +243,10 @@ export const routes: RouteObject[] = [
         element: React.createElement(lazy(() => import("./pages/admin/virtualnet"))),
       },
       {
+        path: "services",
+        element: React.createElement(lazy(() => import("./pages/admin/services"))),
+      },
+      {
         path: "billing",
         element: React.createElement(AdminBilling),
       },

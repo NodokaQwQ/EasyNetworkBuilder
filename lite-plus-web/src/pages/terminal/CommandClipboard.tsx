@@ -239,7 +239,7 @@ const CommandCard = (item: CommandClipboard) => {
           <Typography
             component="pre"
             className="command-text"
-            sx={{ m: 0, whiteSpace: "pre-wrap", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: 12, lineHeight: 1.45 }}
+            sx={{ m: 0, whiteSpace: "pre-wrap", fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)", fontSize: 12, lineHeight: 1.45 }}
           >
             {item.text.length > 300
               ? item.text.substring(0, 300) +

@@ -13,7 +13,7 @@ import { materialSymbol } from "@/theme/MaterialSymbol";
 const ArrowForward = materialSymbol("ArrowForward");
 
 export function settingsSoftBg(theme: Theme) {
-  return theme.palette.mode === "dark" ? "#1D0EAA" : "#DFDBFF";
+  return theme.palette.mode === "dark" ? "#3A3663" : "#E0DEF2";
 }
 
 export function settingsNeutralBg(theme: Theme) {
@@ -22,8 +22,8 @@ export function settingsNeutralBg(theme: Theme) {
 
 /** Default letter avatar: same as the admin top-right account chip. */
 export const adminLetterAvatarSx = {
-  bgcolor: "var(--md-sys-color-primary-container)",
-  color: "var(--md-sys-color-on-primary-container)",
+  bgcolor: "var(--md-sys-color-secondary-container)",
+  color: "var(--md-sys-color-on-secondary-container)",
   fontWeight: 700,
 } as const;
 
@@ -50,7 +50,7 @@ export function SettingsIconTile({
         justifyContent: "center",
         bgcolor: accent ? settingsSoftBg(theme) : settingsNeutralBg(theme),
         color: accent
-          ? "var(--md-sys-color-on-primary-container)"
+          ? "var(--md-sys-color-on-secondary-container)"
           : "text.secondary",
         "& svg": { fontSize: icon, width: icon, height: icon },
       })}
@@ -255,7 +255,7 @@ export function SettingsHero({
             : settingsSoftBg(theme),
           color: success
             ? "var(--ops-color-on-healthy-container)"
-            : "var(--md-sys-color-on-primary-container)",
+            : "var(--md-sys-color-on-secondary-container)",
           "& svg": { fontSize: 30, width: 30, height: 30 },
         })}
       >

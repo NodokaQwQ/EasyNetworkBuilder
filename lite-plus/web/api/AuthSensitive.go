@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -10,12 +11,32 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/nuomiiiii/lite/database/accounts"
 	"github.com/nuomiiiii/lite/web/passkey"
+	"github.com/nuomiiiii/lite/web/security"
 )
+
+const maxSensitiveAuthBodyBytes = 64 << 10
+
+var errSensitiveBodyTooLarge = errors.New("request body too large")
+
+func RequireRemoteOrigin() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !security.RemoteOriginAllowed(c.Request) {
+			RespondError(c, http.StatusForbidden, "Cross-origin requests are not allowed")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
 
 func RequireSensitive2FA() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if err := VerifySensitive2FA(c); err != nil {
-			RespondError(c, http.StatusUnauthorized, err.Error())
+			status := http.StatusUnauthorized
+			if errors.Is(err, errSensitiveBodyTooLarge) {
+				status = http.StatusRequestEntityTooLarge
+			}
+			RespondError(c, status, err.Error())
 			c.Abort()
 			return
 		}
@@ -61,7 +82,11 @@ func VerifySensitive2FA(c *gin.Context) error {
 	_, isAPIKey := c.Get("api_key")
 	uuidRaw, _ := c.Get("uuid")
 	uuid, _ := uuidRaw.(string)
-	if ceremonyID, credential, ok := getPasskeyAssertion(c); ok {
+	bodyBytes, err := peekRequestBody(c)
+	if err != nil {
+		return err
+	}
+	if ceremonyID, credential, ok := getPasskeyAssertionFromBody(bodyBytes); ok {
 		if isAPIKey {
 			return nil
 		}
@@ -77,10 +102,10 @@ func VerifySensitive2FA(c *gin.Context) error {
 		}
 		return passkey.FinishUserAssertion(c, uuid, ceremonyID, credential)
 	}
-	return VerifySensitive2FACore(uuid, get2FACode(c), isAPIKey)
+	return VerifySensitive2FACore(uuid, get2FACodeFromBody(c, bodyBytes), isAPIKey)
 }
 
-func get2FACode(c *gin.Context) string {
+func get2FACodeFromBody(c *gin.Context, bodyBytes []byte) string {
 	if code, ok := c.Get("2fa_code"); ok {
 		if codeString, ok := code.(string); ok && codeString != "" {
 			return codeString
@@ -92,7 +117,6 @@ func get2FACode(c *gin.Context) string {
 	if code := c.GetHeader("X-Two-Factor-Code"); code != "" {
 		return code
 	}
-	bodyBytes := peekRequestBody(c)
 	if len(bodyBytes) == 0 {
 		return ""
 	}
@@ -108,24 +132,27 @@ func get2FACode(c *gin.Context) string {
 	return ""
 }
 
-func getPasskeyAssertion(c *gin.Context) (string, json.RawMessage, bool) {
-	ceremonyID, credential := passkeyAssertionFromBody(peekRequestBody(c))
+func getPasskeyAssertionFromBody(bodyBytes []byte) (string, json.RawMessage, bool) {
+	ceremonyID, credential := passkeyAssertionFromBody(bodyBytes)
 	if ceremonyID == "" && len(credential) == 0 {
 		return "", nil, false
 	}
 	return ceremonyID, credential, true
 }
 
-func peekRequestBody(c *gin.Context) []byte {
+func peekRequestBody(c *gin.Context) ([]byte, error) {
 	if c == nil || c.Request == nil || c.Request.Body == nil || c.Request.Method == http.MethodGet {
-		return nil
+		return nil, nil
 	}
-	bodyBytes, err := io.ReadAll(c.Request.Body)
+	bodyBytes, err := io.ReadAll(io.LimitReader(c.Request.Body, maxSensitiveAuthBodyBytes+1))
 	if err != nil {
-		return nil
+		return nil, nil
+	}
+	if len(bodyBytes) > maxSensitiveAuthBodyBytes {
+		return nil, errSensitiveBodyTooLarge
 	}
 	c.Request.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-	return bodyBytes
+	return bodyBytes, nil
 }
 
 func passkeyAssertionFromBody(bodyBytes []byte) (string, json.RawMessage) {

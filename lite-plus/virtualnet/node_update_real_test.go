@@ -24,9 +24,18 @@ func TestNodePermissionsMigrationRealCompose(t *testing.T) {
 	release := testNodeRelease()
 	release.Image = "docker.io/nodokaqwq/enb@sha256:04f716e274957d78ce4bfef155b82ccbb9ca1ab70eaae4d80ae3f3a47cc24d6b"
 	release.FromVersions = []string{"0.2.1-enb-permissions.1"}
+	// Explicit immutable images let release acceptance exercise a new pair
+	// without changing the historical migration fixture or any live deployment.
+	sourceImage := NodeImage
+	if image := os.Getenv("ENB_NODE_MIGRATION_SOURCE"); image != "" {
+		sourceImage = image
+	}
+	if image := os.Getenv("ENB_NODE_MIGRATION_TARGET"); image != "" {
+		release.Image = image
+	}
 	compose := `services:
   node:
-    image: ` + NodeImage + `
+    image: ` + sourceImage + `
     command: ["--disable-auto-update", "--endpoint", "http://127.0.0.1:1", "--token", "isolated-test-only", "--remote-permissions", "none"]
     network_mode: none
     volumes:
@@ -47,8 +56,9 @@ func TestNodePermissionsMigrationRealCompose(t *testing.T) {
 	}
 	base := []string{"compose", "-p", project, "-f", filepath.Join(target, "compose.yaml"), "-f", filepath.Join(target, "permissions.yaml")}
 	t.Cleanup(func() { exec.Command("docker", append(base, "down")...).Run() })
-	docker("pull", NodeImage)
+	docker("pull", sourceImage)
 	docker(append(base, "up", "-d")...)
+	oldImageID := docker("image", "inspect", "--format", "{{.Id}}", sourceImage)
 	id := strings.Repeat("b", 32)
 	action := func(name string) {
 		t.Helper()
@@ -72,10 +82,13 @@ func TestNodePermissionsMigrationRealCompose(t *testing.T) {
 			t.Fatalf("changed retained file: %s", name)
 		}
 	}
-	// Roll back the actual permissions.1 -> 0.0.1 switch before committing
-	// a second transaction, exercising both terminal paths from the old image.
+	// Roll back before committing a second transaction, exercising both
+	// terminal paths from the actual source image.
 	os.WriteFile(filepath.Join(target, "nodemgt", "marker"), []byte("failed-state"), 0600)
 	action("rollback")
+	if got := docker("inspect", "--format", "{{.Image}}", docker(append(base, "ps", "-q", "node")...)); got != oldImageID {
+		t.Fatalf("rollback image = %s, want %s", got, oldImageID)
+	}
 	b, _ := os.ReadFile(filepath.Join(target, "nodemgt", "marker"))
 	if string(b) != "original-state" {
 		t.Fatal("snapshot not restored")
@@ -89,8 +102,14 @@ func TestNodePermissionsMigrationRealCompose(t *testing.T) {
 	action("prepare")
 	action("commit")
 	info := docker("inspect", docker(append(base, "ps", "-q", "node")...))
-	var containers []struct{ State struct{ Running bool } }
+	var containers []struct {
+		Image string
+		State struct{ Running bool }
+	}
 	if json.Unmarshal([]byte(info), &containers) != nil || len(containers) != 1 || !containers[0].State.Running {
-		t.Fatal("node not running after rollback")
+		t.Fatal("node not running after commit")
+	}
+	if want := docker("image", "inspect", "--format", "{{.Id}}", release.Image); containers[0].Image != want {
+		t.Fatalf("committed image = %s, want %s", containers[0].Image, want)
 	}
 }

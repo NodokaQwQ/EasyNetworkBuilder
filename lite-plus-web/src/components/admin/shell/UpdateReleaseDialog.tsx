@@ -297,8 +297,8 @@ export default function UpdateReleaseDialog({
             sx={{
               fontWeight: 700,
               fontFamily: "var(--font-mono)",
-              color: "var(--md-sys-color-on-primary-container)",
-              bgcolor: "var(--md-sys-color-primary-container)",
+              color: "var(--md-sys-color-on-secondary-container)",
+              bgcolor: "var(--md-sys-color-secondary-container)",
               "& .MuiChip-label": { px: 1.25 },
             }}
           />

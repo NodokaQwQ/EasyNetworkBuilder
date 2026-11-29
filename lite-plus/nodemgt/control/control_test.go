@@ -362,3 +362,60 @@ func TestPushCommandRejectsUndecryptablePayload(t *testing.T) {
 	err := PushCommand(st, badCmd)
 	require.Error(t, err)
 }
+
+func TestHandleResultValidatesOwnershipBeforeFileCertAndRejectsDuplicateCSR(t *testing.T) {
+	st := testStore(t)
+	fileRow := &models.Certificate{
+		NodeUUID: "n1",
+		Domain:   "file.example",
+		Source:   models.CertSourceFile,
+		CertPath: "/c.pem",
+		KeyPath:  "/k.pem",
+		Status:   models.CertPending,
+	}
+	require.NoError(t, st.UpsertCert(fileRow))
+	otherCmd := &models.ControlCommand{
+		OperationID: "op-other-node",
+		NodeUUID:    "n2",
+		Kind:        "applyConfig",
+		PayloadJSON: "{}",
+	}
+	require.NoError(t, st.EnqueueCommand(otherCmd))
+	err := HandleResult(st, Result{
+		NodeUUID:    "n1",
+		OperationID: "op-other-node",
+		CertID:      fileRow.ID,
+		Status:      "applied",
+		Fingerprint: "should-not-write",
+	})
+	require.ErrorIs(t, err, store.ErrForbidden)
+	gotFile, err := st.GetCert(fileRow.ID)
+	require.NoError(t, err)
+	require.Equal(t, models.CertPending, gotFile.Status)
+	require.Empty(t, gotFile.Fingerprint)
+
+	// Duplicate CSR result for an already completed needCSR command must be rejected.
+	acmeRow := &models.Certificate{NodeUUID: "n1", Domain: "dup.test", Status: models.CertPending}
+	require.NoError(t, st.UpsertCert(acmeRow))
+	csrCmd := &models.ControlCommand{
+		OperationID: "op-dup-csr",
+		NodeUUID:    "n1",
+		Kind:        "needCSR",
+		PayloadJSON: `{"domain":"dup.test","cert_id":"` + acmeRow.ID + `","test_ca":true}`,
+	}
+	require.NoError(t, st.EnqueueCommand(csrCmd))
+	csrPEM := testCSR(t, "dup.test")
+	require.NoError(t, HandleResult(st, Result{
+		NodeUUID:    "n1",
+		OperationID: "op-dup-csr",
+		Status:      "applied",
+		CSRPEM:      csrPEM,
+	}))
+	err = HandleResult(st, Result{
+		NodeUUID:    "n1",
+		OperationID: "op-dup-csr",
+		Status:      "applied",
+		CSRPEM:      csrPEM,
+	})
+	require.ErrorIs(t, err, store.ErrInvalid)
+}

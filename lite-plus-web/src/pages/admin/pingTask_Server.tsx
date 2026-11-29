@@ -233,7 +233,7 @@ const ServerRow: React.FC<{
                     {t("ping.default_on_short")}
                   </span>
                 )}
-                <span className="ml-2 text-xs text-gray-500">
+                <span className="ml-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   {task.type}/{task.interval}s
                 </span>
               </span>

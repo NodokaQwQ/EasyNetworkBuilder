@@ -22,19 +22,22 @@ var (
 	refreshMu sync.Mutex
 	refreshIn = map[string]*refreshWait{}
 
-	registerMu   sync.Mutex
-	registerHits = map[string][]time.Time{}
-	authorizeMu  sync.Mutex
+	registerMu         sync.Mutex
+	registerHits       = map[string][]time.Time{}
+	registerGlobalHits []time.Time
+	authorizeMu        sync.Mutex
 )
 
 const (
-	maxRegisterBodyBytes   = 8 << 10
-	maxClientNameRunes     = 120
-	maxRedirectURICount    = 8
-	maxRedirectURILength   = 512
-	maxRegisterPerIPMinute = 10
-	maxUnusedMCPClients    = 256
-	refreshWaitTimeout     = 20 * time.Second
+	maxRegisterBodyBytes    = 8 << 10
+	maxClientNameRunes      = 120
+	maxRedirectURICount     = 8
+	maxRedirectURILength    = 512
+	maxRegisterPerIPMinute  = 10
+	maxRegisterGlobalMinute = 60
+	maxRegisterIPBuckets    = 4096
+	maxUnusedMCPClients     = 256
+	refreshWaitTimeout      = 20 * time.Second
 )
 
 type refreshWait struct {
@@ -332,6 +335,51 @@ func allowMCPRegister(ip string, now time.Time) bool {
 	window := now.Add(-time.Minute)
 	registerMu.Lock()
 	defer registerMu.Unlock()
+
+	// Prune global window first so spoofed or distributed IPs cannot bypass
+	// registration pacing or grow registerHits without bound.
+	globalNext := registerGlobalHits[:0]
+	for _, hit := range registerGlobalHits {
+		if hit.After(window) {
+			globalNext = append(globalNext, hit)
+		}
+	}
+	registerGlobalHits = globalNext
+	if len(registerGlobalHits) >= maxRegisterGlobalMinute {
+		return false
+	}
+
+	if len(registerHits) >= maxRegisterIPBuckets {
+		for k, hits := range registerHits {
+			kept := hits[:0]
+			for _, hit := range hits {
+				if hit.After(window) {
+					kept = append(kept, hit)
+				}
+			}
+			if len(kept) == 0 {
+				delete(registerHits, k)
+			} else {
+				registerHits[k] = kept
+			}
+		}
+		for len(registerHits) >= maxRegisterIPBuckets {
+			var oldestKey string
+			var oldestTime time.Time
+			for k, hits := range registerHits {
+				last := hits[len(hits)-1]
+				if oldestKey == "" || last.Before(oldestTime) {
+					oldestKey = k
+					oldestTime = last
+				}
+			}
+			if oldestKey == "" {
+				break
+			}
+			delete(registerHits, oldestKey)
+		}
+	}
+
 	next := registerHits[ip][:0]
 	for _, hit := range registerHits[ip] {
 		if hit.After(window) {
@@ -343,6 +391,7 @@ func allowMCPRegister(ip string, now time.Time) bool {
 		return false
 	}
 	registerHits[ip] = append(next, now)
+	registerGlobalHits = append(registerGlobalHits, now)
 	return true
 }
 

@@ -24,7 +24,7 @@ export const TopBar: React.FC = () => {
   const themeRef = useRef<HTMLDivElement>(null);
 
   const customLogo = publicSettings.theme_settings?.CustomLogo?.trim() || "/favicon.ico";
-  const siteName = publicSettings.sitename?.trim() || "Lite-Plus";
+  const siteName = publicSettings.sitename?.trim() || "EasyNetworkBuilder";
   const siteDesc = publicSettings.description?.trim() || "";
 
   useEffect(() => {

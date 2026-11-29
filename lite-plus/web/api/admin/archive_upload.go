@@ -24,7 +24,7 @@ func NewArchiveUploadHandler() *upload.Handler {
 }
 
 func newArchiveUploadHandler(store *upload.Store) *upload.Handler {
-	return upload.NewHandler(
+	handler := upload.NewHandler(
 		store,
 		adminUploadOwner,
 		map[upload.Purpose]upload.Finalizer{
@@ -36,6 +36,15 @@ func newArchiveUploadHandler(store *upload.Store) *upload.Handler {
 			upload.PurposeTheme:  maxThemeArchiveSize,
 		},
 	)
+	handler.AuthorizeMerge = authorizeAdminUploadMerge
+	return handler
+}
+
+func authorizeAdminUploadMerge(c *gin.Context, purpose upload.Purpose) error {
+	if purpose != upload.PurposeBackup {
+		return nil
+	}
+	return api.VerifySensitive2FA(c)
 }
 
 func adminUploadOwner(c *gin.Context) string {

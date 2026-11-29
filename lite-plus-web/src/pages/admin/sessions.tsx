@@ -337,7 +337,7 @@ export default function Sessions({
                         <label className="hover:underline cursor-pointer">
                           {s.session.slice(0, 8)}...
                           {isCurrent && (
-                            <span className="ml-2 text-sm text-blue-600">
+                            <span className="ml-2 text-sm text-[var(--md-sys-color-primary)]">
                               {t("sessions.current")}
                             </span>
                           )}

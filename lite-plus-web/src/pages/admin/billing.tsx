@@ -330,8 +330,8 @@ function MetricCard({
 }) {
   const colors = {
     blue: {
-      bg: "var(--md-sys-color-primary-container, #DFDBFF)",
-      fg: "var(--md-sys-color-on-primary-container, #10085E)",
+      bg: "var(--md-sys-color-secondary-container, #E0DEF2)",
+      fg: "var(--md-sys-color-on-secondary-container, #1D1B37)",
     },
     green: {
       bg: "var(--ops-color-healthy-container, #D1FAE5)",
@@ -732,7 +732,7 @@ function PeriodList({ data, currency, monthly, page, pageSize, onPage, onPageSiz
         <BillingActionHead>{t("billing.table.actions")}</BillingActionHead>
       </TableRow></TableHeader>
       <TableBody>{data.items.map((period) => <TableRow key={period.period}>
-        <TableCell data-label={t("billing.table.period")}><Stack direction="row" spacing={1} sx={{ alignItems: "center" }}><Box sx={{ width: 30, height: 30, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "var(--md-sys-color-primary-container, #DFDBFF)", color: "var(--md-sys-color-on-primary-container, #10085E)" }}><History size={15} /></Box><Typography sx={{ fontWeight: 400 }}>{period.period}</Typography></Stack></TableCell>
+        <TableCell data-label={t("billing.table.period")}><Stack direction="row" spacing={1} sx={{ alignItems: "center" }}><Box sx={{ width: 30, height: 30, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "var(--md-sys-color-secondary-container, #E0DEF2)", color: "var(--md-sys-color-on-secondary-container, #1D1B37)" }}><History size={15} /></Box><Typography sx={{ fontWeight: 400 }}>{period.period}</Typography></Stack></TableCell>
         <TableCell data-label={t("billing.types.base")}>{period.status === "no_record" ? "--" : formatBillingMoney(period.base, currency)}</TableCell><TableCell data-label={t("billing.types.trafficReset")}>{period.status === "no_record" ? "--" : formatBillingMoney(period.extra, currency)}</TableCell><TableCell data-label={t("billing.types.ipChange")}>{period.status === "no_record" ? "--" : formatBillingMoney(period.other, currency)}</TableCell><TableCell data-label={t("billing.types.oneTimeFee")}>{period.status === "no_record" ? "--" : formatBillingMoney(period.one_time, currency)}</TableCell><TableCell data-label={t("billing.table.total")}><Typography sx={{ fontWeight: 400 }}>{period.status === "no_record" ? "--" : formatBillingMoney(period.total, currency)}</Typography></TableCell>
         <TableCell data-label={monthly ? t("billing.table.server") : t("billing.table.yearOverYear")}>{monthly ? t("billing.common.serverCount", { count: period.server_count || 0 }) : period.year_over_year ? `${Number(period.year_over_year) > 0 ? "+" : ""}${period.year_over_year}%` : "--"}</TableCell>
         <TableCell data-label={t("billing.table.status")}><Badge color={periodStatusColor(period.status ?? "no_record")}>{billingStatusLabel(t, period.status ?? "no_record")}</Badge></TableCell>

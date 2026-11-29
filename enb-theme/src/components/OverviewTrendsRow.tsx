@@ -373,7 +373,7 @@ export const OverviewTrendsRow: React.FC = () => {
                 <CartesianGrid
                   vertical={false}
                   stroke="var(--enb-grid-stroke)"
-                  strokeDasharray="3 3"
+                  strokeDasharray="4 4"
                 />
                 <XAxis
                   dataKey="label"
@@ -620,7 +620,7 @@ export const OverviewTrendsRow: React.FC = () => {
                 <CartesianGrid
                   vertical={false}
                   stroke="var(--enb-grid-stroke)"
-                  strokeDasharray="3 3"
+                  strokeDasharray="4 4"
                 />
                 <XAxis
                   dataKey="label"

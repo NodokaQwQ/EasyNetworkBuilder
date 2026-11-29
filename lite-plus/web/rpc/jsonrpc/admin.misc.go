@@ -178,10 +178,21 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 	if err := req.BindParams(&cfg); err != nil {
 		return nil, rpc.MakeError(rpc.InvalidParams, "Invalid or missing request body: "+err.Error(), nil)
 	}
+	// Ignore retired controls submitted by an older cached frontend. The
+	// startup normalizer keeps their persisted compatibility values fixed.
+	delete(cfg, config.LowResourceModeKey)
+	delete(cfg, config.SiteFactoryDefaultsKey)
+	delete(cfg, config.ReduceMotionKey)
+	delete(cfg, metricstore.MetricDownsamplingEnabledKey)
+	delete(cfg, config.AutoDiscoveryKeyKey)
+
 	if settingsRequireHumanSession(cfg) {
 		if err := denyAPIKey(ctx); err != nil {
 			return nil, err
 		}
+	}
+	if err := validateEditableSettingKeys(cfg); err != nil {
+		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
 	}
 	if rawTime, ok := cfg[config.TrafficReportTimeKey]; ok {
 		reportTime, ok := rawTime.(string)
@@ -247,13 +258,7 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		}
 		cfg[config.GitHubProxyKey] = normalized
 	}
-	// Ignore retired controls submitted by an older cached frontend. The
-	// startup normalizer keeps their persisted compatibility values fixed.
-	delete(cfg, config.LowResourceModeKey)
-	delete(cfg, config.SiteFactoryDefaultsKey)
-	delete(cfg, config.ReduceMotionKey)
-	delete(cfg, metricstore.MetricDownsamplingEnabledKey)
-	delete(cfg, config.AutoDiscoveryKeyKey)
+	// Retired keys were already stripped above before allowlist validation.
 
 	previousRemote, _ := config.GetAs[bool](config.AllowRemoteManagementKey, false)
 	previousMCP, _ := config.GetAs[bool](config.AllowMCPKey, false)
@@ -721,28 +726,99 @@ func validateMetricDBDSN(driver, dsn string) error {
 	return nil
 }
 
-var humanSessionSettingKeys = []string{
-	config.CustomHeadKey,
-	config.CustomBodyKey,
-	config.ThemeKey,
-	config.DisablePasswordLoginKey,
-	config.OAuthEnabledKey,
-	config.OAuthProviderKey,
-	config.ApiKeyKey,
-	config.CorsOriginCheckEnabledKey,
-	config.CorsAllowedOriginsKey,
-	config.WsOriginCheckEnabledKey,
-	config.WsAllowedOriginsKey,
-	config.AllowRemoteManagementKey,
-	config.AllowMCPKey,
-	"metric_db_type",
-	metricstore.MetricDBDriverKey,
-	metricstore.MetricDBDSNKey,
+// apiKeyEditableSettingKeys explicitly lists non-security operational settings
+// that an API key is permitted to modify via admin:editSettings. Any other
+// editable setting defaults to requiring a human administrator session.
+var apiKeyEditableSettingKeys = map[string]struct{}{
+	config.SitenameKey:                   {},
+	config.AdminDefaultPageSizeKey:       {},
+	config.AutoOrderNewClientsKey:        {},
+	config.SendIpAddrToGuestKey:          {},
+	config.VisitorAuditEnabledKey:        {},
+	config.GeoIpEnabledKey:               {},
+	config.GeoIpProviderKey:              {},
+	config.NotificationEnabledKey:        {},
+	config.NotificationMethodKey:         {},
+	config.NotificationRoutesKey:         {},
+	config.NotificationDigestEnabledKey:  {},
+	config.NotificationDigestSecondsKey:  {},
+	config.NotificationTemplateKey:       {},
+	config.ExpireNotificationEnabledKey:  {},
+	config.ExpireNotificationLeadDaysKey: {},
+	config.LoginNotificationKey:          {},
+	config.TrafficLimitPercentageKey:     {},
+	config.TrafficReminderStepKey:        {},
+	config.TrafficReportTimeKey:          {},
+}
+
+// editableSettingKeys explicitly whitelists all config keys writable through
+// admin:editSettings. Dedicated-endpoint keys (such as https_* and
+// theme_market_sources) and internal migration/state keys are rejected.
+var editableSettingKeys = map[string]struct{}{
+	config.SitenameKey:                   {},
+	config.DescriptionKey:                {},
+	config.AdminDefaultPageSizeKey:       {},
+	config.AutoOrderNewClientsKey:        {},
+	config.CorsOriginCheckEnabledKey:     {},
+	config.CorsAllowedOriginsKey:         {},
+	config.WsOriginCheckEnabledKey:       {},
+	config.WsAllowedOriginsKey:           {},
+	config.ThemeKey:                      {},
+	config.PrivateSiteKey:                {},
+	config.ApiKeyKey:                     {},
+	config.ScriptDomainKey:               {},
+	config.SendIpAddrToGuestKey:          {},
+	config.VisitorAuditEnabledKey:        {},
+	config.EulaAcceptedKey:               {},
+	config.BaseScriptsURLKey:             {},
+	config.AllowRemoteManagementKey:      {},
+	config.AllowMCPKey:                   {},
+	config.MCPDefaultDurationMinKey:      {},
+	config.MCPMaxDurationMinKey:          {},
+	config.MCPMaxConcurrencyKey:          {},
+	config.SessionTTLSecondsKey:          {},
+	config.GeoIpEnabledKey:               {},
+	config.GeoIpProviderKey:              {},
+	config.OAuthEnabledKey:               {},
+	config.OAuthProviderKey:              {},
+	config.DisablePasswordLoginKey:       {},
+	config.CustomHeadKey:                 {},
+	config.CustomBodyKey:                 {},
+	config.NotificationEnabledKey:        {},
+	config.NotificationMethodKey:         {},
+	config.NotificationRoutesKey:         {},
+	config.NotificationDigestEnabledKey:  {},
+	config.NotificationDigestSecondsKey:  {},
+	config.NotificationTemplateKey:       {},
+	config.ExpireNotificationEnabledKey:  {},
+	config.ExpireNotificationLeadDaysKey: {},
+	config.LoginNotificationKey:          {},
+	config.TrafficLimitPercentageKey:     {},
+	config.TrafficReminderStepKey:        {},
+	config.TrafficReportTimeKey:          {},
+	config.GitHubProxyKey:                {},
+	"tempory_share_token":                {},
+	"tempory_share_token_expire_at":      {},
+	"metric_db_type":                     {},
+	metricstore.MetricDBDriverKey:        {},
+	metricstore.MetricDBDSNKey:           {},
+	metricstore.MetricTablePrefixKey:     {},
+	metricstore.MetricMaxOpenConnsKey:    {},
+	metricstore.MetricMaxIdleConnsKey:    {},
+}
+
+func validateEditableSettingKeys(cfg map[string]interface{}) error {
+	for key := range cfg {
+		if _, ok := editableSettingKeys[key]; !ok {
+			return errors.New("unsupported or protected setting key: " + key)
+		}
+	}
+	return nil
 }
 
 func settingsRequireHumanSession(cfg map[string]interface{}) bool {
-	for _, key := range humanSessionSettingKeys {
-		if _, ok := cfg[key]; ok {
+	for key := range cfg {
+		if _, allowedForAPIKey := apiKeyEditableSettingKeys[key]; !allowedForAPIKey {
 			return true
 		}
 	}

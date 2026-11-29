@@ -834,7 +834,7 @@ function FirewallContent() {
   const listPending = isLoading && nodeDetail.length === 0;
   const detailPending = Boolean(uuid) && !selectedNode && isLoading && loadingView && !view;
 
-  if (error) return <div className="text-red-500">{error}</div>;
+  if (error) return <div className="text-[var(--md-sys-color-error)]">{error}</div>;
 
   if (!uuid) {
     return (
@@ -1723,8 +1723,8 @@ function deliveryStatusChipSx(status: string) {
     case "pending":
     case "queued":
       return {
-        color: "var(--md-sys-color-on-primary-container, #10085E)",
-        bgcolor: "var(--md-sys-color-primary-container, #DFDBFF)",
+        color: "var(--md-sys-color-on-secondary-container, #1D1B37)",
+        bgcolor: "var(--md-sys-color-secondary-container, #E0DEF2)",
       };
     default:
       return { color: "text.secondary", bgcolor: "action.hover" };

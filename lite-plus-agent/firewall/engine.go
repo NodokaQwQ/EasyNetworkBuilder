@@ -140,7 +140,12 @@ func Adopt(keys []string) v2.FirewallResultParams {
 		result.Status = v2.FirewallStatusUnsupported
 		return result
 	}
-	prev, _ := eng.dumpHost()
+	prev, err := eng.dumpHost()
+	if err != nil {
+		result.Status = v2.FirewallStatusError
+		result.Error = "failed to snapshot host rules before adopt: " + err.Error()
+		return result
+	}
 	if err := eng.adopt(keys); err != nil {
 		rollbackAdopt(prev)
 		result.Status = v2.FirewallStatusError

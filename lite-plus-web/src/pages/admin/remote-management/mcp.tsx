@@ -637,7 +637,7 @@ function MCPSettingsTab({
               <Typography
                 component="code"
                 sx={{
-                  fontFamily: "Consolas, SFMono-Regular, monospace",
+                  fontFamily: "var(--font-mono)",
                   fontSize: 14,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -1910,10 +1910,10 @@ function MCPLeasesTab({
                   minHeight: 181,
                   display: "flex",
                   flexDirection: "column",
-                  bgcolor: "#101720",
-                  border: "1px solid #344351",
-                  borderRadius: "8px",
-                  color: "#CFD9E2",
+                  bgcolor: "#0B0A0F",
+                  border: "1px solid #434059",
+                  borderRadius: "12px",
+                  color: "#E4E3ED",
                   overflow: "hidden",
                 }}
               >
@@ -1923,8 +1923,8 @@ function MCPLeasesTab({
                     height: 37,
                     flexShrink: 0,
                     px: 1.625,
-                    borderBottom: "1px solid #344351",
-                    color: "#9FB0C0",
+                    borderBottom: "1px solid #434059",
+                    color: "#BAB8CC",
                     fontSize: 12,
                     justifyContent: "space-between",
                     alignItems: "center",
@@ -1950,7 +1950,7 @@ function MCPLeasesTab({
                     overflow: "auto",
                     whiteSpace: "pre-wrap",
                     overflowWrap: "anywhere",
-                    fontFamily: "Consolas, SFMono-Regular, monospace",
+                    fontFamily: "var(--font-mono)",
                     fontSize: 12,
                     lineHeight: 1.85,
                   }}
@@ -2252,7 +2252,7 @@ function MCPOperationsTab({
                       <TableCell data-label={t("mcp.col_time")}>
                         <Typography
                           sx={{
-                            fontFamily: "Consolas, SFMono-Regular, monospace",
+                            fontFamily: "var(--font-mono)",
                             color: "text.secondary",
                             fontSize: 14.5,
                           }}
@@ -2369,7 +2369,7 @@ function MCPAuthorizedDialog({
                 p: 2,
                 bgcolor: "action.hover",
                 borderRadius: "8px",
-                fontFamily: "Consolas, SFMono-Regular, monospace",
+                fontFamily: "var(--font-mono)",
                 fontSize: 13,
                 lineHeight: 1.7,
                 overflowWrap: "anywhere",
@@ -2986,7 +2986,7 @@ function MCPAuthorizeDialog({
                       fontSize: 11,
                       lineHeight: "16px",
                       color: "text.secondary",
-                      fontFamily: "Consolas, SFMono-Regular, monospace",
+                      fontFamily: "var(--font-mono)",
                     }}
                   >
                     {address}

@@ -32,16 +32,37 @@ export type ArchiveUploadOptions = {
   onProgress?: (progress: number) => void;
   onStateChange?: (state: UploadProgressState) => void;
   maxChunkAttempts?: number;
+  mergeAuth?: Record<string, unknown>;
+  keepSessionOnAuthError?: boolean;
 };
 
 export class ArchiveUploadError extends Error {
   status: number;
+  uploadID?: string;
 
-  constructor(message: string, status = 0) {
+  constructor(message: string, status = 0, uploadID?: string) {
     super(message);
     this.name = "ArchiveUploadError";
     this.status = status;
+    this.uploadID = uploadID;
   }
+}
+
+export async function mergeArchiveUpload(options: {
+  basePath: string;
+  uploadID: string;
+  mergeAuth?: Record<string, unknown>;
+  signal?: AbortSignal;
+}): Promise<unknown> {
+  return await requestJSON<unknown>(
+    `${options.basePath}/merge`,
+    { ...(options.mergeAuth || {}), upload_id: options.uploadID },
+    options.signal,
+  );
+}
+
+export async function cancelArchiveUpload(basePath: string, uploadID: string): Promise<void> {
+  await cancelUpload(basePath, uploadID);
 }
 
 async function parseResponse<T>(response: Response): Promise<APIResponse<T>> {
@@ -354,6 +375,8 @@ export async function uploadArchive({
   onProgress,
   onStateChange,
   maxChunkAttempts = 3,
+  mergeAuth,
+  keepSessionOnAuthError = false,
 }: ArchiveUploadOptions): Promise<APIResponse<unknown>> {
   if (!file.name.toLowerCase().endsWith(".zip")) {
     throw new ArchiveUploadError("Only ZIP archives are supported");
@@ -411,11 +434,23 @@ export async function uploadArchive({
     currentState = createMergingUploadState(currentState);
     emitUploadState(currentState, onStateChange, onProgress);
 
-    return await requestJSON<unknown>(
-      `${basePath}/merge`,
-      { upload_id: uploadID },
-      signal,
-    );
+    try {
+      return await requestJSON<unknown>(
+        `${basePath}/merge`,
+        { ...(mergeAuth || {}), upload_id: uploadID },
+        signal,
+      );
+    } catch (mergeErr) {
+      if (
+        keepSessionOnAuthError &&
+        mergeErr instanceof ArchiveUploadError &&
+        mergeErr.status === 401
+      ) {
+        mergeErr.uploadID = uploadID;
+        uploadID = "";
+      }
+      throw mergeErr;
+    }
   } catch (reason) {
     if (!isAbortReason(reason)) {
       emitUploadState(

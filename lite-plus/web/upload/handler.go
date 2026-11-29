@@ -1,8 +1,11 @@
 package upload
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -10,7 +13,10 @@ import (
 	"github.com/nuomiiiii/lite/web/api"
 )
 
-const maxChunkRequestSize = ChunkSize + 1*1024*1024
+const (
+	maxChunkRequestSize  = ChunkSize + 1*1024*1024
+	maxUploadControlBody = 64 << 10
+)
 
 type Result struct {
 	Message string
@@ -19,12 +25,14 @@ type Result struct {
 
 type Finalizer func(Session) (Result, error)
 type OwnerResolver func(*gin.Context) string
+type MergeAuthorizer func(*gin.Context, Purpose) error
 
 type Handler struct {
-	Store        *Store
-	Finalizers   map[Purpose]Finalizer
-	MaxSizes     map[Purpose]int64
-	ResolveOwner OwnerResolver
+	Store          *Store
+	Finalizers     map[Purpose]Finalizer
+	MaxSizes       map[Purpose]int64
+	ResolveOwner   OwnerResolver
+	AuthorizeMerge MergeAuthorizer
 }
 
 func NewHandler(store *Store, owner OwnerResolver, finalizers map[Purpose]Finalizer, maxSizes map[Purpose]int64) *Handler {
@@ -82,14 +90,36 @@ func (h *Handler) Chunk(c *gin.Context) {
 }
 
 func (h *Handler) Merge(c *gin.Context) {
-	var request struct {
-		UploadID string `json:"upload_id" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&request); err != nil {
+	bodyBytes, err := io.ReadAll(io.LimitReader(c.Request.Body, maxUploadControlBody+1))
+	if err != nil {
 		api.RespondError(c, http.StatusBadRequest, fmt.Sprintf("invalid request: %v", err))
 		return
 	}
+	if int64(len(bodyBytes)) > maxUploadControlBody {
+		api.RespondError(c, http.StatusRequestEntityTooLarge, "request body too large")
+		return
+	}
+	c.Request.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+
+	var request struct {
+		UploadID string `json:"upload_id"`
+	}
+	if err := json.Unmarshal(bodyBytes, &request); err != nil || request.UploadID == "" {
+		api.RespondError(c, http.StatusBadRequest, "invalid request: upload_id is required")
+		return
+	}
 	owner := h.owner(c)
+	if h.AuthorizeMerge != nil {
+		purpose, err := h.Store.SessionPurpose(owner, request.UploadID)
+		if err != nil {
+			h.respondUploadError(c, err)
+			return
+		}
+		if err := h.AuthorizeMerge(c, purpose); err != nil {
+			api.RespondError(c, http.StatusUnauthorized, err.Error())
+			return
+		}
+	}
 	result, err := h.Store.MergeAndFinalize(owner, request.UploadID, func(session Session) (Result, error) {
 		finalize, ok := h.Finalizers[session.Metadata.Purpose]
 		if !ok {

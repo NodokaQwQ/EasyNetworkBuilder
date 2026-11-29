@@ -170,11 +170,11 @@ function PingSummary({
   icon: React.ReactNode;
   tone?: "gray" | "green";
 }) {
-  const color = tone === "green" ? "text-green-600" : "text-gray-500";
+  const color = tone === "green" ? "text-[var(--ops-color-healthy)]" : "text-[var(--md-sys-color-on-surface-variant)]";
   return (
     <div className="flex min-h-24 min-w-0 items-center justify-between gap-2 rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] px-3 py-4 sm:px-5">
       <div>
-        <div className="text-sm text-gray-500">{label}</div>
+        <div className="text-sm text-[var(--md-sys-color-on-surface-variant)]">{label}</div>
         <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
       </div>
       <span className={color}>{icon}</span>
@@ -293,7 +293,7 @@ const AddButton: React.FC = () => {
                 />
                 <span>{t("ping.default_on")}</span>
               </label>
-              <label className="text-sm font-normal text-gray-500">
+              <label className="text-sm font-normal text-[var(--md-sys-color-on-surface-variant)]">
                 {t("ping.default_on_description")}
               </label>
             </div>

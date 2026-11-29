@@ -25,6 +25,7 @@ import (
 	logger "github.com/nuomiiiii/lite/utils/log"
 	"github.com/nuomiiiii/lite/web/api"
 	"github.com/nuomiiiii/lite/web/public"
+	"github.com/nuomiiiii/lite/web/security"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -199,11 +200,21 @@ func deleteInstalledTheme(db *gorm.DB, short, currentTheme, fallback string) err
 
 // SetTheme 设置主题
 func SetTheme(c *gin.Context) {
-	if strings.EqualFold(strings.TrimSpace(c.GetHeader("Sec-Fetch-Site")), "cross-site") {
+	if strings.EqualFold(strings.TrimSpace(c.GetHeader("Sec-Fetch-Site")), "cross-site") ||
+		!security.RemoteOriginAllowed(c.Request) {
 		api.RespondError(c, http.StatusForbidden, "Cross-site request is not allowed")
 		return
 	}
-	themeName := c.Query("theme")
+	themeName := strings.TrimSpace(c.Query("theme"))
+	if themeName == "" && c.Request.Body != nil {
+		var body struct {
+			Theme string `json:"theme"`
+		}
+		if raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 4096)); err == nil && len(raw) > 0 {
+			_ = json.Unmarshal(raw, &body)
+			themeName = strings.TrimSpace(body.Theme)
+		}
+	}
 	if themeName == "" {
 		api.RespondError(c, http.StatusBadRequest, "主题名称不能为空")
 		return

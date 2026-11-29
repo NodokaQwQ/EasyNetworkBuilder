@@ -66,6 +66,9 @@ test("enb-theme manifest and MD3 design tokens match the Material You specificat
     "--md-sys-shape-xl: 28px;",
     "--ops-color-healthy: #10B981;",
     "--ops-color-warning: #F59E0B;",
+    "--chart-grid-line: rgba(115, 112, 143, 0.18);",
+    "--chart-grid-line: rgba(186, 184, 204, 0.14);",
+    "background: var(--md-sys-color-surface-container-highest);",
   ]) {
     assert.ok(css.includes(expectedToken), `missing expected MD3 token: ${expectedToken}`);
   }

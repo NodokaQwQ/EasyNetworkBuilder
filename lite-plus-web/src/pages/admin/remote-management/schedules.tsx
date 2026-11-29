@@ -468,7 +468,7 @@ function SchedulesContent() {
   };
 
   if (isLoading || schedules === null) return <Loading />;
-  if (error) return <div className="text-red-500">{error}</div>;
+  if (error) return <div className="text-[var(--md-sys-color-error)]">{error}</div>;
 
   const opened = scheduleId ? schedules.find((item) => item.id === scheduleId) ?? null : null;
   const cardProps = (schedule: Schedule) => ({

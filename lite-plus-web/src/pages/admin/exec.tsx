@@ -273,7 +273,7 @@ const ExecContent = () => {
     }
 
     if (error) {
-        return <div className="text-red-500">{error}</div>;
+        return <div className="text-[var(--md-sys-color-error)]">{error}</div>;
     }
 
     // 轮询任务结果
@@ -764,7 +764,7 @@ const ExecContent = () => {
                                             </Flex>
 
                                             {/* 时间信息 */}
-                                            {/* <Flex gap="4" className="text-sm text-gray-500">
+                                            {/* <Flex gap="4" className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                                                 <Text size="1" color="gray">
                                                     创建时间: {new Date(result.created_at).toLocaleString()}
                                                 </Text>
@@ -797,7 +797,7 @@ const ExecContent = () => {
 
                         {/* 轮询状态提示 */}
                         {polling && (
-                            <Flex align="center" justify="between" className="text-sm text-gray-500">
+                            <Flex align="center" justify="between" className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                                 <Flex align="center" gap="2">
                                     <div className="animate-spin rounded-full h-4 w-4 border-2 border-current border-t-transparent" />
                                     <Text size="2" color="gray">

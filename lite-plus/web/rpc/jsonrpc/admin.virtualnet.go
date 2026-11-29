@@ -94,7 +94,7 @@ func virtualnetProfiles(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.J
 	if err := virtualnet.ReconcileNodeAssociations(dbcore.GetDBInstance()); err != nil {
 		return nil, virtualnetError(errors.New("could not refresh Node associations"))
 	}
-	if e := dbcore.GetDBInstance().Find(&rows).Error; e != nil {
+	if e := dbcore.GetDBInstance().Where("peer_id NOT LIKE ?", "host:%").Find(&rows).Error; e != nil {
 		return nil, virtualnetError(errors.New("profile query failed"))
 	}
 	for i := range rows {
@@ -131,6 +131,10 @@ func virtualnetSave(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 	if e := req.BindParams(&p); e != nil {
 		return nil, virtualnetError(errors.New("invalid request"))
 	}
+	var existing virtualnet.Profile
+	if dbcore.GetDBInstance().First(&existing, "peer_id = ?", p.PeerID).Error == nil && existing.HostID != "" {
+		return nil, virtualnetError(errors.New("SSH identity of an onboarded host is managed separately; existing management endpoint is retained"))
+	}
 	if _, e := virtualnet.FindPeer(ctx, p.PeerID, p.Address); e != nil {
 		return nil, virtualnetError(e)
 	}
@@ -155,7 +159,7 @@ func loadVirtualnetProfile(ctx context.Context, req *rpc.JsonRpcRequest) (virtua
 	if !p.CredentialsPresent() {
 		return p, errors.New("configure SSH credentials first")
 	}
-	_, e := virtualnet.FindPeer(ctx, p.PeerID, p.Address)
+	_, e := virtualnet.FindProfilePeer(ctx, p)
 	return p, e
 }
 func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
@@ -172,8 +176,17 @@ func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		return nil, virtualnetError(errors.New("a deployment is in progress"))
 	}
 	defer virtualnetDeployment.Unlock()
-	if e := virtualnet.ForgetCredentials(dbcore.GetDBInstance(), q.PeerID); e != nil {
+	db := dbcore.GetDBInstance()
+	var linked virtualnet.Profile
+	forget := func() error { return virtualnet.ForgetCredentials(db, q.PeerID) }
+	if db.First(&linked, "peer_id = ?", q.PeerID).Error == nil && linked.HostID != "" {
+		forget = func() error { return virtualnet.ForgetNetworkHost(db, linked.HostID) }
+	}
+	if e := forget(); e != nil {
 		return nil, virtualnetError(errors.New("delete failed"))
+	}
+	if linked.HostID != "" {
+		closeNetworkHostSessions(linked.HostID)
 	}
 	virtualnetAudit(ctx, "delete SSH credentials", q.PeerID)
 	hostctl.ClosePeer(q.PeerID)
@@ -225,7 +238,7 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		virtualnetDeployment.Unlock()
 		return nil, virtualnetError(e)
 	}
-	peer, e := virtualnet.FindPeer(ctx, p.PeerID, p.Address)
+	peer, e := virtualnet.FindProfilePeer(ctx, p)
 	if e != nil {
 		virtualnetDeployment.Unlock()
 		return nil, virtualnetError(e)

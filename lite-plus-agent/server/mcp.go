@@ -16,7 +16,9 @@ import (
 	"github.com/nuomiiiii/lite-agent/terminal"
 )
 
-const mcpOutputLimit = 16 << 20
+// Align per-stream output cap with the panel's 8 MiB agent RPC decoded wire
+// limit (up to 2 MiB stdout + 2 MiB stderr plus JSON escaping).
+const mcpOutputLimit = 2 << 20
 
 type mcpRun struct {
 	cancel  context.CancelFunc
@@ -43,7 +45,7 @@ var (
 	mcpCancelled = map[string]time.Time{}
 )
 
-func parseMCPDeadline(values ...string) time.Time {
+func parseMCPDeadlineStrict(values ...string) (time.Time, error) {
 	var earliest time.Time
 	for _, value := range values {
 		value = strings.TrimSpace(value)
@@ -55,12 +57,17 @@ func parseMCPDeadline(values ...string) time.Time {
 			parsed, err = time.Parse(time.RFC3339, value)
 		}
 		if err != nil || parsed.IsZero() {
-			continue
+			return time.Time{}, errors.New("invalid MCP deadline")
 		}
 		if earliest.IsZero() || parsed.Before(earliest) {
 			earliest = parsed.UTC()
 		}
 	}
+	return earliest, nil
+}
+
+func parseMCPDeadline(values ...string) time.Time {
+	earliest, _ := parseMCPDeadlineStrict(values...)
 	return earliest
 }
 
@@ -76,7 +83,11 @@ func acceptMCPExec(params v2.MCPExecParams) (run bool, ack bool) {
 		finishTask(taskID, "remote control is disabled.", -1)
 		return false, true
 	}
-	startBy := parseMCPDeadline(params.ExecutionLeaseDeadline)
+	startBy, err := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline)
+	if err != nil {
+		finishTask(taskID, "MCP execution lease has expired", -1)
+		return false, true
+	}
 	if !startBy.IsZero() && !time.Now().UTC().Before(startBy) {
 		finishTask(taskID, "MCP execution lease has expired", -1)
 		return false, true
@@ -108,18 +119,30 @@ func executeMCPExec(params v2.MCPExecParams) {
 	if rejectMCPRun(taskID, params.LeaseID) {
 		return
 	}
-	deadline := parseMCPDeadline(params.OperationDeadline, params.ExpiresAt)
-	timeout := 5 * time.Minute
+	deadline, deadlineErr := parseMCPDeadlineStrict(params.OperationDeadline, params.ExpiresAt)
+	if deadlineErr != nil {
+		finishTask(taskID, "MCP execution deadline exceeded", -1)
+		return
+	}
+	leaseDeadline, leaseErr := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
+	if leaseErr != nil {
+		finishTask(taskID, "MCP execution lease has expired", -1)
+		return
+	}
+	const maxMCPExecTimeout = 5 * time.Minute
+	timeout := maxMCPExecTimeout
 	if !deadline.IsZero() {
 		remain := time.Until(deadline)
 		if remain <= 0 {
 			finishTask(taskID, "MCP execution deadline exceeded", -1)
 			return
 		}
-		timeout = remain
+		if remain < timeout {
+			timeout = remain
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	registerMCPRun(taskID, params.LeaseID, cancel, parseMCPDeadline(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt))
+	registerMCPRun(taskID, params.LeaseID, cancel, leaseDeadline)
 	defer func() {
 		cancel()
 		unregisterMCPRun(taskID)
@@ -150,7 +173,11 @@ func acceptMCPFile(params v2.MCPFileParams) (run bool, ack bool) {
 		finishTask(taskID, "remote control is disabled.", -1)
 		return false, true
 	}
-	startBy := parseMCPDeadline(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
+	startBy, err := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
+	if err != nil {
+		finishTask(taskID, "MCP file deadline exceeded", -1)
+		return false, true
+	}
 	if !startBy.IsZero() && !time.Now().UTC().Before(startBy) {
 		finishTask(taskID, "MCP file deadline exceeded", -1)
 		return false, true
@@ -183,18 +210,30 @@ func executeMCPFile(params v2.MCPFileParams) {
 	if rejectMCPRun(taskID, params.LeaseID) {
 		return
 	}
-	deadline := parseMCPDeadline(params.OperationDeadline, params.ExpiresAt)
-	timeout := 45 * time.Second
+	deadline, deadlineErr := parseMCPDeadlineStrict(params.OperationDeadline, params.ExpiresAt)
+	if deadlineErr != nil {
+		finishTask(taskID, "MCP file deadline exceeded", -1)
+		return
+	}
+	leaseDeadline, leaseErr := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
+	if leaseErr != nil {
+		finishTask(taskID, "MCP execution lease has expired", -1)
+		return
+	}
+	const maxMCPFileTimeout = 45 * time.Second
+	timeout := maxMCPFileTimeout
 	if !deadline.IsZero() {
 		remain := time.Until(deadline)
 		if remain <= 0 {
 			finishTask(taskID, "MCP file deadline exceeded", -1)
 			return
 		}
-		timeout = remain
+		if remain < timeout {
+			timeout = remain
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	registerMCPRun(taskID, params.LeaseID, cancel, parseMCPDeadline(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt))
+	registerMCPRun(taskID, params.LeaseID, cancel, leaseDeadline)
 	defer func() {
 		cancel()
 		unregisterMCPRun(taskID)
@@ -387,7 +426,10 @@ func expireMCPLease(leaseID string) {
 }
 
 func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
-	cmd, cleanup, err := buildTaskCommand(command)
+	if err := ctx.Err(); err != nil {
+		return err.Error(), -1
+	}
+	cmd, cleanup, err := buildTaskCommandContext(ctx, command)
 	if err != nil {
 		return err.Error(), -1
 	}
@@ -401,6 +443,9 @@ func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
 	stderr := newLimitedWriter(mcpOutputLimit)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
+	if err := ctx.Err(); err != nil {
+		return err.Error(), -1
+	}
 	if err := cmd.Start(); err != nil {
 		return err.Error(), -1
 	}
@@ -410,7 +455,11 @@ func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
 	select {
 	case <-ctx.Done():
 		killMCPProcess(cmd)
-		waitErr = <-done
+		select {
+		case waitErr = <-done:
+		case <-time.After(5 * time.Second):
+			waitErr = ctx.Err()
+		}
 		if ctx.Err() != nil && waitErr == nil {
 			waitErr = ctx.Err()
 		}
@@ -441,6 +490,7 @@ func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
 }
 
 type limitedWriter struct {
+	mu        sync.Mutex
 	buf       bytes.Buffer
 	limit     int
 	truncated bool
@@ -451,6 +501,8 @@ func newLimitedWriter(limit int) *limitedWriter {
 }
 
 func (writer *limitedWriter) Write(p []byte) (int, error) {
+	writer.mu.Lock()
+	defer writer.mu.Unlock()
 	if writer.limit <= 0 {
 		return len(p), nil
 	}
@@ -468,18 +520,21 @@ func (writer *limitedWriter) Write(p []byte) (int, error) {
 }
 
 func (writer *limitedWriter) bytes() []byte {
-	raw := writer.buf.Bytes()
+	writer.mu.Lock()
+	defer writer.mu.Unlock()
+	out := append([]byte(nil), writer.buf.Bytes()...)
 	if !writer.truncated {
-		return raw
+		return out
 	}
-	trimmed := append([]byte(nil), raw...)
-	for len(trimmed) > 0 && trimmed[len(trimmed)-1]&0xc0 == 0x80 {
-		trimmed = trimmed[:len(trimmed)-1]
+	for len(out) > 0 && out[len(out)-1]&0xc0 == 0x80 {
+		out = out[:len(out)-1]
 	}
-	return append(trimmed, []byte("\n[truncated]")...)
+	return append(out, []byte("\n[truncated]")...)
 }
 
 func (writer *limitedWriter) len() int {
+	writer.mu.Lock()
+	defer writer.mu.Unlock()
 	return writer.buf.Len()
 }
 

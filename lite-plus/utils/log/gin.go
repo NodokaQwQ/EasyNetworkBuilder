@@ -7,6 +7,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const RedactedPathContextKey = "lite_log_redacted_path"
+
+func requestLogPath(c *gin.Context) string {
+	if c != nil {
+		if redacted := c.GetString(RedactedPathContextKey); redacted != "" {
+			return redacted
+		}
+		if c.Request != nil && c.Request.URL != nil {
+			return c.Request.URL.Path
+		}
+	}
+	return ""
+}
+
 // GinLogger records completed requests. Query values are intentionally omitted
 // because they commonly contain credentials or other sensitive data.
 func GinLogger() gin.HandlerFunc {
@@ -15,7 +29,7 @@ func GinLogger() gin.HandlerFunc {
 		c.Next()
 
 		message := fmt.Sprintf("%d %s %s | %s | %s",
-			c.Writer.Status(), c.Request.Method, c.Request.URL.Path, c.ClientIP(), time.Since(start))
+			c.Writer.Status(), c.Request.Method, requestLogPath(c), c.ClientIP(), time.Since(start))
 		if len(c.Errors) > 0 {
 			message += " | " + c.Errors.String()
 		}
@@ -38,7 +52,7 @@ func GinRecovery() gin.HandlerFunc {
 				Error("http", "panic recovered",
 					"error", fmt.Sprint(err),
 					"method", c.Request.Method,
-					"path", c.Request.URL.Path,
+					"path", requestLogPath(c),
 				)
 				c.AbortWithStatus(500)
 			}

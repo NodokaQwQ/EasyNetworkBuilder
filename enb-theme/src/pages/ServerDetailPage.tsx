@@ -567,7 +567,7 @@ export const ServerDetailPage: React.FC = () => {
                   <defs>
                     <ChartGradient id={`${chartUid}-cpu`} color={cpuColor} />
                   </defs>
-                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="3 3" />
+                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={40} tick={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 11 }} />
                   <YAxis domain={[0, 100]} axisLine={false} tickLine={false} width={36} tick={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 11 }} />
                   <Tooltip
@@ -619,7 +619,7 @@ export const ServerDetailPage: React.FC = () => {
                     <ChartGradient id={`${chartUid}-mem`} color={memColor} />
                     <ChartGradient id={`${chartUid}-disk`} color={diskColor} topOpacity={0.18} />
                   </defs>
-                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="3 3" />
+                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={40} tick={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 11 }} />
                   <YAxis domain={[0, 100]} axisLine={false} tickLine={false} width={36} tick={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 11 }} />
                   <Tooltip
@@ -673,7 +673,7 @@ export const ServerDetailPage: React.FC = () => {
                     <ChartGradient id={`${chartUid}-nout`} color={cpuColor} />
                     <ChartGradient id={`${chartUid}-nin`} color={downColor} />
                   </defs>
-                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="3 3" />
+                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={40} tick={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 11 }} />
                   <YAxis hide domain={[0, "auto"]} />
                   <Tooltip
@@ -719,7 +719,7 @@ export const ServerDetailPage: React.FC = () => {
             <div style={{ height: 210 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={activeResPoints}>
-                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="3 3" />
+                  <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={40} tick={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 11 }} />
                   <YAxis yAxisId="left" axisLine={false} tickLine={false} width={36} tick={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 11 }} />
                   <YAxis yAxisId="right" orientation="right" hide />
@@ -864,7 +864,7 @@ export const ServerDetailPage: React.FC = () => {
               <div style={{ height: 300 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartPingPoints}>
-                    <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="3 3" />
+                    <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
                     <XAxis
                       dataKey="label"
                       axisLine={false}

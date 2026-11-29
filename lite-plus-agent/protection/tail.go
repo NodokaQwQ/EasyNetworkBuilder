@@ -16,12 +16,13 @@ const (
 )
 
 type Cursor struct {
-	Path    string `json:"path"`
-	Offset  int64  `json:"offset"`
-	Size    int64  `json:"size"`
-	ModUnix int64  `json:"mod_unix"`
-	Dev     uint64 `json:"dev,omitempty"`
-	Ino     uint64 `json:"ino,omitempty"`
+	Path     string `json:"path"`
+	Offset   int64  `json:"offset"`
+	Size     int64  `json:"size"`
+	ModUnix  int64  `json:"mod_unix"`
+	Dev      uint64 `json:"dev,omitempty"`
+	Ino      uint64 `json:"ino,omitempty"`
+	SkipLine bool   `json:"skip_line,omitempty"`
 }
 
 type ReadStats struct {
@@ -41,6 +42,9 @@ func Identity(path string) (Cursor, error) {
 	st, err := os.Stat(path)
 	if err != nil {
 		return Cursor{}, err
+	}
+	if !st.Mode().IsRegular() {
+		return Cursor{}, os.ErrInvalid
 	}
 	return cursorFromFileInfo(path, st), nil
 }
@@ -136,6 +140,7 @@ func (s *Session) Read(now time.Time) ([]string, Cursor, ReadStats, error) {
 	}
 	if s.file != nil && live.Size < s.cur.Offset {
 		s.cur.Offset = 0
+		s.cur.SkipLine = false
 		if _, err := s.file.Seek(0, io.SeekStart); err != nil {
 			return nil, s.cur, ReadStats{}, err
 		}
@@ -204,6 +209,13 @@ func findRotatedFile(cur Cursor) string {
 }
 
 func drainPath(path string, cur Cursor, maxBytes int) ([]string, Cursor, ReadStats, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, cur, ReadStats{}, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, cur, ReadStats{}, os.ErrInvalid
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, cur, ReadStats{}, err
@@ -243,6 +255,13 @@ func drainFile(f *os.File, path string, cur Cursor, maxBytes int) ([]string, Cur
 
 func (s *Session) openAt(offset int64) error {
 	s.Close()
+	preStat, err := os.Stat(s.path)
+	if err != nil {
+		return err
+	}
+	if !preStat.Mode().IsRegular() {
+		return os.ErrInvalid
+	}
 	f, err := os.Open(s.path)
 	if err != nil {
 		return err
@@ -252,8 +271,14 @@ func (s *Session) openAt(offset int64) error {
 		_ = f.Close()
 		return err
 	}
+	if !st.Mode().IsRegular() {
+		_ = f.Close()
+		return os.ErrInvalid
+	}
+	skipLine := s.cur.SkipLine
 	if offset > st.Size() {
 		offset = 0
+		skipLine = false
 	}
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
 		_ = f.Close()
@@ -262,6 +287,7 @@ func (s *Session) openAt(offset int64) error {
 	s.file = f
 	s.cur = cursorFromFileInfo(s.path, st)
 	s.cur.Offset = offset
+	s.cur.SkipLine = skipLine
 	return nil
 }
 
@@ -315,6 +341,9 @@ func readCompleteLines(path string, cur Cursor) ([]string, Cursor, ReadStats, er
 	if err != nil {
 		return nil, cur, ReadStats{}, err
 	}
+	if !st.Mode().IsRegular() {
+		return nil, cur, ReadStats{}, os.ErrInvalid
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, cur, ReadStats{}, err
@@ -322,6 +351,7 @@ func readCompleteLines(path string, cur Cursor) ([]string, Cursor, ReadStats, er
 	defer f.Close()
 	if cur.Offset > st.Size() {
 		cur.Offset = 0
+		cur.SkipLine = false
 	}
 	return readCompleteLinesFrom(f, path, cur)
 }
@@ -331,8 +361,12 @@ func readCompleteLinesFrom(f *os.File, path string, cur Cursor) ([]string, Curso
 	if err != nil {
 		return nil, cur, ReadStats{}, err
 	}
+	if !st.Mode().IsRegular() {
+		return nil, cur, ReadStats{}, os.ErrInvalid
+	}
 	if cur.Offset > st.Size() {
 		cur.Offset = 0
+		cur.SkipLine = false
 	}
 	if _, err := f.Seek(cur.Offset, io.SeekStart); err != nil {
 		return nil, cur, ReadStats{}, err
@@ -343,7 +377,7 @@ func readCompleteLinesFrom(f *os.File, path string, cur Cursor) ([]string, Curso
 		stats   ReadStats
 		read    int
 		pending []byte
-		skip    bool
+		skip    = cur.SkipLine
 		handled = cur.Offset
 	)
 	buf := make([]byte, 4096)
@@ -405,6 +439,7 @@ func readCompleteLinesFrom(f *os.File, path string, cur Cursor) ([]string, Curso
 			cur.Offset = handled
 			cur.Size = st.Size()
 			cur.ModUnix = st.ModTime().Unix()
+			cur.SkipLine = skip
 			fillIdentity(&cur, st)
 			cur.Path = path
 			return lines, cur, stats, err
@@ -413,6 +448,7 @@ func readCompleteLinesFrom(f *os.File, path string, cur Cursor) ([]string, Curso
 	cur.Offset = handled
 	cur.Size = st.Size()
 	cur.ModUnix = st.ModTime().Unix()
+	cur.SkipLine = skip
 	fillIdentity(&cur, st)
 	cur.Path = path
 	return lines, cur, stats, nil

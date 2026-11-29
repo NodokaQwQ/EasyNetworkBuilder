@@ -16,6 +16,13 @@ import (
 	"github.com/nuomiiiii/lite/pkg/rpc"
 	"github.com/nuomiiiii/lite/web/api"
 	"github.com/nuomiiiii/lite/web/connection"
+	"github.com/nuomiiiii/lite/web/security"
+)
+
+const (
+	maxRPCBodyBytes      = 2 << 20
+	maxRPCWSMessageBytes = 1 << 20
+	rpcWSIdleTimeout     = 5 * time.Minute
 )
 
 // OnRpcRequest 是 /api/rpc2 的统一入口：GET 升级为 WebSocket，POST 处理单条/批量 JSON-RPC。
@@ -92,11 +99,13 @@ func serveWebSocket(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "error": "Failed to upgrade to WebSocket." + err.Error()})
 		return
 	}
+	_conn.SetReadLimit(maxRPCWSMessageBytes)
 	conn := connection.NewSafeConn(_conn)
 	defer conn.Close()
 
 	meta := buildContextMeta(c)
 	for {
+		_ = _conn.SetReadDeadline(time.Now().Add(rpcWSIdleTimeout))
 		var req rpc.JsonRpcRequest
 		if err := conn.ReadJSON(&req); err != nil {
 			var se *json.SyntaxError
@@ -112,15 +121,37 @@ func serveWebSocket(c *gin.Context) {
 			conn.WriteJSON(jerr.ResponseWithID(req.ID))
 			continue
 		}
+		// Re-validate credential and temp-share state on every message so logout,
+		// session revocation, API key rotation, or share expiration takes effect
+		// immediately across all namespaces (not only admin:* methods).
+		if meta.Principal != nil {
+			switch meta.Principal.Type {
+			case rpc.PrincipalUser:
+				if meta.SessionToken == "" || !accounts.SessionStillValid(meta.Principal.UserUUID, meta.SessionToken) {
+					conn.WriteJSON(rpc.ErrorResponse(req.ID, rpc.PermissionDenied, "session expired", nil))
+					return
+				}
+			case rpc.PrincipalAPIKey:
+				if !security.IsAPIKeyRequest(c.Request) {
+					conn.WriteJSON(rpc.ErrorResponse(req.ID, rpc.PermissionDenied, "API key revoked", nil))
+					return
+				}
+			}
+		}
+		meta.TempShareValid = hasTempShareAccess(c)
 		// 同步写：SafeConn 内部有锁，串行写避免响应乱序与并发竞态。
 		conn.WriteJSON(dispatchWithSensitive(context.Background(), c, meta, &req))
 	}
 }
 
 func servePost(c *gin.Context) {
-	body, err := io.ReadAll(c.Request.Body)
+	body, err := io.ReadAll(io.LimitReader(c.Request.Body, maxRPCBodyBytes+1))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, rpc.ErrorResponse(nil, rpc.ParseError, "read body error", err.Error()))
+		return
+	}
+	if len(body) > maxRPCBodyBytes {
+		c.JSON(http.StatusRequestEntityTooLarge, rpc.ErrorResponse(nil, rpc.InvalidRequest, "request body too large", nil))
 		return
 	}
 	requests, jerr := rpc.ParseRequests(body)

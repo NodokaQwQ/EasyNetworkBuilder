@@ -13,6 +13,8 @@ import (
 
 type Profile struct {
 	PeerID         string    `json:"peer_id" gorm:"primaryKey;type:varchar(64)"`
+	HostID         string    `json:"host_id,omitempty"`
+	VirtualIPv4    string    `json:"virtual_ipv4,omitempty"`
 	Address        string    `json:"address"`
 	Port           int       `json:"port"`
 	Username       string    `json:"username"`
@@ -120,11 +122,12 @@ func SaveProfile(db *gorm.DB, in ProfileInput) error {
 	}
 	nodeUUID := old.NodeUUID
 	paused := old.Paused
+	hostID, virtualIPv4 := old.HostID, old.VirtualIPv4
 	// Never silently reuse credentials for a different peer endpoint or host key.
 	if old.Address != in.Address || old.Port != in.Port || old.Username != in.Username || old.Fingerprint != in.Fingerprint || old.AuthType != in.AuthType {
 		old = Profile{}
 	}
-	p := Profile{PeerID: in.PeerID, Address: in.Address, Port: in.Port, Username: in.Username, Fingerprint: in.Fingerprint, AuthType: in.AuthType, Sudo: in.Sudo, NodeUUID: nodeUUID, Paused: paused}
+	p := Profile{PeerID: in.PeerID, HostID: hostID, VirtualIPv4: virtualIPv4, Address: in.Address, Port: in.Port, Username: in.Username, Fingerprint: in.Fingerprint, AuthType: in.AuthType, Sudo: in.Sudo, NodeUUID: nodeUUID, Paused: paused}
 	for _, f := range []struct {
 		input, previous string
 		dst             *string

@@ -17,6 +17,7 @@ const (
 
 	CmdPending    = "pending"
 	CmdSent       = "sent"
+	CmdProcessing = "processing"
 	CmdApplied    = "applied"
 	CmdFailed     = "failed"
 	CmdSuperseded = "superseded"
@@ -396,6 +397,7 @@ func All() []any {
 		&AuditEvent{},
 		&Setting{},
 		&NodeProfile{},
+		&CoreProfile{},
 		&UserIP{},
 	}
 }

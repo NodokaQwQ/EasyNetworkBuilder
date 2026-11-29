@@ -2106,11 +2106,23 @@ func (s *Store) PendingCommands(nodeUUID string) ([]models.ControlCommand, error
 	return rows, q.Find(&rows).Error
 }
 
+const processingClaimTTL = 5 * time.Minute
+
 func (s *Store) DueCommands(nodeUUID string, staleSent time.Duration) ([]models.ControlCommand, error) {
 	var rows []models.ControlCommand
-	cutoff := now().Add(-staleSent)
-	q := s.db.Where("(status = ? OR (status = ? AND updated_at <= ?)) AND status <> ?", models.CmdPending, models.CmdSent, cutoff, models.CmdSuperseded).
-		Order("created_at ASC")
+	sentCutoff := now().Add(-staleSent)
+	procTTL := processingClaimTTL
+	if staleSent > procTTL {
+		procTTL = staleSent
+	}
+	procCutoff := now().Add(-procTTL)
+	q := s.db.Where(
+		"(status = ? OR (status = ? AND updated_at <= ?) OR (status = ? AND updated_at <= ?)) AND status <> ?",
+		models.CmdPending,
+		models.CmdSent, sentCutoff,
+		models.CmdProcessing, procCutoff,
+		models.CmdSuperseded,
+	).Order("created_at ASC")
 	if nodeUUID != "" {
 		q = q.Where("node_uuid = ?", nodeUUID)
 	}
@@ -2164,6 +2176,26 @@ func (s *Store) GetCommand(operationID string) (*models.ControlCommand, error) {
 		return nil, err
 	}
 	return &row, nil
+}
+
+func (s *Store) ClaimPendingCommand(operationID string) (bool, error) {
+	staleCutoff := now().Add(-processingClaimTTL)
+	res := s.db.Model(&models.ControlCommand{}).
+		Where(
+			"operation_id = ? AND (status IN ? OR (status = ? AND updated_at <= ?))",
+			operationID,
+			[]string{models.CmdPending, models.CmdSent},
+			models.CmdProcessing,
+			staleCutoff,
+		).
+		Updates(map[string]any{
+			"status":     models.CmdProcessing,
+			"updated_at": now(),
+		})
+	if res.Error != nil {
+		return false, res.Error
+	}
+	return res.RowsAffected > 0, nil
 }
 
 func (s *Store) AckCommand(operationID, status, lastErr string) error {

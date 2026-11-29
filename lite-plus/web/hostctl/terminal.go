@@ -25,6 +25,7 @@ import (
 
 type ticket struct {
 	profile     virtualnet.Profile
+	virtualOnly bool
 	revision    uint64
 	user, login string
 	epoch       uint64
@@ -46,6 +47,16 @@ func Issue(p virtualnet.Profile, revision uint64, user, login string) (string, e
 }
 
 func IssueAtEpoch(p virtualnet.Profile, revision uint64, user, login string, epoch uint64) (string, error) {
+	return issue(p, revision, user, login, epoch, false)
+}
+
+// IssueWorkspaceAtEpoch pins the saved identity, but dials only its current
+// EasyTier virtual endpoint. It never falls back to the bootstrap address.
+func IssueWorkspaceAtEpoch(p virtualnet.Profile, revision uint64, user, login string, epoch uint64) (string, error) {
+	return issue(p, revision, user, login, epoch, true)
+}
+
+func issue(p virtualnet.Profile, revision uint64, user, login string, epoch uint64, virtualOnly bool) (string, error) {
 	if user == "" || login == "" || !p.CredentialsPresent() {
 		return "", errors.New("human login and SSH credentials required")
 	}
@@ -63,7 +74,7 @@ func IssueAtEpoch(p virtualnet.Profile, revision uint64, user, login string, epo
 		return "", errors.New("administrator authorization changed")
 	}
 	key := rand.Text()
-	state.tickets[key] = ticket{p, revision, user, accounts.SessionLookupKey(login), epoch, time.Now().Add(30 * time.Second)}
+	state.tickets[key] = ticket{profile: p, virtualOnly: virtualOnly, revision: revision, user: user, login: accounts.SessionLookupKey(login), epoch: epoch, expires: time.Now().Add(30 * time.Second)}
 	return key, nil
 }
 
@@ -137,10 +148,17 @@ func Connect(c *gin.Context) {
 	state.active[auth.Ticket] = active{t.profile.PeerID, cancel}
 	state.Unlock()
 	defer func() { state.Lock(); delete(state.active, auth.Ticket); state.Unlock() }()
-	if _, err = virtualnet.FindPeer(ctx, t.profile.PeerID, t.profile.Address); err != nil {
+	dialProfile := t.profile
+	if t.virtualOnly {
+		dialProfile, err = virtualnet.WorkspaceSSHProfile(ctx, t.profile)
+	} else {
+		_, err = virtualnet.FindProfilePeer(ctx, t.profile)
+	}
+	if err != nil {
+		_ = ws.WriteJSON(map[string]string{"error": err.Error()})
 		return
 	}
-	client, err := virtualnet.ConnectHost(ctx, t.profile)
+	client, err := virtualnet.ConnectHost(ctx, dialProfile)
 	if err != nil {
 		_ = ws.WriteJSON(map[string]string{"error": err.Error()})
 		return

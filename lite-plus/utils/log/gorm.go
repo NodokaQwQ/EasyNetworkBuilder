@@ -36,6 +36,12 @@ func (l *GormLogger) LogMode(level gormlogger.LogLevel) gormlogger.Interface {
 	return &newlogger
 }
 
+// ParamsFilter keeps SQL placeholders unexpanded so slow-query and error logs
+// never emit plaintext credentials such as Agent tokens or session values.
+func (l *GormLogger) ParamsFilter(_ context.Context, sql string, _ ...interface{}) (string, []interface{}) {
+	return sql, nil
+}
+
 func (l *GormLogger) Info(ctx context.Context, msg string, data ...interface{}) {
 	if l.LogLevel >= gormlogger.Info {
 		InfoContext(ctx, "gorm", fmt.Sprintf(msg, data...))

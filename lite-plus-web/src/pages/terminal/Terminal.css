@@ -26,7 +26,7 @@ html.remote-terminal-open:not(.dark) {
   --remote-selected: #E0DEF2;
   --remote-files-head: #F3F2F8;
   --remote-files-row-hover: rgba(26, 25, 36, 0.08);
-  --remote-files-selected: #DFDBFF;
+  --remote-files-selected: #E0DEF2;
   --remote-menu: #FFFFFF;
   --remote-menu-border: #C5C3D5;
   --remote-danger: #F43F5E;
@@ -48,7 +48,7 @@ html.remote-terminal-open.dark {
   --remote-selected: #3A3663;
   --remote-files-head: #181821;
   --remote-files-row-hover: rgba(228, 227, 237, 0.08);
-  --remote-files-selected: #1D0EAA;
+  --remote-files-selected: #3A3663;
   --remote-menu: #282735;
   --remote-menu-border: #434059;
   --remote-danger: #FFB4AB;
@@ -144,7 +144,7 @@ html.remote-terminal-open .MuiButton-root svg {
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
-  background: #626971;
+  background: var(--md-sys-color-outline, #8a87a1);
 }
 
 .remote-connected-count.is-connected {
@@ -319,7 +319,7 @@ html.remote-terminal-open .MuiButton-root svg {
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
-  background: #626971;
+  background: var(--md-sys-color-outline, #8a87a1);
 }
 
 .remote-rail-session-copy small > i.is-connected,
@@ -434,7 +434,7 @@ html.remote-terminal-open .MuiButton-root svg {
 
 .remote-status.is-waiting,
 .remote-status.is-connecting {
-  color: #f0b95d;
+  color: var(--ops-color-warning, #F59E0B);
 }
 
 .remote-metrics {
@@ -469,6 +469,7 @@ html.remote-terminal-open .MuiButton-root svg {
   display: block;
   margin-top: 7px;
   color: var(--remote-text);
+  font-family: var(--font-mono);
   font-size: 21px;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
@@ -593,7 +594,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   flex-direction: column;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--xterm-container-bg, #0b1220);
+  background: var(--xterm-container-bg, #0b0a0f);
 }
 
 .remote-terminal-head {
@@ -603,7 +604,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   align-items: center;
   gap: 8px;
   padding: 0 16px;
-  color: #c7ccd2;
+  color: var(--md-sys-color-on-surface-variant, #bab8cc);
   background: transparent;
   border-bottom: 1px solid rgb(255 255 255 / 8%);
 }
@@ -625,7 +626,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
 }
 
 .remote-terminal-head .MuiIconButton-root {
-  color: #c7ccd2;
+  color: var(--md-sys-color-on-surface-variant, #bab8cc);
 }
 
 .remote-terminal-tools {
@@ -641,7 +642,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   width: 100%;
   height: 100%;
   --xterm-padding: 16px;
-  background: var(--xterm-container-bg, #000000);
+  background: var(--xterm-container-bg, #0b0a0f);
 }
 
 .terminal-page .xterm {
@@ -830,7 +831,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   height: 100% !important;
   min-height: 0 !important;
   flex: 1;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 12px;
 }
 
@@ -865,14 +866,13 @@ html.remote-terminal-open.dark .remote-metric-bar {
 }
 
 .remote-file-upload.MuiButton-contained:not(.Mui-disabled) {
-  background: var(--md-sys-color-primary-container, #DFDBFF);
-  color: var(--md-sys-color-on-primary-container, #10085E);
+  background: var(--md-sys-color-secondary-container, #E0DEF2);
+  color: var(--md-sys-color-on-secondary-container, #1D1B37);
   box-shadow: none;
 }
 
 .remote-file-upload.MuiButton-contained:not(.Mui-disabled):hover {
-  background: var(--md-sys-color-primary-container, #DFDBFF);
-  filter: brightness(0.96);
+  background: color-mix(in srgb, var(--md-sys-color-on-secondary-container, #1D1B37) 10%, var(--md-sys-color-secondary-container, #E0DEF2));
 }
 
 .remote-file-toolbar .MuiIconButton-root {
@@ -985,7 +985,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   position: absolute;
   z-index: 4;
   border: 1px solid var(--remote-accent);
-  background: rgb(7 141 238 / 16%);
+  background: color-mix(in srgb, var(--remote-accent) 16%, transparent);
   pointer-events: none;
 }
 
@@ -1123,7 +1123,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
 }
 
 .remote-file-table tr.is-protected td .remote-file-name svg {
-  color: #d69b55;
+  color: var(--ops-color-warning, #F59E0B);
 }
 
 .remote-file-empty {
@@ -1389,7 +1389,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   gap: 2px;
   margin-top: 6px;
   color: var(--remote-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 11px;
 }
 
@@ -1436,7 +1436,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #ffca80;
+  color: var(--ops-color-warning, #FCD34D);
 }
 
 .remote-terminal-context-menu,
@@ -1638,7 +1638,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
   }
 
   .remote-network strong {
-    font-family: Consolas, ui-monospace, monospace;
+    font-family: var(--font-mono, Consolas, ui-monospace, monospace);
     font-size: 11px;
     font-weight: 600;
   }
@@ -1675,8 +1675,8 @@ html.remote-terminal-open.dark .remote-metric-bar {
   .remote-terminal-pane {
     margin: 0 8px 6px;
     overflow: hidden;
-    border: 1px solid #293749;
-    border-radius: 10px;
+    border: 1px solid #434059;
+    border-radius: 12px;
     overscroll-behavior: none;
     touch-action: none;
   }
@@ -1800,14 +1800,14 @@ html.remote-terminal-open.dark .remote-metric-bar {
     outline: none;
     background: transparent;
     padding: 0;
-    color: #d6dfe7;
-    font: 16px/1.2 Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #E4E3ED;
+    font: 16px/1.2 var(--font-sans, Inter, "Segoe UI", "Microsoft YaHei", sans-serif);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
 
   .remote-mobile-command input::placeholder {
-    color: #8498af;
+    color: #8A87A1;
   }
 
   .remote-mobile-command input:focus {
@@ -1840,9 +1840,9 @@ html.remote-terminal-open.dark .remote-metric-bar {
     flex: 0 0 32px;
     align-items: center;
     gap: 8px;
-    border-top: 1px solid #2a3848;
+    border-top: 1px solid #434059;
     padding: 0 8px;
-    color: #acbbca;
+    color: #BAB8CC;
   }
 
   .remote-terminal-tools button {
@@ -1853,7 +1853,7 @@ html.remote-terminal-open.dark .remote-metric-bar {
     border: 0;
     background: transparent;
     padding: 0 8px;
-    color: #acbbca;
+    color: #BAB8CC;
     cursor: pointer;
     font: inherit;
     font-size: 10px;

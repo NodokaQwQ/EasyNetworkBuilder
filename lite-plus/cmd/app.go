@@ -44,9 +44,11 @@ import (
 	"github.com/nuomiiiii/lite/utils/messageSender"
 	"github.com/nuomiiiii/lite/utils/notifier"
 	"github.com/nuomiiiii/lite/utils/tcplisten"
+	"github.com/nuomiiiii/lite/virtualnet"
 	agent_runtime "github.com/nuomiiiii/lite/web/agent"
 	"github.com/nuomiiiii/lite/web/api"
 	"github.com/nuomiiiii/lite/web/api/admin"
+	"github.com/nuomiiiii/lite/web/api/remote"
 	"github.com/nuomiiiii/lite/web/firewall"
 	installweb "github.com/nuomiiiii/lite/web/install"
 	"github.com/nuomiiiii/lite/web/mcp"
@@ -412,6 +414,9 @@ func (a *App) RunInstallGuide() (bool, error) {
 	defer controller.Deactivate()
 
 	r := gin.New()
+	if err := r.SetTrustedProxies(configuredTrustedProxies()); err != nil {
+		return false, fmt.Errorf("configure trusted proxies: %w", err)
+	}
 	r.Use(logger.GinLogger())
 	r.Use(logger.GinRecovery())
 	r.Use(func(c *gin.Context) {
@@ -478,6 +483,9 @@ func (a *App) RunMetricStorageUpgrade(summary metric.SQLiteMigrationSummary) (bo
 	defer controller.Deactivate()
 
 	r := gin.New()
+	if err := r.SetTrustedProxies(configuredTrustedProxies()); err != nil {
+		return false, fmt.Errorf("configure trusted proxies: %w", err)
+	}
 	r.Use(logger.GinLogger())
 	r.Use(logger.GinRecovery())
 	cors := security.NewCorsController(a.settings.CorsOriginCheckEnabled, a.settings.CorsAllowedOrigins)
@@ -692,6 +700,9 @@ func (a *App) BuildRouter() error {
 		logger.Errorf("upload", "Failed to clean interrupted uploads: %v", err)
 	}
 	r := gin.New()
+	if err := r.SetTrustedProxies(configuredTrustedProxies()); err != nil {
+		return fmt.Errorf("configure trusted proxies: %w", err)
+	}
 	r.Use(logger.GinLogger())
 	r.Use(logger.GinRecovery())
 
@@ -716,6 +727,31 @@ func (a *App) BuildRouter() error {
 
 	a.engine = r
 	return nil
+}
+
+// configuredTrustedProxies disables proxy header trust by default so direct
+// clients cannot spoof ClientIP() for login rate limiting or audit logs.
+// Reverse-proxy deployments may opt in via ENB_TRUSTED_PROXIES or
+// LITE_TRUSTED_PROXIES (comma-separated IPs or CIDRs).
+func configuredTrustedProxies() []string {
+	raw := strings.TrimSpace(os.Getenv("ENB_TRUSTED_PROXIES"))
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv("LITE_TRUSTED_PROXIES"))
+	}
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	proxies := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			proxies = append(proxies, trimmed)
+		}
+	}
+	if len(proxies) == 0 {
+		return nil
+	}
+	return proxies
 }
 
 // Run 启动 HTTP 服务并阻塞直到收到中断信号或服务异常退出。
@@ -863,6 +899,11 @@ func registerScheduledWork() {
 	}
 
 	scheduledexec.Start()
+	if err := corn.AddContextFunc("services:scan", "@every 30s", true, func(ctx context.Context) {
+		virtualnet.ScanDueServices(ctx, dbcore.GetDBInstance(), remote.RemoteManagementEnabled)
+	}); err != nil {
+		logger.ErrorArgs("server", "Failed to add service scan task:", err)
+	}
 
 	if err := corn.AddFunc("records:cleanup", "@every 30m", cleanupScheduledData); err != nil {
 		logger.ErrorArgs("server", "Failed to add cleanup scheduled task:", err)

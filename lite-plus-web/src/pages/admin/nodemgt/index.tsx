@@ -109,6 +109,7 @@ import { visibleChipCountFromRects } from "./overflowChips";
 import { previewCopyText, SubPreviewBody, type SubPreview } from "./subPreview";
 import { parsePreviewLinks, TEMPLATE_CLIENTS, subscriptionTargetURL } from "./subscriptionClients";
 import SubscriptionTemplates from "./subscriptionTemplates";
+import CoreManager from "./CoreManager";
 
 type TabKey =
   | "overview"
@@ -2170,8 +2171,8 @@ function MetricCard({
 }) {
   const colors = {
     blue: {
-      bg: "var(--md-sys-color-primary-container, #DFDBFF)",
-      fg: "var(--md-sys-color-on-primary-container, #10085E)",
+      bg: "var(--md-sys-color-secondary-container, #E0DEF2)",
+      fg: "var(--md-sys-color-on-secondary-container, #1D1B37)",
     },
     green: {
       bg: "var(--ops-color-healthy-container, #D1FAE5)",
@@ -3916,6 +3917,8 @@ export default function PlusAdminPage() {
           />
         </Box>
       ) : null}
+
+      {tab === "overview" ? <CoreManager /> : null}
 
       {tab === "subscriptions" ? (
         <SubPageTabs.Root

@@ -83,7 +83,7 @@ export default function SettingsFeatureCard({
               color:
                 chipTone === "success"
                   ? "var(--ops-color-on-healthy-container)"
-                  : "var(--md-sys-color-on-primary-container)",
+                  : "var(--md-sys-color-on-secondary-container)",
               bgcolor: (theme: { palette: { mode: string } }) =>
                 chipTone === "success"
                   ? theme.palette.mode === "dark"

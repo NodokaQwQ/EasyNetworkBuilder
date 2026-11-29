@@ -250,7 +250,7 @@ const UploadDialog: React.FC<UploadDialogProps> = ({
                         ? "var(--ops-color-healthy-container, #D1FAE5)"
                         : normalizedState.stage === "failed"
                           ? "var(--md-sys-color-error-container, #FFE4E6)"
-                          : "var(--md-sys-color-primary-container, #DFDBFF)",
+                          : "var(--md-sys-color-secondary-container, #E0DEF2)",
                   }}
                 >
                   <Box

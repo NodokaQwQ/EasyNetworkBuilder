@@ -197,7 +197,7 @@ function SelectorInner<T>(props: SelectorProps<T>) {
         </Table>
       </div>
       {!hiddenDescription && (
-        <label className="text-sm text-gray-500">
+        <label className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {t("common.selected", { count: value.length })}
         </label>
       )}

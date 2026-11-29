@@ -34,6 +34,9 @@ func nodemgtTemplateList(_ context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.Js
 }
 
 func nodemgtTemplateUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if err := denyAPIKey(ctx); err != nil {
+		return nil, err
+	}
 	var row models.SubscriptionTemplate
 	if err := req.BindParams(&row); err != nil {
 		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
@@ -52,6 +55,9 @@ func nodemgtTemplateUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 }
 
 func nodemgtTemplateDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if err := denyAPIKey(ctx); err != nil {
+		return nil, err
+	}
 	var p struct {
 		ID string `json:"id"`
 	}
@@ -71,6 +77,9 @@ func nodemgtTemplateDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 }
 
 func nodemgtTemplateBind(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if err := denyAPIKey(ctx); err != nil {
+		return nil, err
+	}
 	var row models.SubscriptionTemplateBinding
 	if err := req.BindParams(&row); err != nil {
 		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)

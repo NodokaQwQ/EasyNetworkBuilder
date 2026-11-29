@@ -1066,10 +1066,32 @@ func doInitialize() error {
 	if err := nodemgtstore.New(instance).Migrate(); err != nil {
 		return fmt.Errorf("failed to create nodemgt tables: %w", err)
 	}
-	if err := instance.AutoMigrate(&virtualnet.Profile{}, &virtualnet.Job{}, &virtualnet.Settings{}, &virtualnet.Policy{}); err != nil {
+	if err := instance.AutoMigrate(&virtualnet.Profile{}, &virtualnet.Job{}, &virtualnet.Settings{}, &virtualnet.Policy{}, &virtualnet.Network{}, &virtualnet.NetworkHost{}, &virtualnet.ServicePolicy{}, &virtualnet.ServiceTarget{}, &virtualnet.ServiceTask{}); err != nil {
 		return fmt.Errorf("failed to create virtual network tables: %w", err)
 	}
 	virtualnet.DiscoverySettings = func() (virtualnet.Settings, error) { return virtualnet.LoadSettings(instance) }
+	virtualnet.NetworkObserver = func(ctx context.Context) (virtualnet.Discovery, bool, error) {
+		n, err := virtualnet.LoadNetwork(instance)
+		if err != nil || n.ObserverHostID == "" {
+			return virtualnet.Discovery{}, false, err
+		}
+		h, p, err := virtualnet.LoadNetworkHost(instance, n.ObserverHostID)
+		if err != nil {
+			return virtualnet.Discovery{}, true, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		d, err := virtualnet.DiscoverNetworkHost(ctx, p, h, n)
+		// "local" in CLI output means the observation server, not this Head.
+		// All SSH-observed hosts remain eligible for explicit Node management.
+		for i := range d.Peers {
+			d.Peers[i].Local = false
+		}
+		return d, true, err
+	}
+	if err := instance.Model(&virtualnet.ServiceTask{}).Where("status = ?", "running").Updates(map[string]any{"status": "interrupted", "message": "Head restarted; inspect remote service state and host configuration backups before retrying"}).Error; err != nil {
+		return err
+	}
 	if err := instance.Model(&virtualnet.Job{}).Where("status = ?", "running").Updates(map[string]any{"status": "interrupted", "error": "Head restarted; inspect remote installation before retrying"}).Error; err != nil {
 		return fmt.Errorf("failed to recover virtual network jobs: %w", err)
 	}

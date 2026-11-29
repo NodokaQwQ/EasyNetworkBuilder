@@ -323,35 +323,89 @@ func finishRetrySleep(attempt int) time.Duration {
 	return delay
 }
 
+const (
+	maxTaskOutputBytes = 1 << 20
+	maxTaskRunTimeout  = 30 * time.Minute
+)
+
+// cappedTaskBuffer retains at most limit bytes while draining further writes so
+// chatty commands cannot exhaust agent memory or deadlock on full pipes.
+type cappedTaskBuffer struct {
+	mu        sync.Mutex
+	buf       bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func (c *cappedTaskBuffer) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	total := len(p)
+	if remain := c.limit - c.buf.Len(); remain > 0 {
+		if len(p) > remain {
+			c.buf.Write(p[:remain])
+			c.truncated = true
+		} else {
+			c.buf.Write(p)
+		}
+	} else if len(p) > 0 {
+		c.truncated = true
+	}
+	return total, nil
+}
+
+func (c *cappedTaskBuffer) snapshot() ([]byte, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]byte(nil), c.buf.Bytes()...), c.truncated
+}
+
 func runTaskCommand(command string) (string, int) {
-	cmd, cleanup, err := buildTaskCommand(command)
+	ctx, cancel := context.WithTimeout(context.Background(), maxTaskRunTimeout)
+	defer cancel()
+
+	cmd, cleanup, err := buildTaskCommandContext(ctx, command)
 	if err != nil {
 		return err.Error(), -1
 	}
 	defer cleanup()
 
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	setMCPSysProcAttr(cmd)
+	cmd.Cancel = func() error {
+		killMCPProcess(cmd)
+		return nil
+	}
+	cmd.WaitDelay = 5 * time.Second
+
+	stdout := &cappedTaskBuffer{limit: maxTaskOutputBytes}
+	stderr := &cappedTaskBuffer{limit: maxTaskOutputBytes}
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
 
 	err = cmd.Run()
 
-	result := decodeCommandOutput(stdout.Bytes())
-	if stderr.Len() > 0 {
-		result = appendErrorResult(result, decodeCommandOutput(stderr.Bytes()))
+	outBytes, outTruncated := stdout.snapshot()
+	errBytes, errTruncated := stderr.snapshot()
+	result := decodeCommandOutput(outBytes)
+	if len(errBytes) > 0 {
+		result = appendErrorResult(result, decodeCommandOutput(errBytes))
 	}
 	result = strings.ReplaceAll(result, "\r\n", "\n")
-	const maxResultBytes = 1 << 20
-	if len(result) > maxResultBytes {
-		result = result[:maxResultBytes]
+	if len(result) > maxTaskOutputBytes {
+		result = result[:maxTaskOutputBytes]
 		for len(result) > 0 && result[len(result)-1]&0xc0 == 0x80 {
 			result = result[:len(result)-1]
 		}
 		result += "\n[truncated]"
+	} else if outTruncated || errTruncated {
+		result += "\n[truncated]"
 	}
 	exitCode := 0
 	if err != nil {
-		if exitError, ok := err.(*exec.ExitError); ok {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			result = appendErrorResult(result, "command execution timed out")
+			exitCode = 124
+		} else if exitError, ok := err.(*exec.ExitError); ok {
 			exitCode = exitError.ExitCode()
 		} else {
 			result = appendErrorResult(result, err.Error())
@@ -363,6 +417,10 @@ func runTaskCommand(command string) (string, int) {
 }
 
 func buildTaskCommand(command string) (*exec.Cmd, func(), error) {
+	return buildTaskCommandContext(context.Background(), command)
+}
+
+func buildTaskCommandContext(ctx context.Context, command string) (*exec.Cmd, func(), error) {
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
 		scriptFile, err := os.CreateTemp("", "lite-agent-task-*.ps1")
@@ -392,11 +450,13 @@ func buildTaskCommand(command string) (*exec.Cmd, func(), error) {
 			cleanup()
 			return nil, func() {}, err
 		}
-		cmd = exec.Command("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptFile.Name())
+		cmd = exec.CommandContext(ctx, "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptFile.Name())
+		cmd.WaitDelay = 5 * time.Second
 		return cmd, cleanup, nil
 	} else {
-		cmd = exec.Command("sh", "-s")
+		cmd = exec.CommandContext(ctx, "sh", "-s")
 		cmd.Stdin = strings.NewReader(command)
+		cmd.WaitDelay = 5 * time.Second
 	}
 	return cmd, func() {}, nil
 }

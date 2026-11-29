@@ -291,7 +291,7 @@ export function BillingTrendPanel({
                 if (day) openDay(day);
               }}
             >
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--chart-grid-line)" vertical={false} strokeDasharray="4 4" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
               <YAxis tickLine={false} axisLine={false} width={effectiveAxisWidth} tickFormatter={(value) => formatBytes(Number(value)).replace(" ", "")} />
               <Tooltip
@@ -300,7 +300,7 @@ export function BillingTrendPanel({
                   if (!active || !payload?.length) return null;
                   if (!hasServerBreakdown) {
                     return (
-                      <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                      <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                         <div className="mb-1 text-muted-foreground">{label}</div>
                         <div className="font-medium" style={{ color: CHART_COLORS.billable }}>
                           {t("admin_dashboard.billable")}: {formatBytes(Number(payload[0]?.value ?? 0))}
@@ -331,7 +331,7 @@ export function BillingTrendPanel({
                     .sort((a, b) => b.val - a.val);
 
                   return (
-                    <div className="max-h-72 min-w-[210px] overflow-y-auto rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                    <div className="max-h-72 min-w-[210px] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
                       <div className="mb-1.5 flex items-center justify-between gap-3 border-b border-[var(--gray-a5)] pb-1">
                         <span className="text-muted-foreground">{label}</span>
                         <span className="font-semibold tabular-nums text-foreground">

@@ -10,12 +10,41 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 )
+
+const maxPEMFileBytes = 1 << 20
+
+func readRegularPEMFile(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("certificate path must be a regular file")
+	}
+	if info.Size() > maxPEMFileBytes {
+		return nil, fmt.Errorf("certificate file exceeds %d bytes", maxPEMFileBytes)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxPEMFileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxPEMFileBytes {
+		return nil, fmt.Errorf("certificate file exceeds %d bytes", maxPEMFileBytes)
+	}
+	return data, nil
+}
 
 type Store struct {
 	dir   string
@@ -204,31 +233,47 @@ func (s *Store) SaveChainKey(domain, chainPEM, keyPEM string) error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(keyPEM) != "" {
-		if err := os.WriteFile(keyNext, []byte(keyPEM), 0o600); err != nil {
+	// Validate the key pair in memory BEFORE touching any staged or live files
+	// so a rejected update never leaves a bad .key.next file behind.
+	var keyBytes []byte
+	usingSuppliedKey := strings.TrimSpace(keyPEM) != ""
+	usingStagedKey := false
+	if usingSuppliedKey {
+		keyBytes = []byte(keyPEM)
+	} else if _, err := os.Stat(keyNext); err == nil {
+		usingStagedKey = true
+		keyBytes, err = readRegularPEMFile(keyNext)
+		if err != nil {
+			return err
+		}
+	} else {
+		keyBytes, err = readRegularPEMFile(keyLive)
+		if err != nil {
+			return err
+		}
+	}
+	if _, err := tls.X509KeyPair([]byte(chainPEM), keyBytes); err != nil {
+		return err
+	}
+	if usingSuppliedKey {
+		if err := os.WriteFile(keyNext, keyBytes, 0o600); err != nil {
 			return err
 		}
 	}
 	if err := os.WriteFile(crtNext, []byte(chainPEM), 0o600); err != nil {
-		return err
-	}
-	keyPath := keyLive
-	if _, err := os.Stat(keyNext); err == nil {
-		keyPath = keyNext
-	}
-	keyBytes, err := os.ReadFile(keyPath)
-	if err != nil {
-		_ = os.Remove(crtNext)
-		return err
-	}
-	if _, err := tls.X509KeyPair([]byte(chainPEM), keyBytes); err != nil {
-		_ = os.Remove(crtNext)
+		if usingSuppliedKey {
+			_ = os.Remove(keyNext)
+		}
 		return err
 	}
 	if err := os.Rename(crtNext, crtLive); err != nil {
+		_ = os.Remove(crtNext)
+		if usingSuppliedKey {
+			_ = os.Remove(keyNext)
+		}
 		return err
 	}
-	if keyPath == keyNext {
+	if usingSuppliedKey || usingStagedKey {
 		if err := os.Rename(keyNext, keyLive); err != nil {
 			return err
 		}
@@ -317,14 +362,14 @@ func (s *Store) InspectFiles() []FileInfo {
 	out := make([]FileInfo, 0, len(list))
 	for _, b := range list {
 		info := FileInfo{ID: b.ID, Domain: b.Domain}
-		certPEM, err := os.ReadFile(b.CertPath)
+		certPEM, err := readRegularPEMFile(b.CertPath)
 		if err != nil {
 			info.Err = err
 			info.Changed = b.LastErr != err.Error()
 			out = append(out, info)
 			continue
 		}
-		keyPEM, err := os.ReadFile(b.KeyPath)
+		keyPEM, err := readRegularPEMFile(b.KeyPath)
 		if err != nil {
 			info.Err = err
 			info.Changed = b.LastErr != err.Error()
@@ -352,11 +397,11 @@ func (s *Store) PEM(domain string) (certPEM, keyPEM []byte, err error) {
 	b, ok := s.files[domain]
 	s.mu.Unlock()
 	if ok {
-		certPEM, err = os.ReadFile(b.CertPath)
+		certPEM, err = readRegularPEMFile(b.CertPath)
 		if err != nil {
 			return nil, nil, err
 		}
-		keyPEM, err = os.ReadFile(b.KeyPath)
+		keyPEM, err = readRegularPEMFile(b.KeyPath)
 		return certPEM, keyPEM, err
 	}
 	keyName, err := validateDomainKey(domain)
@@ -371,11 +416,11 @@ func (s *Store) PEM(domain string) (certPEM, keyPEM []byte, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	certPEM, err = os.ReadFile(crtPath)
+	certPEM, err = readRegularPEMFile(crtPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	keyPEM, err = os.ReadFile(keyPath)
+	keyPEM, err = readRegularPEMFile(keyPath)
 	return certPEM, keyPEM, err
 }
 

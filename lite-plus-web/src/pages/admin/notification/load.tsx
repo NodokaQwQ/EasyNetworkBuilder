@@ -438,7 +438,7 @@ const Row = ({
                 />
                 <span>{t("ping.default_on")}</span>
               </label>
-              <label className="text-sm font-normal text-gray-500">
+              <label className="text-sm font-normal text-[var(--md-sys-color-on-surface-variant)]">
                 {t("ping.default_on_description")}
               </label>
               <label>
@@ -666,7 +666,7 @@ const AddButton: React.FC = () => {
               />
               <span>{t("ping.default_on")}</span>
             </label>
-            <label className="text-sm font-normal text-gray-500">
+            <label className="text-sm font-normal text-[var(--md-sys-color-on-surface-variant)]">
               {t("ping.default_on_description")}
             </label>
             <label htmlFor="interval">

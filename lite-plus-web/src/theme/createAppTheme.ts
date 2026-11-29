@@ -573,9 +573,9 @@ export function createAppTheme(mode: "light" | "dark") {
             border: `1px solid ${tokens.outlineVariant}`,
             "&.MuiAlert-standardInfo": {
               backgroundColor: isLight
-                ? alpha(tokens.primaryContainer, 0.65)
-                : alpha(tokens.primaryContainer, 0.42),
-              color: tokens.onPrimaryContainer,
+                ? alpha(tokens.secondaryContainer, 0.72)
+                : alpha(tokens.secondaryContainer, 0.55),
+              color: tokens.onSecondaryContainer,
               borderColor: alpha(tokens.primary, 0.24),
               "& .MuiAlert-icon": { color: tokens.primary },
             },
@@ -667,7 +667,7 @@ export function createAppTheme(mode: "light" | "dark") {
           root: {
             height: 6,
             borderRadius: MD3_SHAPE.full,
-            backgroundColor: tokens.primaryContainer,
+            backgroundColor: tokens.secondaryContainer,
             overflow: "hidden",
           },
           bar: {
@@ -696,6 +696,28 @@ export function createAppTheme(mode: "light" | "dark") {
             height: 28,
             padding: 0,
             overflow: "visible",
+          },
+          sizeSmall: {
+            width: 40,
+            height: 24,
+            padding: 0,
+            "& .MuiSwitch-thumb": {
+              width: 12,
+              height: 12,
+            },
+            "& .MuiSwitch-switchBase": {
+              padding: 0,
+              left: 6,
+              transform: "translateY(-50%)",
+              "&.Mui-checked": {
+                left: 20,
+                transform: "translateY(-50%)",
+                "& .MuiSwitch-thumb": {
+                  width: 16,
+                  height: 16,
+                },
+              },
+            },
           },
           switchBase: {
             padding: 0,
@@ -761,7 +783,7 @@ export function createAppTheme(mode: "light" | "dark") {
             height: 6,
           },
           rail: {
-            backgroundColor: tokens.primaryContainer,
+            backgroundColor: tokens.secondaryContainer,
             opacity: 1,
             borderRadius: MD3_SHAPE.full,
           },

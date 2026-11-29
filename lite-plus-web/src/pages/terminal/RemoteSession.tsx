@@ -64,6 +64,8 @@ import { terminalCutControlByte, terminalKeyAction } from "@/utils/terminalCtrl"
 import { REMOTE_COMPACT_QUERY, UNREPORTED_ADDRESS, remoteConfirmDialogProps } from "./remoteChrome";
 import { useTranslation } from "react-i18next";
 import { getAdminMenuProps } from "@/components/admin/adminMenu";
+import HostFiles from "./HostFiles";
+import type { HostCall, WorkspaceTarget } from "./workspaceTarget";
 
 export type RemoteNode = {
   uuid: string;
@@ -89,6 +91,9 @@ type Props = {
   active: boolean;
   compact: boolean;
   createSession: (uuid: string, signal?: AbortSignal) => Promise<{ session_id: string; browser_ticket: string }>;
+  target: WorkspaceTarget;
+  callHost: HostCall;
+  onOpenTarget: (target: WorkspaceTarget) => void;
   onDuplicate: () => void;
   onConnectionChange?: (tabId: string, state: ConnectionState) => void;
 };
@@ -191,7 +196,7 @@ function isEditableElement(element: Element | null) {
     Boolean(element?.closest('[role="dialog"]'));
 }
 
-export default function RemoteSession({ tabId, node, live, online, active, compact, createSession, onDuplicate, onConnectionChange }: Props) {
+export default function RemoteSession({ tabId, node, live, online, active, compact, createSession, target, callHost, onOpenTarget, onDuplicate, onConnectionChange }: Props) {
   const { t } = useTranslation();
   const { settings, loading: settingsLoading, error: settingsError } = useXtermjsSettings();
   const terminalHost = useRef<HTMLDivElement>(null);
@@ -212,6 +217,7 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
   const [reconnectKey, setReconnectKey] = useState(0);
   const [remoteReady, setRemoteReady] = useState(false);
   const [filesEnabled, setFilesEnabled] = useState(true);
+  const [hostAddress, setHostAddress] = useState("");
   const featurePermissionsRef = useRef({ terminal: false, files: false });
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [manualPasteOpen, setManualPasteOpen] = useState(false);
@@ -583,23 +589,31 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
       setConnectionError("");
       remoteReadyRef.current = false;
       setRemoteReady(false);
+      featurePermissionsRef.current = { terminal: false, files: false };
+      setRemoteTerminalInputEnabled(terminal.current, false);
       try {
-        if (node.remote_protocol !== 2) {
+        if (target === "container" && node.remote_protocol !== 2) {
           throw new Error(t("terminal.session.errors.agent_too_old"));
         }
-        if (node.remote_control_enabled === false) {
+        if (target === "container" && node.remote_control_enabled === false) {
           throw new Error(t("terminal.session.errors.agent_disabled"));
         }
-        const payload = await createSession(node.uuid, abortController.signal);
-        sessionLease = createRemoteSessionLease(payload.session_id);
+        const payload: { session_id?: string; browser_ticket?: string; ticket?: string; username?: string; address?: string; port?: number; files_enabled?: boolean } = target === "host"
+          ? await callHost(node.uuid, "terminal", {}, abortController.signal)
+          : await createSession(node.uuid, abortController.signal);
+        if (target === "container" && payload.session_id) sessionLease = createRemoteSessionLease(payload.session_id);
         if (disposed) {
-          sessionLease.release();
+          sessionLease?.release();
           return;
         }
-        const sessionID = sessionLease.sessionID;
+        const sessionID = sessionLease?.sessionID;
         const browserTicket = payload.browser_ticket;
+        if (target === "host") {
+          setHostAddress(`${payload.username}@${payload.address}:${payload.port}`);
+          setFilesEnabled(payload.files_enabled === true);
+        }
         const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        ws = new WebSocket(`${protocol}//${window.location.host}/api/admin/client/remote`);
+        ws = new WebSocket(`${protocol}//${window.location.host}${target === "host" ? "/api/admin/client/host-terminal" : "/api/admin/client/remote"}`);
         ws.binaryType = "arraybuffer";
         socket.current = ws;
         ws.onopen = () => {
@@ -607,11 +621,11 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
             ws?.close();
             return;
           }
-          ws?.send(JSON.stringify({ type: "auth", session_id: sessionID, ticket: browserTicket }));
-          setConnectionState("waiting");
+          ws?.send(JSON.stringify(target === "host" ? { ticket: payload.ticket } : { type: "auth", session_id: sessionID, ticket: browserTicket }));
+          setConnectionState(target === "host" ? "connecting" : "waiting");
           agentWaitTimeout = window.setTimeout(() => {
             if (disposed || remoteReadyRef.current) return;
-            const message = t("terminal.session.agent_timeout");
+            const message = t(target === "host" ? "workspace_target.ssh_timeout" : "terminal.session.agent_timeout");
             setConnectionState("error");
             setConnectionError(message);
             terminal.current?.writeln(`\r\n${message}`);
@@ -627,39 +641,40 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
         ws.onmessage = (event) => {
           if (disposed) return;
           if (event.data instanceof ArrayBuffer) {
-            if (fileManager.current?.handleBinary(event.data)) return;
+            if (target === "container" && fileManager.current?.handleBinary(event.data)) return;
             terminal.current?.write(new Uint8Array(event.data));
             return;
           }
           try {
             const message = JSON.parse(event.data);
-            if (message.type === "remote.ready") {
+            if (message.type === "remote.ready" || (target === "host" && message.ready === true)) {
               clearAgentWaitTimeout();
               setConnectionState("connected");
               remoteReadyRef.current = true;
               setRemoteReady(true);
-              featurePermissionsRef.current = { terminal: message.terminal_enabled !== false, files: message.files_enabled !== false };
-              setFilesEnabled(message.files_enabled !== false);
+              const allowFiles = target === "host" ? payload.files_enabled === true : message.files_enabled !== false;
+              featurePermissionsRef.current = { terminal: message.terminal_enabled !== false, files: allowFiles };
+              setFilesEnabled(allowFiles);
               if (message.terminal_enabled === false && message.files_enabled !== false) setSidePanel("files");
               setRemoteTerminalInputEnabled(terminal.current, message.terminal_enabled !== false);
-              if (message.files_enabled !== false) fileManager.current?.initialize(message.roots || [], message.home || message.roots?.[0], message.separator || "/", message.file_transfer || 1);
+              if (target === "container" && message.files_enabled !== false) fileManager.current?.initialize(message.roots || [], message.home || message.roots?.[0], message.separator || "/", message.file_transfer || 1);
               resizeTerminal();
               if (activeRef.current && !isEditableElement(document.activeElement)) {
                 window.requestAnimationFrame(() => terminal.current?.focus());
               }
             } else if (message.type === "remote.status") {
               setConnectionState(message.status === "waiting" ? "waiting" : "connecting");
-            } else if (message.type === "remote.error") {
+            } else if (message.type === "remote.error" || (target === "host" && message.error)) {
               clearAgentWaitTimeout();
               remoteReadyRef.current = false;
               setRemoteReady(false);
               setRemoteTerminalInputEnabled(terminal.current, false);
               setConnectionState("error");
-              const localizedMessage = localizeRemoteError(message.message, t);
+              const localizedMessage = localizeRemoteError(message.error || message.message, t);
               setConnectionError(localizedMessage);
               terminal.current?.writeln(`\r\n${localizedMessage}`);
               sessionLease?.release();
-            } else if (message.type?.startsWith("file.")) {
+            } else if (target === "container" && message.type?.startsWith("file.")) {
               fileManager.current?.handleMessage(message);
             }
           } catch {
@@ -699,13 +714,15 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
       disposed = true;
       abortController.abort();
       remoteReadyRef.current = false;
+      featurePermissionsRef.current = { terminal: false, files: false };
+      setRemoteTerminalInputEnabled(terminal.current, false);
       clearHeartbeat();
       clearAgentWaitTimeout();
       if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) ws.close();
       sessionLease?.release();
       if (socket.current === ws) socket.current = null;
     };
-  }, [createSession, node.remote_control_enabled, node.remote_protocol, node.uuid, reconnectKey, resizeTerminal, t, terminalReady]);
+  }, [callHost, createSession, target, node.remote_control_enabled, node.remote_protocol, node.uuid, reconnectKey, resizeTerminal, t, terminalReady]);
 
   useEffect(() => {
     if (!active) return;
@@ -761,7 +778,7 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
     setReconnectKey((value) => value + 1);
   };
   const flag = node.region_override?.trim() || node.region?.trim() || "UN";
-  const address = displayRemoteAddress(node.ipv4) || displayRemoteAddress(node.ipv6) || UNREPORTED_ADDRESS;
+  const address = target === "host" ? hostAddress || t("workspace_target.host") : displayRemoteAddress(node.ipv4) || displayRemoteAddress(node.ipv6) || UNREPORTED_ADDRESS;
   const cpuUsed = live?.cpu.usage || 0;
   const ramUsed = usagePercent(live?.ram.used, node.mem_total);
   const diskUsed = usagePercent(live?.disk.used, node.disk_total);
@@ -808,7 +825,7 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
           </Box>
           <Box className="remote-identity-copy">
             <Typography component="h1" variant="h5" noWrap title={node.name} sx={{ m: 0, fontSize: "inherit", fontWeight: 700, lineHeight: 1.25 }}>
-              {node.name}
+              {node.name} · {t(`workspace_target.${target}`)}
             </Typography>
             <Box className="remote-identity-meta">
               <span className={`remote-identity-address${address === UNREPORTED_ADDRESS ? "" : " is-ip"}`}>{address}</span>
@@ -816,6 +833,9 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
             </Box>
           </Box>
           <Box className="remote-session-actions">
+            {!compact && <Button size="small" variant="outlined" onClick={() => onOpenTarget(target === "host" ? "container" : "host")}>
+              {t(target === "host" ? "workspace_target.open_container" : "workspace_target.open_host")}
+            </Button>}
             {compact ? (
               <>
                 <IconButton
@@ -833,6 +853,7 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
                   <MenuItem onClick={() => { setMoreAnchor(null); void copyTerminalSelection(); }}>{t("terminal.session.copy_selection")}</MenuItem>
                   <MenuItem disabled={!remoteReady} onClick={() => { setMoreAnchor(null); void pasteTerminalClipboard(); }}>{t("terminal.session.paste")}</MenuItem>
                   <MenuItem onClick={() => { setMoreAnchor(null); onDuplicate(); }}>{t("terminal.session.duplicate_session")}</MenuItem>
+                  <MenuItem onClick={() => { setMoreAnchor(null); onOpenTarget(target === "host" ? "container" : "host"); }}>{t(target === "host" ? "workspace_target.open_container" : "workspace_target.open_host")}</MenuItem>
                   <MenuItem onClick={() => { setMoreAnchor(null); reconnect(); }}>{t("terminal.session.reconnect")}</MenuItem>
                 </Menu>
               </>
@@ -893,7 +914,7 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
             <div className="remote-terminal-head">
               <span className="remote-terminal-head-title">
                 <TerminalIcon size={16} />
-                {t("terminal.session.terminal")}
+                {t(`workspace_target.${target}`)}
               </span>
               <span className="remote-terminal-head-actions">
                 <IconButton size="small" aria-label={t("terminal.session.copy_selection")} onClick={() => void copyTerminalSelection()}>
@@ -1017,7 +1038,9 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
               ) : null}
             </Box>
             <Box sx={{ display: sidePanel === "files" ? "block" : "none", minHeight: 0, flex: 1, height: "100%" }}>
-              <FileManager ref={fileManager} send={send} sendBinary={sendBinary} connected={remoteReady && filesEnabled} />
+              {target === "host"
+                ? <HostFiles uuid={node.uuid} callHost={callHost} enabled={remoteReady && filesEnabled} />
+                : <FileManager ref={fileManager} send={send} sendBinary={sendBinary} connected={remoteReady && filesEnabled} />}
             </Box>
             <Box sx={{ display: sidePanel === "commands" ? "block" : "none", minHeight: 0, flex: 1, height: "100%" }}>
               <div className="remote-command-panel"><CommandClipboardPanel className="h-full w-full" /></div>

@@ -185,6 +185,18 @@ func (s *Store) SaveChunk(owner, uploadID string, index int64, source io.Reader)
 	return writeMetadata(session.Directory, session.Metadata)
 }
 
+// SessionPurpose returns the purpose of an owned upload session without
+// mutating or merging it, so callers can enforce purpose-specific authorization.
+func (s *Store) SessionPurpose(owner, uploadID string) (Purpose, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	session, err := s.loadLocked(owner, uploadID)
+	if err != nil {
+		return "", err
+	}
+	return session.Metadata.Purpose, nil
+}
+
 // MergeAndFinalize reserves only this upload while its finalizer runs. Other
 // sessions can continue uploading; duplicate merge, chunk, and cancel calls
 // for the same session are rejected until finalization finishes.

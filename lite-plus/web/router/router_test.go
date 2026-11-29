@@ -88,8 +88,14 @@ func TestRegisterProtectsClientTokenRoutesWithSensitive2FA(t *testing.T) {
 	if !bytes.Contains(source, []byte(`theme.Use(api.RejectAPIKey())`)) {
 		t.Fatal("theme APIs must reject API keys")
 	}
-	if !bytes.Contains(source, []byte(`g.GET("/download/backup", api.RejectAPIKey(), admin.DownloadBackup)`)) {
-		t.Fatal("backup download must reject API keys")
+	if !bytes.Contains(source, []byte(`g.POST("/download/backup", api.RejectAPIKey(), api.RequireRemoteOrigin(), api.RequireSensitive2FA(), admin.DownloadBackup)`)) {
+		t.Fatal("backup download must use POST, reject API keys, check origin, and require sensitive 2FA")
+	}
+	if !bytes.Contains(source, []byte(`r.POST("/api/logout", public_api.Logout)`)) {
+		t.Fatal("logout must use POST to prevent GET CSRF")
+	}
+	if !bytes.Contains(source, []byte(`theme.POST("/set", admin.SetTheme)`)) {
+		t.Fatal("theme switch must use POST to prevent GET CSRF")
 	}
 	if !bytes.Contains(source, []byte(`uploadGroup.Use(api.RejectAPIKey())`)) {
 		t.Fatal("archive upload must reject API keys")

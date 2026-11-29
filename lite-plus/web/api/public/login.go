@@ -12,9 +12,12 @@ import (
 	"github.com/nuomiiiii/lite/utils"
 	"github.com/nuomiiiii/lite/web/api"
 	"github.com/nuomiiiii/lite/web/remotectl"
+	"github.com/nuomiiiii/lite/web/security"
 
 	"github.com/gin-gonic/gin"
 )
+
+const maxLoginBodyBytes = 16 << 10
 
 type LoginRequest struct {
 	Username string `json:"username"`
@@ -47,9 +50,13 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	bodyBytes, err := io.ReadAll(c.Request.Body)
+	bodyBytes, err := io.ReadAll(io.LimitReader(c.Request.Body, maxLoginBodyBytes+1))
 	if err != nil {
 		api.RespondError(c, http.StatusBadRequest, "Invalid request body: "+err.Error())
+		return
+	}
+	if len(bodyBytes) > maxLoginBodyBytes {
+		api.RespondError(c, http.StatusRequestEntityTooLarge, "Request body too large")
 		return
 	}
 	var data LoginRequest
@@ -104,10 +111,14 @@ func Login(c *gin.Context) {
 	api.RespondSuccess(c, gin.H{})
 }
 func Logout(c *gin.Context) {
+	if !security.RemoteOriginAllowed(c.Request) {
+		api.RespondError(c, http.StatusForbidden, "Cross-origin request is not allowed")
+		return
+	}
 	session, _ := c.Cookie("session_token")
 	accounts.DeleteSession(session)
 	remotectl.RevokeLogin(session)
 	setSessionCookie(c, "", -1)
 	auditlog.Event(c.ClientIP(), "", "logout", "audit.logout", nil)
-	c.Redirect(302, "/")
+	api.RespondSuccess(c, gin.H{"logged_out": true})
 }

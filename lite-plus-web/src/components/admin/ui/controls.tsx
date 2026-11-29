@@ -314,7 +314,7 @@ export const Badge = ({
               foreground: dark ? "#FEF3C7" : "#92400E",
             },
             info: {
-              background: dark ? "#1D0EAA" : "#DFDBFF",
+              background: dark ? "rgba(172, 163, 255, 0.18)" : "#DFDBFF",
               foreground: dark ? "#DFDBFF" : "#10085E",
             },
             default: {

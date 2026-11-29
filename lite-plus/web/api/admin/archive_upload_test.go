@@ -23,11 +23,15 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/nuomiiiii/lite/database/dbcore"
+	"github.com/nuomiiiii/lite/database/models"
 	"github.com/nuomiiiii/lite/pkg/rpc"
 	"github.com/nuomiiiii/lite/utils/httpsserver"
 	"github.com/nuomiiiii/lite/web/api"
 	"github.com/nuomiiiii/lite/web/backup"
 	"github.com/nuomiiiii/lite/web/upload"
+	"github.com/pquerna/otp/totp"
 )
 
 func archiveUploadStore(t *testing.T) *upload.Store {
@@ -45,9 +49,21 @@ func archiveUploadStore(t *testing.T) *upload.Store {
 func archiveUploadRouter(t *testing.T) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
+	user := models.User{
+		UUID:     "test-admin-" + uuid.NewString()[:8],
+		Username: "upload-admin-" + uuid.NewString()[:8],
+		Passwd:   "unused-in-test",
+	}
+	if err := dbcore.GetDBInstance().Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = dbcore.GetDBInstance().Where("uuid = ?", user.UUID).Delete(&models.User{}).Error
+	})
 	router := gin.New()
 	router.Use(func(ctx *gin.Context) {
-		api.SetPrincipal(ctx, rpc.NewUserPrincipal("test-admin"))
+		api.SetPrincipal(ctx, rpc.NewUserPrincipal(user.UUID))
+		ctx.Set("uuid", user.UUID)
 		ctx.Next()
 	})
 	handler := newArchiveUploadHandler(archiveUploadStore(t))
@@ -378,4 +394,83 @@ func (j *redirectCookieJar) SetCookies(_ *url.URL, cookies []*http.Cookie) {
 
 func (j *redirectCookieJar) Cookies(_ *url.URL) []*http.Cookie {
 	return j.cookies
+}
+
+func TestChunkedBackupUploadRequires2FAWhenEnabled(t *testing.T) {
+	t.Chdir(t.TempDir())
+	runRestartImmediately(t)
+	gin.SetMode(gin.TestMode)
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: "ENB", AccountName: "backup-2fa"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := models.User{
+		UUID:      "test-admin-2fa-" + uuid.NewString()[:8],
+		Username:  "upload-2fa-" + uuid.NewString()[:8],
+		Passwd:    "unused-in-test",
+		TwoFactor: key.Secret(),
+	}
+	if err := dbcore.GetDBInstance().Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = dbcore.GetDBInstance().Where("uuid = ?", user.UUID).Delete(&models.User{}).Error
+	})
+	router := gin.New()
+	router.Use(func(ctx *gin.Context) {
+		api.SetPrincipal(ctx, rpc.NewUserPrincipal(user.UUID))
+		ctx.Set("uuid", user.UUID)
+		ctx.Next()
+	})
+	handler := newArchiveUploadHandler(archiveUploadStore(t))
+	group := router.Group("/api/admin/upload")
+	group.POST("/init", handler.Init)
+	group.POST("/chunk", handler.Chunk)
+	group.POST("/merge", handler.Merge)
+
+	archive := themeArchive(t, map[string]string{
+		"lite.db":            "sqlite-data",
+		"metrics.db":         "metrics-data",
+		"lite-backup-markup": "full",
+	})
+	initResp := postJSON(t, router, "/api/admin/upload/init", map[string]any{
+		"purpose": upload.PurposeBackup, "filename": "backup.zip", "size": len(archive),
+	})
+	if initResp.Code != http.StatusOK {
+		t.Fatalf("init status = %d: %s", initResp.Code, initResp.Body.String())
+	}
+	var initialized struct {
+		Data struct {
+			UploadID string `json:"upload_id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(initResp.Body.Bytes(), &initialized); err != nil {
+		t.Fatal(err)
+	}
+	chunkResp := httptest.NewRecorder()
+	router.ServeHTTP(chunkResp, chunkUploadRequest(t, "/api/admin/upload/chunk", initialized.Data.UploadID, 0, archive))
+	if chunkResp.Code != http.StatusOK {
+		t.Fatalf("chunk status = %d: %s", chunkResp.Code, chunkResp.Body.String())
+	}
+
+	// Merge without 2FA must be rejected with 401 while keeping the upload session alive.
+	denied := postJSON(t, router, "/api/admin/upload/merge", map[string]string{
+		"upload_id": initialized.Data.UploadID,
+	})
+	if denied.Code != http.StatusUnauthorized {
+		t.Fatalf("merge without 2FA status = %d, want 401: %s", denied.Code, denied.Body.String())
+	}
+
+	// Retrying the same upload_id with a valid TOTP code succeeds.
+	code, err := totp.GenerateCode(key.Secret(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := postJSON(t, router, "/api/admin/upload/merge", map[string]string{
+		"upload_id": initialized.Data.UploadID,
+		"2fa_code":  code,
+	})
+	if allowed.Code != http.StatusOK {
+		t.Fatalf("merge with valid 2FA status = %d, want 200: %s", allowed.Code, allowed.Body.String())
+	}
 }

@@ -81,8 +81,9 @@ test("global pagination is wired into shared and server-backed admin lists", () 
 });
 
 test("full and configuration exports download through authenticated requests", () => {
-  assert.match(source, /downloadBackup\("full"\)/);
-  assert.match(source, /downloadBackup\("config"\)/);
+  assert.match(source, /downloadBackup\("full"/);
+  assert.match(source, /downloadBackup\("config"/);
+  assert.match(source, /method:\s*"POST"/);
   assert.match(source, /response\.blob\(\)/);
   assert.match(source, /anchor\.download = filename/);
   assert.doesNotMatch(source, /window\.open\("\/api\/admin\/download\/backup/);

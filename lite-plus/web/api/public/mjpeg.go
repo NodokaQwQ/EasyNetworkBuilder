@@ -194,6 +194,9 @@ var (
 	downloadMutex    sync.Mutex
 	downloadProgress *DownloadProgress
 	downloading      bool
+
+	// 限制并发 MJPEG 流数量，防止匿名连接耗尽 CPU/内存。
+	mjpegStreamSlots = make(chan struct{}, 8)
 )
 
 type DownloadProgress struct {
@@ -449,6 +452,14 @@ func (r *progressReader) Read(p []byte) (int, error) {
 
 // MjpegLiveHandler 处理 MJPEG 流请求
 func MjpegLiveHandler(c *gin.Context) {
+	select {
+	case mjpegStreamSlots <- struct{}{}:
+		defer func() { <-mjpegStreamSlots }()
+	default:
+		c.String(http.StatusServiceUnavailable, "too many active MJPEG streams")
+		return
+	}
+
 	initFont()
 
 	// 获取参数
@@ -458,7 +469,7 @@ func MjpegLiveHandler(c *gin.Context) {
 	// 解析时区偏移
 	var tzOffset *int
 	if tzOffsetStr != "" {
-		if offset, err := strconv.Atoi(tzOffsetStr); err == nil {
+		if offset, err := strconv.Atoi(tzOffsetStr); err == nil && offset >= -12 && offset <= 14 {
 			tzOffset = &offset
 		}
 	}
@@ -472,34 +483,43 @@ func MjpegLiveHandler(c *gin.Context) {
 	defer ticker.Stop()
 
 	// 立即发送第一帧
-	sendFrame(c.Writer, ctx, lang, tzOffset)
+	if err := sendFrame(c.Writer, ctx, lang, tzOffset); err != nil {
+		return
+	}
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			sendFrame(c.Writer, ctx, lang, tzOffset)
+			if err := sendFrame(c.Writer, ctx, lang, tzOffset); err != nil {
+				return
+			}
 		}
 	}
 }
 
-func sendFrame(w http.ResponseWriter, ctx context.Context, lang string, tzOffset *int) {
+func sendFrame(w http.ResponseWriter, ctx context.Context, lang string, tzOffset *int) error {
 	img := renderFrame(ctx, lang, tzOffset)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
-		return
+		return err
 	}
 
-	fmt.Fprintf(w, "--frame\r\n")
-	fmt.Fprintf(w, "Content-Type: image/jpeg\r\n")
-	fmt.Fprintf(w, "Content-Length: %d\r\n\r\n", buf.Len())
-	w.Write(buf.Bytes())
-	fmt.Fprintf(w, "\r\n")
+	if _, err := fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", buf.Len()); err != nil {
+		return err
+	}
+	if _, err := w.Write(buf.Bytes()); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "\r\n"); err != nil {
+		return err
+	}
 
 	if f, ok := w.(http.Flusher); ok {
 		f.Flush()
 	}
+	return nil
 }
 
 func renderFrame(ctx context.Context, lang string, tzOffset *int) *image.RGBA {

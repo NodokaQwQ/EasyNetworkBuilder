@@ -56,8 +56,8 @@ const ShellBody: React.FC = () => {
                 height: 56,
                 margin: "0 auto 18px",
                 borderRadius: "50%",
-                background: "var(--md-sys-color-primary-container)",
-                color: "var(--md-sys-color-on-primary-container)",
+                background: "var(--md-sys-color-secondary-container)",
+                color: "var(--md-sys-color-on-secondary-container)",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -103,7 +103,7 @@ const ShellBody: React.FC = () => {
 
       <footer className="enb-footer">
         <span>
-          {publicSettings.sitename?.trim() || "Lite-Plus"} · Material Design You
+          {publicSettings.sitename?.trim() || "EasyNetworkBuilder"} · Material Design You
         </span>
         <span>
           Powered by{" "}

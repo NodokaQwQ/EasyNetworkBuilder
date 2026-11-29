@@ -21,6 +21,8 @@ func init() {
 	reg("virtualnet.permissions.save", virtualnetPermissionsSave, "Apply explicit feature permissions through pinned SSH")
 	reg("virtualnet.host", virtualnetHost, "Run a policy-authorized host operation through pinned SSH")
 	reg("virtualnet.host.terminal", virtualnetHostTerminal, "Issue a single-use, login-bound SSH terminal ticket")
+	reg("virtualnet.workspace.host", virtualnetWorkspaceHost, "Run a host operation through the Node's associated EasyTier SSH identity")
+	reg("virtualnet.workspace.terminal", virtualnetWorkspaceTerminal, "Issue an EasyTier-only SSH workbench ticket for an associated Node")
 }
 
 type virtualnetHostAuth struct {
@@ -181,6 +183,27 @@ func virtualnetPermissionsSave(ctx context.Context, req *rpc.JsonRpcRequest) (an
 }
 
 func virtualnetHost(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	return virtualnetHostOperation(ctx, req, false)
+}
+
+func virtualnetWorkspaceHost(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	return virtualnetHostOperation(ctx, req, true)
+}
+
+func loadHostProfile(ctx context.Context, req *rpc.JsonRpcRequest, workspace bool) (virtualnet.Profile, error) {
+	if !workspace {
+		return loadVirtualnetProfile(ctx, req)
+	}
+	var in struct {
+		UUID string `json:"uuid"`
+	}
+	if err := req.BindParams(&in); err != nil {
+		return virtualnet.Profile{}, errors.New("invalid workspace request")
+	}
+	return virtualnet.WorkspaceProfileForNode(dbcore.GetDBInstance(), in.UUID)
+}
+
+func virtualnetHostOperation(ctx context.Context, req *rpc.JsonRpcRequest, workspace bool) (any, *rpc.JsonRpcError) {
 	if e := denyAPIKey(ctx); e != nil {
 		return nil, e
 	}
@@ -195,7 +218,7 @@ func virtualnetHost(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 		return nil, virtualnetError(errors.New("a deployment is in progress"))
 	}
 	defer virtualnetDeployment.Unlock()
-	p, err := loadVirtualnetProfile(ctx, req)
+	p, err := loadHostProfile(ctx, req, workspace)
 	if err != nil {
 		return nil, virtualnetError(err)
 	}
@@ -211,6 +234,19 @@ func virtualnetHost(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
+	dialProfile := p
+	if workspace {
+		// No Docker/sudo operations through the generic workbench file channel.
+		if in.Operation != "list" && in.Operation != "download" && in.Operation != "upload" && in.Operation != "exec" {
+			result["error"] = "unsupported workspace operation"
+			return result, nil
+		}
+		dialProfile, err = virtualnet.WorkspaceSSHProfile(ctx, p)
+		if err != nil {
+			result["error"] = err.Error()
+			return result, nil
+		}
+	}
 	watchDone := make(chan struct{})
 	defer close(watchDone)
 	go func() {
@@ -223,15 +259,27 @@ func virtualnetHost(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if !remote.RemoteManagementEnabled() || accounts.UserSecurityEpoch(meta.Principal.UserUUID) != epoch || !accounts.SessionStillValid(meta.Principal.UserUUID, meta.SessionToken) {
+				var current virtualnet.Profile
+				currentPolicy, policyErr := virtualnet.LoadPolicy(dbcore.GetDBInstance(), p.PeerID)
+				identityErr := dbcore.GetDBInstance().First(&current, "peer_id = ?", p.PeerID).Error
+				if !remote.RemoteManagementEnabled() || accounts.UserSecurityEpoch(meta.Principal.UserUUID) != epoch || !accounts.SessionStillValid(meta.Principal.UserUUID, meta.SessionToken) || policyErr != nil || identityErr != nil || current != p || currentPolicy.Revision != policy.Revision {
 					cancel()
 					return
 				}
 			}
 		}
 	}()
+	// Discovery may have taken time; do not start an operation with an identity
+	// or policy that was revoked while resolving the virtual endpoint.
+	var current virtualnet.Profile
+	currentPolicy, policyErr := virtualnet.LoadPolicy(dbcore.GetDBInstance(), p.PeerID)
+	identityErr := dbcore.GetDBInstance().First(&current, "peer_id = ?", p.PeerID).Error
+	if !remote.RemoteManagementEnabled() || accounts.UserSecurityEpoch(meta.Principal.UserUUID) != epoch || !accounts.SessionStillValid(meta.Principal.UserUUID, meta.SessionToken) || policyErr != nil || identityErr != nil || current != p || currentPolicy.Revision != policy.Revision {
+		result["error"] = "host authorization changed; reconnect before retrying"
+		return result, nil
+	}
 	virtualnetAudit(ctx, "authorized host operation", p.PeerID) // Never log user-supplied commands/file contents.
-	value, err := virtualnet.HostOperation(ctx, p, policy, in.HostRequest)
+	value, err := virtualnet.HostOperation(ctx, dialProfile, policy, in.HostRequest)
 	if err != nil {
 		result["error"] = err.Error()
 	} else {
@@ -241,6 +289,14 @@ func virtualnetHost(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 }
 
 func virtualnetHostTerminal(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	return virtualnetTerminalTicket(ctx, req, false)
+}
+
+func virtualnetWorkspaceTerminal(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	return virtualnetTerminalTicket(ctx, req, true)
+}
+
+func virtualnetTerminalTicket(ctx context.Context, req *rpc.JsonRpcRequest, workspace bool) (any, *rpc.JsonRpcError) {
 	if e := denyAPIKey(ctx); e != nil {
 		return nil, e
 	}
@@ -252,7 +308,7 @@ func virtualnetHostTerminal(ctx context.Context, req *rpc.JsonRpcRequest) (any, 
 		return nil, virtualnetError(errors.New("a deployment is in progress"))
 	}
 	defer virtualnetDeployment.Unlock()
-	p, err := loadVirtualnetProfile(ctx, req)
+	p, err := loadHostProfile(ctx, req, workspace)
 	if err != nil {
 		return nil, virtualnetError(err)
 	}
@@ -269,7 +325,21 @@ func virtualnetHostTerminal(ctx context.Context, req *rpc.JsonRpcRequest) (any, 
 	if err != nil {
 		return nil, virtualnetError(err)
 	}
-	ticket, err := hostctl.IssueAtEpoch(p, policy.Revision, m.Principal.UserUUID, m.SessionToken, epoch)
+	var ticket string
+	if workspace {
+		dialProfile, dialErr := virtualnet.WorkspaceSSHProfile(ctx, p)
+		if dialErr != nil {
+			result["error"] = dialErr.Error()
+			return result, nil
+		}
+		result["address"] = dialProfile.Address
+		result["port"] = dialProfile.Port
+		result["username"] = dialProfile.Username
+		result["files_enabled"] = policy.HostFiles
+		ticket, err = hostctl.IssueWorkspaceAtEpoch(p, policy.Revision, m.Principal.UserUUID, m.SessionToken, epoch)
+	} else {
+		ticket, err = hostctl.IssueAtEpoch(p, policy.Revision, m.Principal.UserUUID, m.SessionToken, epoch)
+	}
 	if err != nil {
 		result["error"] = err.Error()
 	} else {

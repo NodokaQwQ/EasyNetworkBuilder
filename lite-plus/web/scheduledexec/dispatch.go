@@ -206,6 +206,10 @@ func classifyTargets(uuids []string, known map[string]models.Client) (live, queu
 			unavailable = append(unavailable, uuid)
 			continue
 		}
+		if !remote.AgentPermissionAllowed(client, "exec") {
+			unavailable = append(unavailable, uuid)
+			continue
+		}
 		if agent.GetConnectedClient(uuid) != nil {
 			live = append(live, uuid)
 			continue

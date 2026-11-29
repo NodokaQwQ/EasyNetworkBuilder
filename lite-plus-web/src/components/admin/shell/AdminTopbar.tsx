@@ -87,7 +87,7 @@ export default function AdminTopbar({
                color={updateAvailable ? "error" : "primary"}
                variant={updateAvailable ? "filled" : "outlined"}
               size="small"
-              label={updateAvailable ? t("common.update_available") : "ENB 更新"}
+              label={updateAvailable ? t("common.update_available") : t("common.enb_update", "ENB 更新")}
               onClick={onOpenUpdate}
               sx={{
                 height: 32,

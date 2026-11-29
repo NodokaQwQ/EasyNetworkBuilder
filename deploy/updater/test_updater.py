@@ -199,6 +199,40 @@ class TransactionTests(unittest.TestCase):
         self.assertNotIn("release", status["last_result"])
         self.assertNotIn("old_image", status["last_result"])
 
+    def test_unix_server_sets_timeout_and_bounds_concurrency(self):
+        sock_path = str(Path(self.temp.name) / "updater.sock")
+        server = module.UnixServer(sock_path, lambda *args: None)
+        try:
+            class DummySocket:
+                def __init__(self):
+                    self.timeout = None
+                def settimeout(self, value):
+                    self.timeout = value
+                def close(self):
+                    pass
+
+            # Normal path sets pre-header timeout before handing off to thread.
+            first = DummySocket()
+            with patch.object(module.socketserver.ThreadingMixIn, "process_request") as mock_super:
+                server.process_request(first, None)
+                mock_super.assert_called_once_with(first, None)
+            self.assertEqual(first.timeout, server.request_timeout)
+            server._slots.release()
+
+            # Exhaust all concurrency slots to verify non-blocking rejection.
+            acquired = 0
+            while server._slots.acquire(blocking=False):
+                acquired += 1
+            self.assertEqual(acquired, server.max_concurrent_requests)
+            overflow = DummySocket()
+            with patch.object(server, "shutdown_request") as mock_shutdown:
+                server.process_request(overflow, None)
+                mock_shutdown.assert_called_once_with(overflow)
+            for _ in range(acquired):
+                server._slots.release()
+        finally:
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

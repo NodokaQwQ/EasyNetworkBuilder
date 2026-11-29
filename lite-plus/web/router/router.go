@@ -44,7 +44,7 @@ func registerPublicRoutes(r *gin.Engine) {
 	r.POST("/api/session/touch", api.RejectAPIKey(), public_api.TouchSession)
 	r.POST("/api/passkeys/login/options", public_api.PasskeyLoginOptions)
 	r.POST("/api/passkeys/login/verify", public_api.PasskeyLoginVerify)
-	r.GET("/api/logout", public_api.Logout)
+	r.POST("/api/logout", public_api.Logout)
 	r.GET("/api/oauth", public_api.OAuth)
 	r.GET("/api/oauth_callback", public_api.OAuthCallback)
 	r.GET("/api/mjpeg_live", public_api.MjpegLiveHandler)
@@ -97,7 +97,7 @@ func registerAdminRoutes(r *gin.Engine) {
 	}
 
 	// --- 二进制/流/重定向类，保留 REST handler ---
-	g.GET("/download/backup", api.RejectAPIKey(), admin.DownloadBackup)
+	g.POST("/download/backup", api.RejectAPIKey(), api.RequireRemoteOrigin(), api.RequireSensitive2FA(), admin.DownloadBackup)
 	uploadHandler := admin.NewArchiveUploadHandler()
 	uploadGroup := g.Group("/upload")
 	uploadGroup.Use(api.RejectAPIKey())
@@ -137,7 +137,7 @@ func registerAdminRoutes(r *gin.Engine) {
 	{
 		theme.GET("/list", admin.ListThemes)
 		theme.POST("/delete", admin.DeleteTheme)
-		theme.GET("/set", admin.SetTheme)
+		theme.POST("/set", admin.SetTheme)
 		theme.POST("/update", admin.UpdateTheme)
 		theme.POST("/update-all", admin.UpdateAllThemes)
 		theme.GET("/auto-update", admin.GetThemeAutoUpdate)

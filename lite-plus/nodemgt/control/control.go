@@ -121,39 +121,50 @@ type Result struct {
 }
 
 func HandleResult(st *store.Store, r Result) error {
+	opID := strings.TrimSpace(r.OperationID)
+	var cmd *models.ControlCommand
+	if opID != "" {
+		var err error
+		cmd, err = st.GetCommand(opID)
+		if err != nil {
+			return err
+		}
+		if r.NodeUUID != "" && cmd.NodeUUID != r.NodeUUID {
+			return store.ErrForbidden
+		}
+	} else if strings.TrimSpace(r.CertID) == "" {
+		return fmt.Errorf("%w: operation_id", store.ErrInvalid)
+	}
 	if strings.TrimSpace(r.CSRPEM) == "" && strings.TrimSpace(r.CertID) != "" {
 		if err := applyFileCertStatus(st, r); err != nil {
 			return err
 		}
 	}
-	if strings.TrimSpace(r.OperationID) == "" {
-		if strings.TrimSpace(r.CertID) == "" {
-			return fmt.Errorf("%w: operation_id", store.ErrInvalid)
-		}
+	if opID == "" {
 		return nil
-	}
-	cmd, err := st.GetCommand(r.OperationID)
-	if err != nil {
-		return err
-	}
-	if r.NodeUUID != "" && cmd.NodeUUID != r.NodeUUID {
-		return store.ErrForbidden
 	}
 	if strings.TrimSpace(r.CSRPEM) != "" {
 		if cmd.Kind != "needCSR" {
 			return fmt.Errorf("%w: csr not allowed for %s", store.ErrInvalid, cmd.Kind)
 		}
 		if strings.EqualFold(r.Status, "failed") {
-			return st.AckCommand(r.OperationID, r.Status, r.Error)
+			return st.AckCommand(opID, r.Status, r.Error)
+		}
+		claimed, err := st.ClaimPendingCommand(opID)
+		if err != nil {
+			return err
+		}
+		if !claimed {
+			return fmt.Errorf("%w: command %s already claimed or finalized", store.ErrInvalid, opID)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
 		if err := completeCertFromCSR(ctx, st, *cmd, r.CSRPEM); err != nil {
-			_ = st.AckCommand(r.OperationID, models.CmdFailed, err.Error())
+			_ = st.AckCommand(opID, models.CmdFailed, err.Error())
 			return err
 		}
 	}
-	return st.AckCommand(r.OperationID, r.Status, r.Error)
+	return st.AckCommand(opID, r.Status, r.Error)
 }
 
 func BindFileCert(st *store.Store, row *models.Certificate) error {

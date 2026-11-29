@@ -1,6 +1,7 @@
 package protection
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -256,5 +257,27 @@ func TestSessionDrainsRotatedHandleAcrossBatches(t *testing.T) {
 	}
 	if all[len(all)-2] != "fresh-a" || all[len(all)-1] != "fresh-b" {
 		t.Fatalf("new file not read after drain: %q", all[len(all)-2:])
+	}
+}
+
+func TestOversizedLineSpanningBatchesStaysDiscarded(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "huge.log")
+	huge := append(bytes.Repeat([]byte("A"), batchByteSoft+4096), []byte("FAKE_INJECTED_TAIL\nvalid-next-line\n")...)
+	if err := os.WriteFile(path, huge, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session := NewSession(path, Cursor{Path: path, Offset: 0})
+	defer session.Close()
+	var lines []string
+	for i := 0; i < 6; i++ {
+		part, _, _, err := session.Read(time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, part...)
+	}
+	if len(lines) != 1 || lines[0] != "valid-next-line" {
+		t.Fatalf("expected only [valid-next-line], got %q", lines)
 	}
 }

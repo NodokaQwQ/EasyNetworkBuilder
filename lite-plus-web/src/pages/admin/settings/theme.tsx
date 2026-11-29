@@ -291,7 +291,11 @@ const ThemePage = () => {
       setSettingTheme(themeShort);
 
       // 先调用 API 设置主题
-      const response = await fetch(`/api/admin/theme/set?theme=${themeShort}`);
+      const response = await fetch("/api/admin/theme/set", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: themeShort }),
+      });
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -726,7 +730,7 @@ const ThemePage = () => {
       {/* 主题卡片网格 */}
       {themes.length === 0 ? (
         <Box className="text-center py-12">
-          <ImageIcon size={64} className="mx-auto text-gray-400 mb-4" />
+          <ImageIcon size={64} className="mx-auto text-[var(--md-sys-color-on-surface-variant)] mb-4" />
           <Text size="4" color="gray" className="mb-2">
             {t("theme.no_themes")}
           </Text>
@@ -854,7 +858,7 @@ const ThemePage = () => {
           }
         >
           <Box className="space-y-4 mt-4">
-            <Box className="aspect-video bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden relative">
+            <Box className="aspect-video bg-[var(--md-sys-color-surface-container)] rounded-lg overflow-hidden relative">
               <ThemePreviewImage
                 src={themePreviewSrc(installedThemePreviewPath(selectedTheme), {
                   version: selectedTheme?.version,

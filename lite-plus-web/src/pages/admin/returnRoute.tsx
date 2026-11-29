@@ -728,7 +728,7 @@ function stateBadge(task: Task, status?: Status, reachability?: Reachability) {
     return (
       <div className="min-w-0">
         <Badge color={status.state === "observing" ? "amber" : "red"}>{status.state === "observing" ? tr("state.observing", "切线确认中") : tr("state.switched", "已切线")}</Badge>
-        {rebasing ? <div className="mt-1 max-w-[14rem] text-xs leading-5 text-amber-700">{tr("state.rebasing", "切线 / 重新采集基线")}</div> : null}
+        {rebasing ? <div className="mt-1 max-w-[14rem] text-xs leading-5 text-[var(--ops-color-warning)]">{tr("state.rebasing", "切线 / 重新采集基线")}</div> : null}
       </div>
     );
   }
@@ -743,7 +743,7 @@ function stateBadge(task: Task, status?: Status, reachability?: Reachability) {
         <Tooltip content={<span className="whitespace-pre-line">{evidence || tr("state.blocked_tooltip", "同一节点至少两个运营商持续异常，且 Agent 在线。")}</span>}>
           <Badge color="red">{overlay.high_confidence ? tr("state.suspected_blocked_high", "高置信度疑似被墙") : tr("state.suspected_blocked", "疑似被墙")}</Badge>
         </Tooltip>
-        {carriers.length ? <div className="mt-1 max-w-[14rem] text-xs leading-5 text-red-600">{carriers.join(" / ")}</div> : null}
+        {carriers.length ? <div className="mt-1 max-w-[14rem] text-xs leading-5 text-[var(--md-sys-color-error)]">{carriers.join(" / ")}</div> : null}
       </div>
     );
   }
@@ -754,7 +754,7 @@ function stateBadge(task: Task, status?: Status, reachability?: Reachability) {
     return (
       <div className="min-w-0">
         <Badge color="orange">{tr("state.single_carrier", "单线路异常")}</Badge>
-        <div className="mt-1 max-w-[14rem] text-xs leading-5 text-amber-700">
+        <div className="mt-1 max-w-[14rem] text-xs leading-5 text-[var(--ops-color-warning)]">
           {carrierLabel(carrier)}{evidence ? tr("state.fail_rate", " · 异常率 {{rate}}%", { rate }) : ""}
         </div>
       </div>
@@ -764,7 +764,7 @@ function stateBadge(task: Task, status?: Status, reachability?: Reachability) {
     return (
       <div className="min-w-0">
         <Badge color="gray">{tr("state.insufficient", "判定条件不足")}</Badge>
-        <div className="mt-1 max-w-[14rem] text-xs leading-5 text-gray-500">{tr("state.need_two_carriers", "至少需要两个运营商")}</div>
+        <div className="mt-1 max-w-[14rem] text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{tr("state.need_two_carriers", "至少需要两个运营商")}</div>
       </div>
     );
   }
@@ -2425,7 +2425,7 @@ function ReturnRouteContent() {
                       {filteredTemplates.map((template) => {
                         const selected = Boolean(template.id && selectedTemplateIDs.has(template.id));
                         return (
-                        <tr key={template.id} className={`align-middle hover:bg-gray-50/60 dark:hover:bg-gray-900/50 ${selected ? "bg-[var(--accent-a2)]" : ""}`}>
+                        <tr key={template.id} className={`align-middle hover:bg-[var(--md-sys-color-surface-container-high)] ${selected ? "bg-[var(--accent-a2)]" : ""}`}>
                           <td className="p-3 align-middle">
                             <Checkbox
                               aria-label={tr("row.select_template", "选择模板 {{name}}", { name: template.name })}
@@ -2436,7 +2436,7 @@ function ReturnRouteContent() {
                           <td className="p-3 align-middle font-medium">{template.name}</td>
                           <td className="p-3 align-middle">
                             <div>{carrierNames()[template.carrier]}</div>
-                            <div className="mt-1 text-xs text-gray-500">{regionLabel(template.region)} · IPv{template.ip_version}</div>
+                            <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{regionLabel(template.region)} · IPv{template.ip_version}</div>
                           </td>
                           <td className="p-3 align-middle font-mono text-sm">{template.target}</td>
                           <td className="p-3 align-middle">{template.expected_line}</td>
@@ -2719,13 +2719,13 @@ function recordRangeStart(range: string) {
 }
 
 function Summary({ label, value, icon, tone = "gray", extra }: { label: string; value: number; icon: React.ReactNode; tone?: "gray" | "green" | "red"; extra?: string }) {
-  const color = tone === "green" ? "text-green-600" : tone === "red" ? "text-red-600" : "text-gray-500";
+  const color = tone === "green" ? "text-[var(--ops-color-healthy)]" : tone === "red" ? "text-[var(--md-sys-color-error)]" : "text-[var(--md-sys-color-on-surface-variant)]";
   return (
     <div className="flex min-h-24 items-center justify-between rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] px-5 py-4">
       <div>
-        <div className="text-sm text-gray-500">{label}</div>
+        <div className="text-sm text-[var(--md-sys-color-on-surface-variant)]">{label}</div>
         <div className="mt-1 text-2xl font-semibold">{value}</div>
-        {extra ? <div className="mt-1 text-xs font-medium text-red-600">{extra}</div> : null}
+        {extra ? <div className="mt-1 text-xs font-medium text-[var(--md-sys-color-error)]">{extra}</div> : null}
       </div>
       <span className={color}>{icon}</span>
     </div>
@@ -2733,7 +2733,7 @@ function Summary({ label, value, icon, tone = "gray", extra }: { label: string; 
 }
 
 function RuleStat({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return <div className="min-w-0"><div className="text-xs text-gray-500">{label}</div><div className={`mt-1 break-words text-sm ${mono ? "font-mono" : "font-medium"}`}>{value}</div></div>;
+  return <div className="min-w-0"><div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{label}</div><div className={`mt-1 break-words text-sm ${mono ? "font-mono" : "font-medium"}`}>{value}</div></div>;
 }
 
 function ReturnRouteTaskRow({
@@ -2774,26 +2774,26 @@ function ReturnRouteTaskRow({
   const carrierValue = (
     <div className="return-route-cell-pair">
       <div>{carrierNames()[task.carrier]}</div>
-      <div className="mt-1 text-xs text-gray-500">{regionLabel(task.region)} · IPv{task.ip_version}</div>
+      <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{regionLabel(task.region)} · IPv{task.ip_version}</div>
     </div>
   );
   const lineValue = (
     <div className="return-route-cell-pair">
-      <div><span className="text-gray-500">{tr("row.current", "当前 ")}</span><strong>{status?.current_line || "-"}</strong></div>
-      <div className="mt-1 text-xs text-gray-500">{tr("row.expected", "预期 {{line}}", { line: task.expected_line })}</div>
+      <div><span className="text-[var(--md-sys-color-on-surface-variant)]">{tr("row.current", "当前 ")}</span><strong>{status?.current_line || "-"}</strong></div>
+      <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{tr("row.expected", "预期 {{line}}", { line: task.expected_line })}</div>
     </div>
   );
   const statusValue = (
     <div className="return-route-cell-content">
       {!task.enabled ? <Badge color="gray">{tr("state.disabled", "已暂停")}</Badge> : probing ? <Badge color="blue">{tr("state.probing", "探测中")}</Badge> : stateBadge(task, status, reachability)}
       {status?.candidate_line && (
-        <div className="mt-1 text-xs text-amber-600">
+        <div className="mt-1 text-xs text-[var(--ops-color-warning)]">
           {status.candidate_line}
           {pendingLineOptions.has(status.candidate_line) ? null : <> {status.candidate_count}/{needed}</>}
         </div>
       )}
       {(status?.confidence ?? 0) > 0 && (
-        <div className="mt-1 text-xs text-gray-500">{tr("state.confidence", "置信度 {{value}}%", { value: ((status?.confidence ?? 0) * 100).toFixed(0) })}</div>
+        <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{tr("state.confidence", "置信度 {{value}}%", { value: ((status?.confidence ?? 0) * 100).toFixed(0) })}</div>
       )}
     </div>
   );
@@ -2802,21 +2802,21 @@ function ReturnRouteTaskRow({
       <div className="flex flex-wrap gap-1">
         {status?.asn_path?.length ? status.asn_path.map((asn) => (
           <Badge key={asn} color="gray" variant="soft">{asn}</Badge>
-        )) : <span className="text-gray-400">-</span>}
+        )) : <span className="text-[var(--md-sys-color-on-surface-variant)]">-</span>}
       </div>
       {status?.route_path?.length ? (
-        <details className="mt-2 text-xs text-gray-500">
+        <details className="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <summary className="cursor-pointer">{tr("row.view_path", "查看完整路径")}</summary>
           <div className="mt-2 max-h-48 overflow-auto whitespace-pre font-mono leading-5">{status.route_path.join("\n")}</div>
         </details>
       ) : null}
-      {status?.last_error && <div className="mt-2 max-w-xs text-xs text-red-600">{status.last_error}</div>}
+      {status?.last_error && <div className="mt-2 max-w-xs text-xs text-[var(--md-sys-color-error)]">{status.last_error}</div>}
     </div>
   );
   const lastProbeValue = (
     <div className="return-route-cell-pair">
       <span>{formatTime(status?.last_checked_at)}</span>
-      <div className="mt-1 text-xs text-gray-400">{tr("row.every_minutes", "每 {{count}} 分钟", { count: Math.round(task.interval / 60) })}</div>
+      <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{tr("row.every_minutes", "每 {{count}} 分钟", { count: Math.round(task.interval / 60) })}</div>
     </div>
   );
   const actionButtons = (
@@ -2857,14 +2857,14 @@ function ReturnRouteTaskRow({
   }
 
   return (
-    <tr className={`align-middle hover:bg-gray-50/60 dark:hover:bg-gray-900/50 ${selected ? "bg-[var(--accent-a2)]" : ""}`}>
+    <tr className={`align-middle hover:bg-[var(--md-sys-color-surface-container-high)] ${selected ? "bg-[var(--accent-a2)]" : ""}`}>
       <td data-label={tr("col.select", "选择")} className="p-3 align-middle">{checkbox}</td>
-      <td data-label={tr("col.task_node", "任务 / 节点")} className="p-3 align-middle"><div className="return-route-cell-pair"><div className="font-medium">{task.name}</div><div className="mt-1 text-xs text-gray-500">{task.client_info?.name || task.client}</div></div></td>
-      <td data-label={tr("col.carrier_region", "运营商 / 地区")} className="p-3 align-middle"><div className="return-route-cell-pair"><div>{carrierNames()[task.carrier]}</div><div className="mt-1 text-xs text-gray-500">{regionLabel(task.region)} · IPv{task.ip_version}</div></div></td>
-      <td data-label={tr("col.line", "线路")} className="p-3 text-left align-middle"><div className="return-route-cell-pair"><div><span className="text-gray-500">{tr("row.current", "当前 ")}</span><strong>{status?.current_line || "-"}</strong></div><div className="mt-1 text-xs text-gray-500">{tr("row.expected", "预期 {{line}}", { line: task.expected_line })}</div></div></td>
-      <td data-label={tr("col.status", "状态")} className="p-3 text-left align-middle"><div className="return-route-cell-content">{!task.enabled ? <Badge color="gray">{tr("state.disabled", "已暂停")}</Badge> : probing ? <Badge color="blue">{tr("state.probing", "探测中")}</Badge> : stateBadge(task, status, reachability)}{status?.candidate_line && <div className="mt-1 text-xs text-amber-600">{status.candidate_line}{pendingLineOptions.has(status.candidate_line) ? null : <> {status.candidate_count}/{needed}</>}</div>}{(status?.confidence ?? 0) > 0 && <div className="mt-1 text-xs text-gray-500">{tr("state.confidence", "置信度 {{value}}%", { value: ((status?.confidence ?? 0) * 100).toFixed(0) })}</div>}</div></td>
+      <td data-label={tr("col.task_node", "任务 / 节点")} className="p-3 align-middle"><div className="return-route-cell-pair"><div className="font-medium">{task.name}</div><div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{task.client_info?.name || task.client}</div></div></td>
+      <td data-label={tr("col.carrier_region", "运营商 / 地区")} className="p-3 align-middle"><div className="return-route-cell-pair"><div>{carrierNames()[task.carrier]}</div><div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{regionLabel(task.region)} · IPv{task.ip_version}</div></div></td>
+      <td data-label={tr("col.line", "线路")} className="p-3 text-left align-middle"><div className="return-route-cell-pair"><div><span className="text-[var(--md-sys-color-on-surface-variant)]">{tr("row.current", "当前 ")}</span><strong>{status?.current_line || "-"}</strong></div><div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{tr("row.expected", "预期 {{line}}", { line: task.expected_line })}</div></div></td>
+      <td data-label={tr("col.status", "状态")} className="p-3 text-left align-middle"><div className="return-route-cell-content">{!task.enabled ? <Badge color="gray">{tr("state.disabled", "已暂停")}</Badge> : probing ? <Badge color="blue">{tr("state.probing", "探测中")}</Badge> : stateBadge(task, status, reachability)}{status?.candidate_line && <div className="mt-1 text-xs text-[var(--ops-color-warning)]">{status.candidate_line}{pendingLineOptions.has(status.candidate_line) ? null : <> {status.candidate_count}/{needed}</>}</div>}{(status?.confidence ?? 0) > 0 && <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{tr("state.confidence", "置信度 {{value}}%", { value: ((status?.confidence ?? 0) * 100).toFixed(0) })}</div>}</div></td>
       <td data-label={tr("col.asn", "关键 ASN")} className="max-w-[320px] p-3 text-left align-middle">{asnValue}</td>
-      <td data-label={tr("col.last_probe", "最后探测")} className="p-3 text-left align-middle text-gray-600"><div className="return-route-cell-pair"><span>{formatTime(status?.last_checked_at)}</span><div className="mt-1 text-xs text-gray-400">{tr("row.every_minutes", "每 {{count}} 分钟", { count: Math.round(task.interval / 60) })}</div></div></td>
+      <td data-label={tr("col.last_probe", "最后探测")} className="p-3 text-left align-middle text-[var(--md-sys-color-on-surface-variant)]"><div className="return-route-cell-pair"><span>{formatTime(status?.last_checked_at)}</span><div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{tr("row.every_minutes", "每 {{count}} 分钟", { count: Math.round(task.interval / 60) })}</div></div></td>
       <td data-label={tr("col.actions", "操作")} className="p-3 text-left align-middle">{actionButtons}</td>
     </tr>
   );
@@ -2886,13 +2886,13 @@ function ReturnRouteRecordRow({
   const taskValue = (
     <>
       <div className="font-medium">{event.task_name || `#${event.task_id}`}</div>
-      <div className="mt-1 text-xs text-gray-500">{event.node_name || event.client}</div>
+      <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">{event.node_name || event.client}</div>
     </>
   );
   const targetValue = (
     <>
       <div>{event.target || "-"}</div>
-      <div className="mt-1 text-xs text-gray-500">
+      <div className="mt-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
         {event.carrier ? carrierNames()[event.carrier] : "-"} · {regionLabel(event.region)} · IPv{event.ip_version || 4}
       </div>
     </>
@@ -2904,7 +2904,7 @@ function ReturnRouteRecordRow({
   ) : (
     <>
       <span>{event.from_line || "-"}</span>
-      <span className="px-2 text-gray-400">→</span>
+      <span className="px-2 text-[var(--md-sys-color-on-surface-variant)]">→</span>
       <strong>{event.to_line}</strong>
     </>
   );
@@ -2912,16 +2912,16 @@ function ReturnRouteRecordRow({
     <div className="flex flex-wrap gap-1">
       {event.asn_path?.length ? event.asn_path.map((asn) => (
         <Badge key={asn} color="gray" variant="soft">{asn}</Badge>
-      )) : <span className="text-gray-400">-</span>}
+      )) : <span className="text-[var(--md-sys-color-on-surface-variant)]">-</span>}
     </div>
   );
   const pathValue = event.route_path?.length ? (
-    <details className="text-xs text-gray-500">
+    <details className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
       <summary className="cursor-pointer">{tr("row.view_path", "查看完整路径")}</summary>
       <div className="mt-2 max-h-48 overflow-auto whitespace-pre font-mono leading-5">{event.route_path.join("\n")}</div>
     </details>
   ) : (
-    <span className="text-gray-400">-</span>
+    <span className="text-[var(--md-sys-color-on-surface-variant)]">-</span>
   );
 
   if (asCard) {
@@ -2947,7 +2947,7 @@ function ReturnRouteRecordRow({
   }
 
   return (
-    <tr className="align-middle hover:bg-gray-50/60 dark:hover:bg-gray-900/50">
+    <tr className="align-middle hover:bg-[var(--md-sys-color-surface-container-high)]">
       <td data-label={tr("col.occurred_at", "发生时间")} className="p-3 whitespace-nowrap">{formatTime(event.occurred_at)}</td>
       <td data-label={tr("col.kind", "类型")} className="p-3">{kindBadge}</td>
       <td data-label={tr("col.task_node", "任务 / 节点")} className="p-3">{taskValue}</td>
@@ -2976,14 +2976,14 @@ function ReturnRouteRuleRow({
     <div className="flex flex-wrap gap-1">
       {asns?.length ? asns.map((asn) => (
         <Badge key={asn} color="gray" variant="soft">AS{asn}</Badge>
-      )) : <span className="text-gray-400">-</span>}
+      )) : <span className="text-[var(--md-sys-color-on-surface-variant)]">-</span>}
     </div>
   );
   const prefixValue = (
     <div className="flex flex-wrap gap-1">
       {prefixes?.length ? prefixes.map((prefix) => (
         <Badge key={prefix} color="blue" variant="soft">{prefix}</Badge>
-      )) : <span className="text-gray-400">-</span>}
+      )) : <span className="text-[var(--md-sys-color-on-surface-variant)]">-</span>}
     </div>
   );
 

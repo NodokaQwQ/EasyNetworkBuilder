@@ -176,7 +176,11 @@ export default function ThemeMarketPage() {
   const setActiveTheme = async (theme: MarketTheme) => {
     setSettingTheme(theme.short);
     try {
-      await request(`/api/admin/theme/set?theme=${encodeURIComponent(theme.short)}`);
+      await request("/api/admin/theme/set", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: theme.short }),
+      });
       await refetchSettings();
       toast.success(t("theme.set_success", "Theme activated"));
     } catch (error) {
@@ -313,7 +317,7 @@ export default function ThemeMarketPage() {
 
       {filteredThemes.length === 0 ? (
         <Flex direction="column" align="center" justify="center" className="py-16" gap="2">
-          <ImageIcon size={42} className="text-gray-400" />
+          <ImageIcon size={42} className="text-[var(--md-sys-color-on-surface-variant)]" />
           <Text color="gray">{t("market.no_themes", "No themes found")}</Text>
         </Flex>
       ) : (
@@ -332,7 +336,7 @@ export default function ThemeMarketPage() {
                 className="overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => setSelectedTheme(theme)}
               >
-                <Box className="aspect-video bg-gray-3 overflow-hidden relative">
+                <Box className="aspect-video bg-[var(--md-sys-color-surface-container)] overflow-hidden relative">
                   <ThemePreviewImage
                     src={themePreviewSrc(theme.preview, { card: true })}
                     alt={displayText(theme.name)}
@@ -430,7 +434,7 @@ export default function ThemeMarketPage() {
             const isInstallable = selectedTheme.installable;
             return (
               <>
-                <Box className="aspect-video bg-gray-3 overflow-hidden mt-4">
+                <Box className="aspect-video bg-[var(--md-sys-color-surface-container)] overflow-hidden mt-4">
                   <ThemePreviewImage
                     src={themePreviewSrc(selectedTheme.preview)}
                     alt={displayText(selectedTheme.name)}
@@ -452,7 +456,7 @@ export default function ThemeMarketPage() {
                     {!isInstalled && !isInstallable && <Badge color="gray" variant="soft">{t("market.install_unavailable", "Package unavailable")}</Badge>}
                   </Flex>
                   <Text size="2"><Text weight="bold">{t("market.source", "Source")}:</Text> {selectedTheme.source_name}</Text>
-                  <a href={selectedTheme.url} target="_blank" rel="noreferrer" className="text-sm text-blue-9 inline-flex items-center gap-1 w-fit">
+                  <a href={selectedTheme.url} target="_blank" rel="noreferrer" className="text-sm text-[var(--md-sys-color-primary)] inline-flex items-center gap-1 w-fit">
                     {t("market.project_page", "Project page")}<ExternalLink size={14} />
                   </a>
                 </Flex>

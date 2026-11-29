@@ -165,8 +165,8 @@ html.dark[data-admin-shell-active="true"] {
   --primary-foreground: #10066b;
   --secondary: #3a3663;
   --secondary-foreground: #e0def2;
-  --accent: #1d0eaa;
-  --accent-foreground: #dfdbff;
+  --accent: #3a3663;
+  --accent-foreground: #e0def2;
   --muted: #282735;
   --muted-foreground: #bab8cc;
   --border: #434059;
@@ -230,7 +230,7 @@ html.dark [data-testid="migration-guide"] {
   --accent-10: #bcb5ff;
   --accent-11: #dfdbff;
   --accent-a2: rgba(172, 163, 255, .14);
-  --accent-a3: #1d0eaa;
+  --accent-a3: rgba(172, 163, 255, .22);
   --accent-a7: rgba(172, 163, 255, .48);
   --accent-a8: rgba(172, 163, 255, .6);
   --gray-2: #181821;
@@ -261,7 +261,11 @@ html.dark [data-testid="migration-guide"] {
   --blue-11: #dfdbff;
 }
 
-/* MD3 Tonal Surface Containers */
+/* MD3 Tonal Surface Containers (scoped to admin shell and its Dialog/Popover portals) */
+html[data-admin-shell-active="true"] .km-admin-surface,
+html[data-admin-shell-active="true"] .admin-responsive-table-wrap,
+html[data-admin-shell-active="true"] .km-admin-node-list,
+html[data-admin-shell-active="true"] .km-admin-detail-card,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-surface,
 html[data-admin-shell-active="true"] [data-admin-shell] .admin-responsive-table-wrap,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list,
@@ -275,16 +279,21 @@ html[data-admin-shell-active="true"] [data-admin-shell] [class*="rounded-md"][cl
     box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 
+html[data-admin-shell-active="true"] .km-admin-detail-card .km-admin-detail-card,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-detail-card .km-admin-detail-card {
   border-radius: var(--md-sys-shape-md);
   background: var(--md-sys-color-surface-container-low);
 }
 
+html[data-admin-shell-active="true"] .km-admin-node-list .admin-responsive-table-wrap,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .admin-responsive-table-wrap {
   border: 0;
   border-radius: 0;
 }
 
+html[data-admin-shell-active="true"] .km-admin-node-list-filters,
+html[data-admin-shell-active="true"] .admin-table-header,
+html[data-admin-shell-active="true"] .admin-mobile-card-stack,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list-filters,
 html[data-admin-shell-active="true"] [data-admin-shell] .admin-table-header,
 html[data-admin-shell-active="true"] [data-admin-shell] .admin-mobile-card-stack {
@@ -295,50 +304,78 @@ html[data-admin-shell-active="true"] [data-admin-shell] .admin-table-header {
   color: var(--muted-foreground);
 }
 
+html[data-admin-shell-active="true"] .admin-table-header {
+  color: var(--muted-foreground);
+}
+
+html[data-admin-shell-active="true"] .km-admin-node-list-filters,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list-filters {
   border-bottom-color: var(--border);
 }
 
+html[data-admin-shell-active="true"] .km-admin-node-list .admin-pagination,
+html[data-admin-shell-active="true"] .km-admin-node-list .km-admin-list-empty,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .admin-pagination,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .km-admin-list-empty {
   background: var(--card);
 }
 
+html[data-admin-shell-active="true"] .admin-table-header th,
 html[data-admin-shell-active="true"] [data-admin-shell] .admin-table-header th {
   color: var(--muted-foreground);
 }
 
+html[data-admin-shell-active="true"] .km-table td,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-table td {
   color: var(--foreground);
 }
 
+html[data-admin-shell-active="true"] .km-admin-node-list .km-admin-list-empty,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .km-admin-list-empty {
   color: var(--muted-foreground);
 }
 
-/* MD3 Primary Tabs */
-html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs {
+html[data-admin-shell-active="true"] .admin-node-detail-meta-icon {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* MD3 Primary Tabs (including Dialog portals such as km-node-deploy-dialog) */
+html[data-admin-shell-active="true"] .km-admin-sheet-tabs,
+html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs,
+html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs,
+html.dark[data-admin-shell-active="true"] .km-node-deploy-dialog .km-admin-sheet-tabs {
   background: transparent;
   border-bottom-color: var(--border);
 }
 
-html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root {
+html[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root,
+html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root,
+html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root {
   color: var(--md-sys-color-on-surface-variant);
   transition: color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 
-html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root:hover {
+html[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root:hover,
+html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root:hover,
+html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root:hover {
   color: var(--md-sys-color-on-surface);
 }
 
-html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root.Mui-selected {
+html[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-selected,
+html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root.Mui-selected,
+html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-selected {
   color: var(--primary);
   font-weight: 600;
 }
 
+html[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-selected::after,
+html[data-admin-shell-active="true"] .km-admin-sheet-tabs [role="tab"][aria-selected="true"]::after,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root.Mui-selected::after,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs [role="tab"][aria-selected="true"]::after,
-html[data-admin-shell-active="true"] [data-admin-shell] [data-admin-tab-motion-ready="true"]::after {
+html[data-admin-shell-active="true"] [data-admin-shell] [data-admin-tab-motion-ready="true"]::after,
+html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-selected::after,
+html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs [role="tab"][aria-selected="true"]::after,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] [data-admin-tab-motion-ready="true"]::after {
   background: var(--primary);
   border-radius: 3px 3px 0 0;
   transition:
@@ -363,7 +400,8 @@ html[data-admin-shell-active="true"] [data-admin-shell] .km-theme-config-tabs-vi
 }
 
 /* MD3 Button Group & Segmented Controls */
-html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.firewall-protection-tabs {
+html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.firewall-protection-tabs,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.firewall-protection-tabs {
   --protection-tab-active-bg: var(--md-sys-color-secondary-container);
   --protection-tab-active-color: var(--md-sys-color-on-secondary-container);
   background: var(--md-sys-color-surface-container-high);
@@ -371,7 +409,8 @@ html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.fir
   border: 1px solid var(--md-sys-color-outline-variant);
 }
 
-html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.firewall-protection-tabs .MuiTab-root {
+html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.firewall-protection-tabs .MuiTab-root,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.firewall-protection-tabs .MuiTab-root:not(.Mui-selected) {
   border-radius: var(--md-sys-shape-full);
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -382,32 +421,39 @@ html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs.fir
 }
 
 /* The segmented tab indicator is its selection surface, not an underline. */
-html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tablist"] {
+html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tablist"],
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tablist"] {
   border-radius: var(--md-sys-shape-full);
   background: var(--md-sys-color-surface-container-high);
   border: 1px solid var(--md-sys-color-outline-variant);
   padding: 3px;
 }
 
-html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tab"] {
+html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tab"],
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tab"] {
   border-radius: var(--md-sys-shape-full);
   color: var(--md-sys-color-on-surface-variant);
 }
 
-html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tab"][aria-selected="true"] {
+html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tab"][aria-selected="true"],
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [role="tab"][aria-selected="true"] {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   box-shadow: none;
 }
 
-html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"]::after {
+html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"]::after,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"]::after {
   background: var(--md-sys-color-secondary-container);
   border-radius: var(--md-sys-shape-full);
   box-shadow: none;
 }
 
 html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"] [role="tab"][aria-selected="true"],
-html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"] .MuiTab-root.Mui-selected {
+html[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"] .MuiTab-root.Mui-selected,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"] [role="tab"][aria-selected="true"],
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"] .MuiTab-root.Mui-selected,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-ping-loss-sheets .km-admin-sheet-tabs-actions [data-admin-tab-motion-ready="true"] .MuiTab-root.Mui-selected:hover {
   background-color: transparent;
   color: var(--md-sys-color-on-secondary-container);
 }
@@ -449,8 +495,8 @@ html[data-admin-shell-active="true"] .scheduled-exec-choices button.is-selected 
 html[data-admin-shell-active="true"] [data-admin-shell] .km-dashboard-chip,
 html[data-admin-shell-active="true"] .km-dashboard-chip {
   border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
   font-weight: 600;
 }
 
@@ -525,8 +571,8 @@ html[data-admin-shell-active="true"] .admin-node-col-reset {
 }
 
 html[data-admin-shell-active="true"] .admin-node-col-reset:hover {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: color-mix(in srgb, var(--md-sys-color-on-secondary-container) 10%, var(--md-sys-color-secondary-container));
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 html[data-admin-shell-active="true"] .admin-pagination-text,
@@ -559,25 +605,51 @@ html[data-admin-shell-active="true"] .admin-pagination-btn:not(:disabled):hover 
   }
 }
 
+html[data-admin-shell-active="true"] .km-admin-node-list-filters .MuiOutlinedInput-root,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .km-admin-node-list-filters .MuiOutlinedInput-root {
   background: var(--card);
 }
 
+html.dark[data-admin-shell-active="true"] .km-admin-node-list,
+html.dark[data-admin-shell-active="true"] .km-admin-node-list .admin-responsive-table-wrap,
+html.dark[data-admin-shell-active="true"] .km-admin-node-list .admin-pagination,
+html.dark[data-admin-shell-active="true"] .km-admin-node-list .km-admin-list-empty,
+html.dark[data-admin-shell-active="true"] .km-admin-node-list-filters .MuiOutlinedInput-root,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-surface,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-detail-card,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .admin-responsive-table-wrap,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .admin-pagination,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .km-admin-list-empty,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list-filters .MuiOutlinedInput-root,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .km-admin-node-list-filters .MuiOutlinedInput-root {
   background: var(--card);
+  border-color: var(--border);
 }
 
+html.dark[data-admin-shell-active="true"] .km-admin-node-list-filters,
+html.dark[data-admin-shell-active="true"] .admin-table-header,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list-filters,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-table-header {
   background: var(--muted);
 }
 
+html.dark[data-admin-shell-active="true"] .admin-table-header th,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .admin-table-header th,
+html.dark[data-admin-shell-active="true"] .km-admin-node-list .km-admin-list-empty,
+html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .km-admin-list-empty {
+  color: var(--muted-foreground);
+}
+
+html[data-admin-shell-active="true"] .km-admin-node-list .admin-pagination,
+html.dark[data-admin-shell-active="true"] .km-admin-node-list .admin-pagination,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .admin-pagination,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] .km-admin-node-list .admin-pagination {
   border-top-color: var(--border);
+}
+
+html[data-admin-shell-active="true"] .admin-select-or-input-content {
+  border-radius: var(--md-sys-shape-md);
 }
 
 /* MD3 Dialog & Sheet Refinements */

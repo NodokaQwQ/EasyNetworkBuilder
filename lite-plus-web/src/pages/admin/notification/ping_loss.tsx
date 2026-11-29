@@ -707,7 +707,7 @@ const AlertTable = ({
     <>
       {isMobile ? (
         targets.length === 0 ? (
-          <div className="py-8 text-center text-gray-500">
+          <div className="py-8 text-center text-[var(--md-sys-color-on-surface-variant)]">
             {emptyText}
           </div>
         ) : (
@@ -743,7 +743,7 @@ const AlertTable = ({
         <TableBody>
           {targets.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={columnCount} className="py-8 text-center text-gray-500">
+              <TableCell colSpan={columnCount} className="py-8 text-center text-[var(--md-sys-color-on-surface-variant)]">
                 {emptyText}
               </TableCell>
             </TableRow>

@@ -345,10 +345,35 @@ class Updater:
 
 class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
+    max_concurrent_requests = 16
+    request_timeout = 10
+
+    def __init__(self, server_address, RequestHandlerClass):
+        self._slots = threading.BoundedSemaphore(self.max_concurrent_requests)
+        super().__init__(server_address, RequestHandlerClass)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(self.request_timeout)
+            super().process_request(request, client_address)
+        except Exception:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
 
 def serve(updater, path, gid):
     class Handler(http.server.BaseHTTPRequestHandler):
+        timeout = 10
+
         def log_message(self, *_):
             pass
 

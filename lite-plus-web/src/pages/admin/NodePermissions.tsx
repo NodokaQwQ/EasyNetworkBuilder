@@ -2,10 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { useRPC2Call } from "@/contexts/RPC2Context";
+import { materialSymbol } from "@/theme/MaterialSymbol";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import HostTerminal from "./HostTerminal";
 import NodeUpgrade from "./NodeUpgrade";
 import { createRandomId } from "@/utils/randomId";
+
+const FolderIcon = materialSymbol("Folder");
+const FileIcon = materialSymbol("InsertDriveFile");
+const LinkIcon = materialSymbol("Link");
 
 type Project = { name: string; directory: string };
 type Policy = {
@@ -70,7 +75,7 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
         <Alert severity="info">{t("hostctl.reauth")}</Alert>
         <TextField size="small" label={t("hostctl.password")} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
         <TextField size="small" label={t("hostctl.otp")} autoComplete="one-time-code" value={otp} onChange={e => setOTP(e.target.value)} />
-        <Stack direction="row" spacing={1}><Button disabled={busy} onClick={() => void action(() => authorize())}>{t("hostctl.authorize")}</Button><Button disabled={busy} onClick={() => void action(() => authorize(true))}>{t("hostctl.passkey")}</Button></Stack>
+        <Stack direction="row" spacing={1}><Button variant="contained" disabled={busy} onClick={() => void action(() => authorize())}>{t("hostctl.authorize")}</Button><Button variant="outlined" disabled={busy} onClick={() => void action(() => authorize(true))}>{t("hostctl.passkey")}</Button></Stack>
       </Stack> : <>
         <Tabs value={tab} onChange={(_, v) => { setTab(v); setTicket(""); }} variant="scrollable" scrollButtons="auto">{["permissions", "terminal", "files", "commands", "docker"].map(k => <Tab key={k} label={t(`hostctl.${k}`)} />)}<Tab label="Node 版本升级" /></Tabs>
         {policy && tab === 0 && <>
@@ -90,32 +95,32 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
         </>}
         {tab === 1 && <>
           <Alert severity="info">{t("hostctl.terminal_notice")}</Alert>
-          <Button disabled={busy || !saved?.host_terminal} onClick={() => void action(async () => { const result = await authorizedCall("admin:virtualnet.host.terminal"); setTicket(result.ticket); })}>{t("hostctl.connect")}</Button>
+          <Button variant="contained" sx={{ alignSelf: "flex-start" }} disabled={busy || !saved?.host_terminal} onClick={() => void action(async () => { const result = await authorizedCall("admin:virtualnet.host.terminal"); setTicket(result.ticket); })}>{t("hostctl.connect")}</Button>
           {ticket && <HostTerminal key={ticket} ticket={ticket} />}
         </>}
         {tab === 2 && <>
           <Alert severity="info">{t("hostctl.files_notice")}</Alert>
           <TextField size="small" label={t("hostctl.path")} value={filePath} onChange={e => setFilePath(e.target.value)} />
           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
-            <Button disabled={busy || !saved?.host_files} onClick={() => void action(async () => { const result = await host({ operation: "list", path: filePath }); setFilePath(result.path); setEntries(result.entries); if (result.truncated) setMessage(t("hostctl.list_truncated")); })}>{t("hostctl.list")}</Button>
-            <Button disabled={busy || !saved?.host_files} onClick={() => void action(async () => { const result = await host({ operation: "download", path: filePath }); const b = Uint8Array.from(atob(result.data), c => c.charCodeAt(0)); const url = URL.createObjectURL(new Blob([b])); const a = document.createElement("a"); a.href = url; a.download = result.name; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); })}>{t("hostctl.download")}</Button>
-            <Button component="label" disabled={busy || !saved?.host_files}>{t("hostctl.upload")}<input hidden type="file" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; void action(async () => { if (file.size > 8 * 1024 * 1024) throw Error(t("hostctl.files_notice")); const bytes = new Uint8Array(await file.arrayBuffer()); let binary = ""; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192)); await host({ operation: "upload", path: filePath, data: btoa(binary) }); setMessage(t("hostctl.uploaded")); }); }} /></Button>
+            <Button variant="contained" disabled={busy || !saved?.host_files} onClick={() => void action(async () => { const result = await host({ operation: "list", path: filePath }); setFilePath(result.path); setEntries(result.entries); if (result.truncated) setMessage(t("hostctl.list_truncated")); })}>{t("hostctl.list")}</Button>
+            <Button variant="outlined" disabled={busy || !saved?.host_files} onClick={() => void action(async () => { const result = await host({ operation: "download", path: filePath }); const b = Uint8Array.from(atob(result.data), c => c.charCodeAt(0)); const url = URL.createObjectURL(new Blob([b])); const a = document.createElement("a"); a.href = url; a.download = result.name; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); })}>{t("hostctl.download")}</Button>
+            <Button variant="outlined" component="label" disabled={busy || !saved?.host_files}>{t("hostctl.upload")}<input hidden type="file" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; void action(async () => { if (file.size > 8 * 1024 * 1024) throw Error(t("hostctl.files_notice")); const bytes = new Uint8Array(await file.arrayBuffer()); let binary = ""; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192)); await host({ operation: "upload", path: filePath, data: btoa(binary) }); setMessage(t("hostctl.uploaded")); }); }} /></Button>
           </Stack>
-          <Box sx={{ maxHeight: 300, overflow: "auto" }}>{entries.map(entry => <Button key={entry.name} fullWidth sx={{ justifyContent: "flex-start", textTransform: "none" }} onClick={() => setFilePath(`${filePath.replace(/\/$/, "")}/${entry.name}`)}>{entry.directory ? "📁" : entry.symlink ? "↗" : "—"} {entry.name} · {entry.size}</Button>)}</Box>
+          <Box sx={{ maxHeight: 300, overflow: "auto", borderRadius: "12px", border: entries.length ? "1px solid" : 0, borderColor: "divider", bgcolor: entries.length ? "var(--md-sys-color-surface-container-low)" : "transparent", p: entries.length ? 0.5 : 0 }}>{entries.map(entry => <Button key={entry.name} fullWidth startIcon={entry.directory ? <FolderIcon fontSize="small" /> : entry.symlink ? <LinkIcon fontSize="small" /> : <FileIcon fontSize="small" />} sx={{ justifyContent: "flex-start", textTransform: "none", borderRadius: "8px" }} onClick={() => setFilePath(`${filePath.replace(/\/$/, "")}/${entry.name}`)}><Box component="span" className="enb-mono" sx={{ overflowWrap: "anywhere" }}>{entry.name} · {entry.size}</Box></Button>)}</Box>
         </>}
         {tab === 3 && <>
-          <TextField size="small" multiline minRows={3} label={t("hostctl.command")} value={command} onChange={e => setCommand(e.target.value)} />
-          <Button color="warning" disabled={busy || !saved?.host_exec || !command.trim()} onClick={() => void action(async () => { const result = await host({ operation: "exec", command }); setOutput(`${result.output}\nexit=${result.exit_code}${result.truncated ? " (truncated)" : ""}`); setCommand(""); })}>{t("hostctl.execute")}</Button>
+          <TextField size="small" multiline minRows={3} label={t("hostctl.command")} value={command} onChange={e => setCommand(e.target.value)} slotProps={{ input: { sx: { fontFamily: "var(--font-mono)", fontSize: 13 } } }} />
+          <Button variant="contained" color="warning" sx={{ alignSelf: "flex-start" }} disabled={busy || !saved?.host_exec || !command.trim()} onClick={() => void action(async () => { const result = await host({ operation: "exec", command }); setOutput(`${result.output}\nexit=${result.exit_code}${result.truncated ? " (truncated)" : ""}`); setCommand(""); })}>{t("hostctl.execute")}</Button>
         </>}
         {tab === 4 && <>
           <Alert severity="warning">{t("hostctl.docker_notice")}</Alert>
           <TextField size="small" select label={t("hostctl.project")} value={project} onChange={e => setProject(e.target.value)}><MenuItem value="enb-managed-node">enb-managed-node</MenuItem>{saved?.projects?.map(p => <MenuItem key={p.name} value={p.name}>{p.name} · {p.directory}</MenuItem>)}</TextField>
-          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>{["status", "logs", "start", "restart", "stop"].map(kind => <Button key={kind} color={kind === "stop" ? "warning" : "primary"} disabled={busy || (project === "enb-managed-node" ? !saved?.node_docker : !saved?.projects.some(p => p.name === project))} onClick={() => void action(async () => { const result = await host({ operation: "docker", project, action: kind }); setOutput(`${result.output}\nexit=${result.exit_code}`); })}>{t(`hostctl.${kind}`)}</Button>)}</Stack>
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>{["status", "logs", "start", "restart", "stop"].map(kind => <Button size="small" variant="outlined" key={kind} color={kind === "stop" ? "warning" : "primary"} disabled={busy || (project === "enb-managed-node" ? !saved?.node_docker : !saved?.projects.some(p => p.name === project))} onClick={() => void action(async () => { const result = await host({ operation: "docker", project, action: kind }); setOutput(`${result.output}\nexit=${result.exit_code}`); })}>{t(`hostctl.${kind}`)}</Button>)}</Stack>
         </>}
         {tab === 5 && <NodeUpgrade peerID={peer.id} enabled={!!saved?.node_docker} busy={busy} submit={async (version, image) => {
           await action(async () => { const result = await authorizedCall("admin:virtualnet.node.update", { version, image, confirmed: true }); setMessage(`Node 更新任务已提交：${result.job.id}。任务在后台运行，请查看进度，不要重复提交。`); });
         }} />}
-        {output && (tab === 3 || tab === 4) && <Box component="pre" sx={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{output}</Box>}
+        {output && (tab === 3 || tab === 4) && <Box component="pre" sx={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "var(--font-mono)", fontSize: 12.5, p: 2, m: 0, borderRadius: "12px", border: "1px solid", borderColor: "divider", bgcolor: "var(--md-sys-color-surface-container)" }}>{output}</Box>}
       </>}
     </Stack></DialogContent>
     <DialogActions><Button disabled={busy} onClick={onClose}>{t("virtualnet.cancel")}</Button></DialogActions>
