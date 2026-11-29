@@ -2,22 +2,28 @@
 
 Head、Node 的 ENB 正式版本分别从 **0.0.1** 起步。旧 Lite/ENB 测试镜像仍保留真实旧版本，不改标签、不冒充0.0.1。
 
-## Head / Node 0.1.0（测试构建中）
+## Head / Node 0.1.0（2026-11-29）
 
-本轮目标版本均为 **0.1.0**，共用 [Head + Node 合并说明](0.1.0.md)。当前尚在测试构建，**不表示已推送镜像、已写入稳定清单或通过完整业务验收**；正式构建 hash、远端 digest、发布时间和实际测试结果待主代理核实补充，不复用旧版身份。
+本轮版本均为 **0.1.0**，共用 [Head + Node 合并说明](0.1.0.md)。两镜像已从 `8968ffc28564d2674f4d2712443d490ff8255207` 干净构建并推送，源码提交及两个版本 Git 标签已推送，稳定版本树与两份 GitHub Release 已发布并保留全部旧记录。**未移动 Docker latest、未自动部署线上，不宣称完整业务或生产验收**。
 
-| 组件 | 目标版本 | 暂定升级来源 | 最低 Head | 发布状态 |
+| 组件 | 版本 | 唯一升级来源 | 最低 Head | 发布状态 |
 | --- | --- | --- | --- | --- |
-| Head | 0.1.0 | 仅 0.0.5 | — | 待构建与隔离升级/回滚验收 |
-| Node | 0.1.0 | 仅 0.0.1 | 0.1.0 | 待构建与隔离升级/回滚验收 |
+| Head | 0.1.0 | 仅 0.0.5 | — | 镜像已推送；隔离升级/回滚通过 |
+| Node | 0.1.0 | 仅 0.0.1 | 0.1.0 | 镜像已推送；隔离事务、真实回连/集成模式上报通过 |
 
-以上兼容范围必须由主代理按实际验收确认，不能仅凭表格提前写入 stable 清单。计划平台仍为 Linux/amd64，不因外置内核适配器存在 arm64 分支就宣称发布 arm64 镜像。先升级 Head 并核对就绪，再单独升级 Node；内核切换与 Node 镜像更新是不同操作。
+Head 远端 index digest 为 `sha256:4ba07c6f769f587d8f294859416194c5785555320af7db42a488f528acbcbf47`，Node 为 `sha256:4d25ade8fd10a1d17d2decfd9e321730579a21609bf3d60ebeaf55c5af05b8e3`。清单 UTC 发布时间分别为 `2026-11-29T13:32:39.422435Z` / `2026-11-29T13:32:41.501800Z`；amd64 manifest digest 见合并说明。平台仅 Linux/amd64，不因外置内核适配器存在 arm64 分支就宣称发布 arm64 镜像。兼容仅限表中来源；先升级 Head 并核对就绪，再单独升级 Node，内核切换与 Node 镜像更新是不同操作。
+
+Head 全仓 race（含 GeoIP）/vet、Node 带正式标签的竞态测试与 vet、隔离命名空间 firewall race、管理前端 805/805 与构建、主题 5/5 与构建、发布脚本 4 / 更新器 18 / 服务 helper 10 项测试通过。管理前端 ESLint 为 0 errors / 89 warnings。隔离真实 Head 升级/失败回滚和 Node registry 拉取升级事务通过；上游源码本地构建的双核心通过 VLESS + TCP echo / 用户字节统计，**不是官方发布二进制验收**。测试条件、失败重测及尚未完成的业务边界见合并说明。
+
+真实 Head 0.1.0 初始化登录、Node 0.0.1→0.1.0 同 Token/持久目录回连、实际版本更新及两核心 `embedded` / `reported_at` 上报通过；网络 create/save/read 持久化且不返回 secret，匿名网络/核心/服务 RPC 拒绝通过。此项不是 SSH 部署或完整代理业务验收。
+
+GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.1.0) / [Node 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/node-v0.1.0)；两页面均已公开，Head 为 GitHub Latest。
 
 0.1.0 汇总单一 EasyTier 网络与高级维护、服务扫描/接管与受限配置变更、宿主机/Node 双目标工作台、外置 Xray / sing-box 管理及安全加固。新增能力与限制、POST 接口和可信代理配置变更、尚未完成的真实业务验收见合并说明。下文历史版本信息不因本次文档更新而改变。
 
 ## 文件与发现
 
-- 0.1.0 稳定记录确认前，此前已发布基线仍为 Head `0.0.5`、Node `0.0.1`。Head 0.0.5 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以 stable 清单为准。
+- 当前版本为 Head / Node `0.1.0`。历史 Head `0.0.5` 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。其镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以已发布的 stable 清单为准。
 
 - `versions.json`：下一次构建的 Head/Node 版本，各自递增。
 - `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，最新版本优先。
@@ -40,7 +46,7 @@ python3 scripts/release.py build head
 python3 scripts/release.py build node
 ```
 
-版本文件确认后，本轮预期标签为 `docker.io/nodokaqwq/enb:head-v0.1.0` / `node-v0.1.0`，**不是已推送声明**。仅linux/amd64；Head包含固定EasyTier CLI。不要把新镜像digest反填成旧镜像版本。测试脏构建必须显式 `--allow-dirty --hash <带dirty的构建标识>`，不应用作正式发布。
+本轮标签为 `docker.io/nodokaqwq/enb:head-v0.1.0` / `node-v0.1.0`，具体推送状态见上文。仅linux/amd64；Head包含固定EasyTier CLI。不要把新镜像digest反填成旧镜像版本。测试脏构建必须显式 `--allow-dirty --hash <带dirty的构建标识>`，不应用作正式发布。
 
 4. 运行隔离启动、版本、权限、代理配置、升级迁移和回滚验收。核对Head兼容、所有允许来源版本；不只是help成功。参照 `deploy/easytier/smoke-images.py` 和 `deploy/updater/` 文档。**发版脚本不代替验收。**
 5. 单独显式推送版本镜像并取得远端digest：
@@ -50,7 +56,7 @@ python3 scripts/release.py push head
 python3 scripts/release.py push node
 ```
 
-6. 完成 [0.1.0.md](0.1.0.md) 的待补充段落，验收通过后才生成记录。以下是按暂定兼容范围准备的命令模板，**不是现在执行 `--verified` 的依据**；替换真实 hash/digest，确认版本文件为 0.1.0，并逐项验收来源，未通过的来源不得记录：
+6. 验收并核对远端身份后生成记录。以下是限定兼容范围的通用命令模板，占位参数须替换为对应镜像的真实 hash/digest；0.1.0 的记录已生成，**不要重复记录或覆盖已发布身份**。后续发版逐项核实来源、平台和验收，未通过的来源不得记录：
 
 ```sh
 python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEAD_64_HEX_DIGEST \

@@ -3,6 +3,20 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.1.0",
+      "hash": "8968ffc28564d2674f4d2712443d490ff8255207",
+      "image": "docker.io/nodokaqwq/enb@sha256:4d25ade8fd10a1d17d2decfd9e321730579a21609bf3d60ebeaf55c5af05b8e3",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.0.1"
+      ],
+      "published_at": "2026-11-29T13:32:41.501800Z",
+      "notes": "Node 0.1.0：新增 Xray/sing-box 集成/官方独立双模式、固定官方版本安装校验、显式升降级与可选自动升级、持久用量交接；包含 Xray 竞态修复、证书/任务/MCP/防火墙与日志保护加固。\n\n仅允许受管 Node 0.0.1 → 0.1.0，Linux/amd64，最低 Head 0.1.0。保留 ~/enb/node 的 Compose、Token、权限和 nodemgt；不是旧 ~/enb-test 强制覆盖。需先升级 Head，Node 单独确认，失败回滚必须恢复旧镜像与停机 nodemgt 数据。\n\n正式 with_quic,with_utls 标签非 firewall 全仓 race、全仓 vet、隔离双栈 firewall race（无跳过）、权限参数冒烟通过。真实固定 digest 的隔离 Compose prepare/rollback/finish_rollback/prepare/commit 通过，原配置/权限和快照/失败数据保留、前后镜像身份通过。外置 Xray 26.11.9、sing-box 1.14.4 的本地上游源码构建二进制 VLESS/TCP echo 与用户用量测试通过，不代表官方发行二进制或所有版本/协议组合验收。\n\n独立模式不执行用户硬限速/IP 数限制；旧 sing-box 统计 API 有限制。切换后故障不静默回退旧内核，可能保持代理停机；自动升级默认关闭。完整升降级/额度/计量/故障矩阵及跨设备 SSH→Agent→业务闭环未全部验收。详情：https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/releases/0.1.0.md\n",
+      "min_head": "0.1.0"
+    },
+    {
       "version": "0.0.1",
       "hash": "ba91ca658d10ada186b516c90110d1cf3bbd4b8a",
       "image": "docker.io/nodokaqwq/enb@sha256:04f716e274957d78ce4bfef155b82ccbb9ca1ab70eaae4d80ae3f3a47cc24d6b",

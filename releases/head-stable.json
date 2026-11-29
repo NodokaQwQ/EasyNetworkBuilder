@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.1.0",
+      "hash": "8968ffc28564d2674f4d2712443d490ff8255207",
+      "image": "docker.io/nodokaqwq/enb@sha256:4ba07c6f769f587d8f294859416194c5785555320af7db42a488f528acbcbf47",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.0.5"
+      ],
+      "published_at": "2026-11-29T13:32:39.422435Z",
+      "notes": "Head 0.1.0：新增单一 EasyTier 网络与高级维护、独立服务管理、宿主机/Node 双目标远程工作台、外置 Xray/sing-box 内核管理及安全加固，更新 ENB/MD3 界面。\n\n仅允许 Head 0.0.5 → 0.1.0，Linux/amd64。需人工安装独立宿主机更新器及受支持的单实例本地 SQLite /app/data bind 布局；先更新 Head，再单独更新 Node。不自动部署、移动 latest、接管服务或开放权限。回滚恢复停机快照，会丢失快照之后的写入。\n\nHead 全仓 race/vet、前端 805 测试/build/lint（仅警告）、主题 5 测试/build、发布脚本 4、更新器 18、服务 helper 10 测试及镜像冒烟通过。真实隔离 Compose 验证已初始化 0.0.5 → 0.1.0 成功、注入健康失败后恢复旧镜像/停机数据；原配置、回程与计费回归和匿名拒绝通过。该 Head 事务仅 pull 使用本地构建，另核对远端 digest 与本地身份一致。\n\n跨设备 EasyTier 全流程/密钥轮换与恢复、服务 Compose/Nginx 实机应用、浏览器工作台完整授权闭环、完整代理客户端与跨节点中转未全部验收；不是独立安全审计或容量验证。详情：https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/releases/0.1.0.md\n"
+    },
+    {
       "version": "0.0.5",
       "hash": "520a701b343f38b3ab29de49fbb5574533ede3e1",
       "image": "docker.io/nodokaqwq/enb@sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e",
