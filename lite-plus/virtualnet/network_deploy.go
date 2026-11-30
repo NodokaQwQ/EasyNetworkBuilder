@@ -58,7 +58,7 @@ if printf '%s\n' "$enb_addresses" | grep -F ' ` + h.IPv4 + `/'; then exit 82; fi
 enb_routes=$(ip -4 route show exact ` + n.CIDR + `) || exit 80
 test -z "$enb_routes" || exit 82
 test ! -e /sys/class/net/enb-et0 || exit 82
-for enb_port in ` + strconv.Itoa(h.ListenPort) + ` ` + strconv.Itoa(h.RPCPort) + `; do
+for enb_port in ` + plannedPortNumbers(h) + `; do
   enb_listeners=$(ss -H -lntup "sport = :$enb_port") || exit 80
   test -z "$enb_listeners" || exit 82
 done
@@ -148,6 +148,10 @@ func validateNetworkRoutes(report, cidr string) error {
 }
 
 func NetworkDocuments(n Network, h NetworkHost) (string, string, error) {
+	listeners, err := plannedListeners(h)
+	if err != nil {
+		return "", "", err
+	}
 	secret, err := secretcrypt.Open(n.Secret)
 	if err != nil || secret == "" {
 		return "", "", errors.New("network secret unavailable; read-only networks cannot deploy members")
@@ -173,6 +177,11 @@ func NetworkDocuments(n Network, h NetworkHost) (string, string, error) {
 		peers = append(peers, map[string]string{"uri": p})
 	}
 	doc["peer"] = peers
+	listenerURIs := []string{}
+	for _, l := range listeners {
+		listenerURIs = append(listenerURIs, fmt.Sprintf("%s://0.0.0.0:%d", l.Scheme, l.Port))
+	}
+	doc["listeners"] = listenerURIs
 	if n.Template != "" {
 		text, err := secretcrypt.Open(n.Template)
 		if err != nil {
@@ -182,10 +191,34 @@ func NetworkDocuments(n Network, h NetworkHost) (string, string, error) {
 		if err != nil {
 			return "", "", err
 		}
+		if err := rejectHiddenCredentials(advanced); err != nil {
+			return "", "", err
+		}
+		prepareDeploymentTemplate(advanced)
+		// Keep authentication pins for entry points that remain in the network
+		// plan. New URIs cannot silently inherit another peer's public key.
+		if entries, ok := advanced["peer"].([]any); ok {
+			for _, entry := range entries {
+				p := entry.(map[string]any)
+				for _, peer := range peers {
+					if p["uri"] == peer["uri"] {
+						if key, ok := p["peer_public_key"].(string); ok {
+							peer["peer_public_key"] = key
+						}
+					}
+				}
+			}
+		}
 		// Per-host identity, addresses and listeners always come from the plan.
 		for key, value := range advanced {
 			switch key {
 			case "instance_id", "instance_name", "hostname", "ipv4", "dhcp", "listeners", "network_identity", "peer":
+				continue
+			case "flags":
+				defaults := doc["flags"].(map[string]any)
+				for k, v := range value.(map[string]any) {
+					defaults[k] = v
+				}
 				continue
 			}
 			doc[key] = value
@@ -198,9 +231,18 @@ func NetworkDocuments(n Network, h NetworkHost) (string, string, error) {
 		flags["no_tun"] = false
 		doc["flags"] = flags
 	}
+	// Validate the marshalled form too (Go-generated arrays use []string, while
+	// TOML decoding uses []any). Never hand a silently ignored field to upstream.
 	config, err := toml.Marshal(doc)
 	if err != nil {
 		return "", "", errors.New("could not render EasyTier configuration")
+	}
+	decoded, err := DecodeNetworkTOML(string(config))
+	if err != nil {
+		return "", "", err
+	}
+	if err := validateServicePorts(decoded, h); err != nil {
+		return "", "", err
 	}
 	compose := fmt.Sprintf(`services:
   easytier:

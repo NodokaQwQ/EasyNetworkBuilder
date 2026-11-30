@@ -32,9 +32,7 @@ network_name="existing"
 network_secret="fixture-secret-no-leak"
 [[peer]]
 uri="tcp://entry.example.test:11010"
-[acl]
-default_policy="deny"
-`
+` + validACLFixture
 
 func TestDetectedNetworkReusesAllowlistedConfigurationWithoutLeakingSecrets(t *testing.T) {
 	d, raw := detectedFixture(t, detectedConfig, "10.144.144.2/24")
@@ -42,7 +40,7 @@ func TestDetectedNetworkReusesAllowlistedConfigurationWithoutLeakingSecrets(t *t
 		t.Fatalf("incorrect safe defaults: %+v", d)
 	}
 	public, _ := json.Marshal(d)
-	if strings.Contains(string(public), "fixture-secret-no-leak") || strings.Contains(string(public), "default_policy") || strings.Contains(string(public), `"config"`) {
+	if strings.Contains(string(public), "fixture-secret-no-leak") || strings.Contains(string(public), "default_action") || strings.Contains(string(public), `"config"`) {
 		t.Fatal("raw configuration leaked")
 	}
 	peers, err := ParseRoutes(raw)
@@ -63,7 +61,7 @@ func TestDetectedNetworkReusesAllowlistedConfigurationWithoutLeakingSecrets(t *t
 		t.Fatal("existing secret not retained")
 	}
 	template, err := secretcrypt.Open(n.Template)
-	if err != nil || !strings.Contains(template, "default_policy") || strings.Contains(template, "fixture-secret-no-leak") {
+	if err != nil || !strings.Contains(template, "default_action = 2") || strings.Contains(template, "fixture-secret-no-leak") {
 		t.Fatal("ACL lost or template secret not masked")
 	}
 }
@@ -82,7 +80,7 @@ func TestDetectedNetworkMissingFieldsAreNotGuessed(t *testing.T) {
 	if err != nil || n.HasSecret {
 		t.Fatal("read only completion failed", err)
 	}
-	d, _ = detectedFixture(t, "ipv4='10.144.144.2/24'\n[acl]\ndefault_policy='deny'\n", "10.144.144.2/24")
+	d, _ = detectedFixture(t, "ipv4='10.144.144.2/24'\n"+validACLFixture, "10.144.144.2/24")
 	if !d.CanDeploy || d.Name != "" || d.template == "" {
 		t.Fatal("missing identity incorrectly treated as unsupported configuration")
 	}
@@ -194,7 +192,7 @@ func TestDiscoveredEnrollmentRechecksSourceAndNeedsConfirmation(t *testing.T) {
 	for _, changed := range []string{
 		strings.Replace(detectedConfig, "fixture-secret-no-leak", "rotated-fixture-secret", 1),
 		strings.Replace(detectedConfig, "entry.example.test", "changed.example.test", 1),
-		strings.Replace(detectedConfig, "deny", "allow", 1),
+		strings.Replace(detectedConfig, "default_action = 2", "default_action = 1", 1),
 	} {
 		_, changedRaw := detectedFixture(t, changed, "10.144.144.2/24")
 		if err := os.WriteFile(report, changedRaw, 0600); err != nil {

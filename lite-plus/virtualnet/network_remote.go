@@ -342,29 +342,37 @@ docker info >/dev/null
 `
 	}
 	if firewall {
-		if h.ListenPort < 1 || h.ListenPort > 65535 {
-			return errors.New("invalid listener port")
-		}
-		port := strconv.Itoa(h.ListenPort)
 		// Do not enable a disabled firewall, flush rules, change policy or touch SSH.
-		script += `
-if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
-  ufw allow ` + port + `/tcp comment 'ENB EasyTier'
-  ufw allow ` + port + `/udp comment 'ENB EasyTier'
-elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
-  firewall-cmd --add-port=` + port + `/tcp
-  firewall-cmd --add-port=` + port + `/udp
-  firewall-cmd --permanent --add-port=` + port + `/tcp
-  firewall-cmd --permanent --add-port=` + port + `/udp
-else
-  exit 1
-fi
-`
+		ports, err := listenerFirewallScript(h)
+		if err != nil {
+			return err
+		}
+		script += ports
 	}
 	if run(ctx, c, p, script, "") != nil {
 		return errors.New("environment preparation failed or unsupported OS/firewall; partial package/rule changes may remain; cloud security groups are not modified")
 	}
 	return nil
+}
+
+func listenerFirewallScript(h NetworkHost) (string, error) {
+	listeners, err := plannedListeners(h)
+	if err != nil {
+		return "", err
+	}
+	ufw, firewalld := "", ""
+	for _, l := range listeners {
+		port := strconv.Itoa(l.Port) + "/" + l.Transport
+		ufw += "  ufw allow " + port + " comment 'ENB EasyTier'\n"
+		firewalld += "  firewall-cmd --add-port=" + port + "\n  firewall-cmd --permanent --add-port=" + port + "\n"
+	}
+	return `
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+` + ufw + `elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+` + firewalld + `else
+  exit 1
+fi
+`, nil
 }
 
 func ValidateCandidateAddress(n Network, h NetworkHost, hosts []NetworkHost) error {

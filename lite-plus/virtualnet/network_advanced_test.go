@@ -35,9 +35,9 @@ func TestAdvancedTOMLMaskingValidationAndPreservation(t *testing.T) {
 	if err != nil || strings.Contains(public, "fixture-shared-secret") || !strings.Contains(public, HiddenNetworkSecret) {
 		t.Fatal("secret not masked", err)
 	}
-	public = strings.Replace(public, "server-1", "server-2", 1) + "\n[acl]\ndefault_policy = 'deny'\n"
+	public = strings.Replace(public, "server-1", "server-2", 1) + "\n" + validACLFixture
 	validated, candidate, err := ValidateHostTOML(public, n, h)
-	if err != nil || candidate.Hostname != "server-2" || !strings.Contains(validated, "default_policy") || !strings.Contains(validated, "fixture-shared-secret") {
+	if err != nil || candidate.Hostname != "server-2" || !strings.Contains(validated, "default_action = 2") || !strings.Contains(validated, "fixture-shared-secret") {
 		t.Fatal("advanced settings lost", err)
 	}
 	for _, bad := range []string{
@@ -87,9 +87,7 @@ network_name='existing'
 network_secret='fixture-import-secret'
 [flags]
 mtu=1300
-[acl]
-default_policy='deny'
-`})
+` + validACLFixture})
 		if !advanced {
 			if err == nil {
 				t.Fatal("basic import silently discarded advanced config")
@@ -100,7 +98,7 @@ default_policy='deny'
 			t.Fatal(err)
 		}
 		text, err := secretcrypt.Open(n.Template)
-		if err != nil || !strings.Contains(text, "default_policy") || strings.Contains(text, "fixture-import-secret") {
+		if err != nil || !strings.Contains(text, "default_action = 2") || strings.Contains(text, "fixture-import-secret") {
 			t.Fatal("advanced import dropped ACL or stored raw secret", err)
 		}
 	}

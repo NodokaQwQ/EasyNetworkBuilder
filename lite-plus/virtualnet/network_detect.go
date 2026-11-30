@@ -225,7 +225,18 @@ func saveDetectedNetwork(db *gorm.DB, in NetworkInput, detected DetectedNetwork)
 		doc["network_identity"] = map[string]any{"network_name": in.Name, "network_secret": in.Secret}
 		peers := []map[string]any{}
 		for _, uri := range in.Peers {
-			peers = append(peers, map[string]any{"uri": uri})
+			peer := map[string]any{"uri": uri}
+			if entries, ok := doc["peer"].([]any); ok {
+				for _, entry := range entries {
+					p, ok := entry.(map[string]any)
+					if ok && p["uri"] == uri {
+						if key, ok := p["peer_public_key"].(string); ok {
+							peer["peer_public_key"] = key
+						}
+					}
+				}
+			}
+			peers = append(peers, peer)
 		}
 		doc["peer"] = peers
 		text, err := encodeNetworkTOML(doc)

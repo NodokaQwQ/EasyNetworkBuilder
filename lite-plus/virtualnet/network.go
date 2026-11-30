@@ -126,7 +126,7 @@ func importNetworkConfig(in *NetworkInput) error {
 		for _, peer := range peers {
 			if p, ok := peer.(map[string]any); ok {
 				for k := range p {
-					if k != "uri" {
+					if k != "uri" && !(in.AdvancedTemplate && k == "peer_public_key") {
 						return errors.New("unsupported EasyTier peer settings")
 					}
 				}
@@ -146,7 +146,7 @@ func validatePeerURI(value string) bool {
 	if err != nil || len(value) > 512 || strings.ContainsAny(value, "\r\n\x00") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
 		return false
 	}
-	if u.Scheme != "tcp" && u.Scheme != "udp" {
+	if u.Scheme != "tcp" && u.Scheme != "udp" && u.Scheme != "ws" && u.Scheme != "wss" && u.Scheme != "quic" && u.Scheme != "faketcp" {
 		return false
 	}
 	port, err := strconv.Atoi(u.Port())
@@ -176,7 +176,7 @@ func SaveNetwork(db *gorm.DB, in NetworkInput) (Network, error) {
 	}
 	for _, p := range in.Peers {
 		if !validatePeerURI(p) {
-			return Network{}, errors.New("entry points must be tcp://host:port or udp://host:port without credentials")
+			return Network{}, errors.New("entry points require tcp/udp/ws/wss/quic/faketcp://host:port without credentials, query, fragment or non-root path")
 		}
 	}
 	if len(in.Secret) > 4096 || strings.ContainsAny(in.Secret, "\r\n\x00") || strings.HasPrefix(in.Secret, secretcrypt.Prefix) {
@@ -201,6 +201,10 @@ func SaveNetwork(db *gorm.DB, in NetworkInput) (Network, error) {
 			if err != nil {
 				return err
 			}
+			if err := rejectHiddenCredentials(doc); err != nil {
+				return err
+			}
+			prepareDeploymentTemplate(doc)
 			doc["network_identity"].(map[string]any)["network_secret"] = HiddenNetworkSecret
 			text, err := encodeNetworkTOML(doc)
 			if err != nil {
@@ -253,6 +257,10 @@ type NetworkHost struct {
 	Hostname     string    `json:"hostname"`
 	IPv4         string    `json:"ipv4" gorm:"uniqueIndex"`
 	ListenPort   int       `json:"listen_port"`
+	WSPort       int       `json:"ws_port"`
+	WSSPort      int       `json:"wss_port"`
+	QUICPort     int       `json:"quic_port"`
+	FakeTCPPort  int       `json:"faketcp_port"`
 	RPCPort      int       `json:"rpc_port"`
 	PeerID       string    `json:"peer_id"`
 	State        string    `json:"state"`
@@ -270,12 +278,16 @@ func (NetworkHost) TableName() string   { return "enb_virtualnet_hosts" }
 func (h NetworkHost) ProfileID() string { return "host:" + h.ID }
 
 type NetworkHostInput struct {
-	ID         string       `json:"id"`
-	Hostname   string       `json:"hostname"`
-	IPv4       string       `json:"ipv4"`
-	ListenPort int          `json:"listen_port"`
-	RPCPort    int          `json:"rpc_port"`
-	SSH        ProfileInput `json:"ssh"`
+	ID          string       `json:"id"`
+	Hostname    string       `json:"hostname"`
+	IPv4        string       `json:"ipv4"`
+	ListenPort  int          `json:"listen_port"`
+	WSPort      int          `json:"ws_port"`
+	WSSPort     int          `json:"wss_port"`
+	QUICPort    int          `json:"quic_port"`
+	FakeTCPPort int          `json:"faketcp_port"`
+	RPCPort     int          `json:"rpc_port"`
+	SSH         ProfileInput `json:"ssh"`
 }
 
 // EasyTier 2.6 truncates hostnames at 32 characters. Reject instead of losing
@@ -337,7 +349,10 @@ func SaveNetworkHost(db *gorm.DB, in NetworkHostInput) (NetworkHost, error) {
 	} else if _, err := uuid.Parse(in.ID); err != nil {
 		return NetworkHost{}, errors.New("invalid host identity")
 	}
-	h := NetworkHost{ID: in.ID, Hostname: in.Hostname, IPv4: a.String(), ListenPort: in.ListenPort, RPCPort: in.RPCPort, State: "configured"}
+	h := NetworkHost{ID: in.ID, Hostname: in.Hostname, IPv4: a.String(), ListenPort: in.ListenPort, WSPort: in.WSPort, WSSPort: in.WSSPort, QUICPort: in.QUICPort, FakeTCPPort: in.FakeTCPPort, RPCPort: in.RPCPort, State: "configured"}
+	if _, err := plannedListeners(h); err != nil {
+		return h, err
+	}
 	err = db.Transaction(func(tx *gorm.DB) error {
 		var old NetworkHost
 		err := tx.First(&old, "id = ?", in.ID).Error
@@ -345,7 +360,7 @@ func SaveNetworkHost(db *gorm.DB, in NetworkHostInput) (NetworkHost, error) {
 			return errors.New("could not read bootstrap host")
 		}
 		if old.ID != "" && old.State != "configured" {
-			if old.Hostname != h.Hostname || old.IPv4 != h.IPv4 || old.ListenPort != h.ListenPort || old.RPCPort != h.RPCPort {
+			if old.Hostname != h.Hostname || old.IPv4 != h.IPv4 || old.ListenPort != h.ListenPort || old.RPCPort != h.RPCPort || old.WSPort != h.WSPort || old.WSSPort != h.WSSPort || old.QUICPort != h.QUICPort || old.FakeTCPPort != h.FakeTCPPort {
 				return errors.New("deployment has already been attempted; instance configuration cannot be replaced")
 			}
 			h.State, h.PeerID = old.State, old.PeerID

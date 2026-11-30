@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/netip"
 	"strings"
 
@@ -14,10 +13,8 @@ import (
 )
 
 const HiddenNetworkSecret = "__ENB_KEEP_NETWORK_SECRET__"
-
-func validManagedListener(s string, port int) bool {
-	return s == fmt.Sprintf("tcp://0.0.0.0:%d", port) || s == fmt.Sprintf("udp://0.0.0.0:%d", port)
-}
+const HiddenPrivateKey = "__ENB_KEEP_PRIVATE_KEY__"
+const HiddenGroupSecret = "__ENB_KEEP_GROUP_SECRET__"
 
 // Never include parser diagnostics: they quote the source, which contains secrets.
 func DecodeNetworkTOML(text string) (map[string]any, error) {
@@ -25,55 +22,11 @@ func DecodeNetworkTOML(text string) (map[string]any, error) {
 	if len(text) == 0 || len(text) > 64<<10 || strings.ContainsRune(text, 0) || toml.Unmarshal([]byte(text), &doc) != nil {
 		return nil, errors.New("invalid TOML; maximum 64 KiB (source details hidden)")
 	}
-	// Only configuration, not local paths, remote configuration servers or log sinks.
-	for key := range doc {
-		switch key {
-		case "instance_id", "instance_name", "hostname", "ipv4", "ipv6", "dhcp", "listeners", "mapped_listeners", "network_identity", "peer", "flags", "proxy_network", "manual_routes", "exit_nodes", "acl", "tcp_whitelist", "udp_whitelist", "stun_servers", "stun_servers_v6":
-		default:
-			return nil, errors.New("unsupported TOML field; file paths, RPC/logging and external configuration sources are not editable")
-		}
+	if err := networkSchema(doc); err != nil {
+		return nil, err
 	}
-	identity, ok := doc["network_identity"].(map[string]any)
-	if !ok {
+	if _, ok := doc["network_identity"].(map[string]any); !ok {
 		return nil, errors.New("shared-secret network_identity required")
-	}
-	for _, value := range identity {
-		if _, ok := value.(string); !ok {
-			return nil, errors.New("network identity values must be strings")
-		}
-	}
-	if peers, exists := doc["peer"]; exists {
-		list, ok := peers.([]any)
-		if !ok || len(list) > 64 {
-			return nil, errors.New("invalid peer list")
-		}
-		for _, entry := range list {
-			peer, ok := entry.(map[string]any)
-			if !ok {
-				return nil, errors.New("invalid peer configuration")
-			}
-			for key := range peer {
-				if key != "uri" {
-					return nil, errors.New("unsupported peer settings; secure-mode peer keys are not supported")
-				}
-			}
-			uri, ok := peer["uri"].(string)
-			if !ok || !validatePeerURI(uri) {
-				return nil, errors.New("peer URI must be tcp://host:port or udp://host:port")
-			}
-		}
-	}
-	for key := range identity {
-		if key != "network_name" && key != "network_secret" {
-			return nil, errors.New("unsupported network identity settings")
-		}
-	}
-	if flags, ok := doc["flags"].(map[string]any); ok {
-		for key := range flags {
-			if strings.Contains(key, "file") || strings.Contains(key, "log") || strings.Contains(key, "credential") || strings.Contains(key, "private_key") || strings.Contains(key, "rpc") || key == "secure_mode" {
-				return nil, errors.New("local paths, RPC and secure-mode credentials cannot be configured through this editor")
-			}
-		}
 	}
 	return doc, nil
 }
@@ -97,6 +50,69 @@ func PublicNetworkTOML(text string) (string, error) {
 		return "", err
 	}
 	doc["network_identity"].(map[string]any)["network_secret"] = HiddenNetworkSecret
+	if secure, ok := doc["secure_mode"].(map[string]any); ok {
+		if _, exists := secure["local_private_key"]; exists {
+			secure["local_private_key"] = HiddenPrivateKey
+		}
+	}
+	for _, group := range aclGroups(doc) {
+		group["group_secret"] = HiddenGroupSecret
+	}
+	return encodeNetworkTOML(doc)
+}
+
+func aclGroups(doc map[string]any) []map[string]any {
+	acl, _ := doc["acl"].(map[string]any)
+	v1, _ := acl["acl_v1"].(map[string]any)
+	group, _ := v1["group"].(map[string]any)
+	declares, _ := group["declares"].([]any)
+	var result []map[string]any
+	for _, entry := range declares {
+		if m, ok := entry.(map[string]any); ok {
+			result = append(result, m)
+		}
+	}
+	return result
+}
+
+// Resolve masked values against the actual file (or existing encrypted template),
+// never substitute a database snapshot for a remote host's current credentials.
+func RestoreHiddenConfig(text, original string) (string, error) {
+	doc, err := DecodeNetworkTOML(text)
+	if err != nil {
+		return "", err
+	}
+	var old map[string]any
+	if original != "" {
+		old, err = DecodeNetworkTOML(original)
+		if err != nil {
+			return "", errors.New("original configuration unavailable")
+		}
+	}
+	if secure, ok := doc["secure_mode"].(map[string]any); ok && secure["local_private_key"] == HiddenPrivateKey {
+		previous, _ := old["secure_mode"].(map[string]any)
+		key, ok := previous["local_private_key"].(string)
+		if !ok || key == HiddenPrivateKey {
+			return "", errors.New("masked private key has no original value")
+		}
+		secure["local_private_key"] = key
+	}
+	for _, group := range aclGroups(doc) {
+		if group["group_secret"] != HiddenGroupSecret {
+			continue
+		}
+		found := false
+		for _, previous := range aclGroups(old) {
+			if previous["group_name"] == group["group_name"] && previous["group_secret"] != HiddenGroupSecret {
+				group["group_secret"] = previous["group_secret"]
+				found = true
+				break
+			}
+		}
+		if !found {
+			return "", errors.New("masked ACL group secret has no original value; provide a new secret for renamed groups")
+		}
+	}
 	return encodeNetworkTOML(doc)
 }
 
@@ -105,6 +121,9 @@ func PublicNetworkTOML(text string) (string, error) {
 func ValidateHostTOML(text string, n Network, h NetworkHost) (string, NetworkHost, error) {
 	doc, err := DecodeNetworkTOML(text)
 	if err != nil {
+		return "", h, err
+	}
+	if err := rejectHiddenCredentials(doc); err != nil {
 		return "", h, err
 	}
 	identity := doc["network_identity"].(map[string]any)
@@ -152,9 +171,12 @@ func ValidateHostTOML(text string, n Network, h NetworkHost) (string, NetworkHos
 	// plans or silently expose management RPC. Additional listener types are not inferred.
 	for _, listener := range listeners {
 		s, ok := listener.(string)
-		if !ok || !validManagedListener(s, h.ListenPort) {
-			return "", h, errors.New("listeners must use the configured TCP/UDP host port")
+		if !ok || !validPlannedListener(s, h) {
+			return "", h, errors.New("listeners must use the explicit host protocol/port plan")
 		}
+	}
+	if err := validateServicePorts(doc, h); err != nil {
+		return "", h, err
 	}
 	h.IPv4, h.Hostname = prefix.Addr().String(), hostname
 	text, err = encodeNetworkTOML(doc)
@@ -177,6 +199,22 @@ func SaveNetworkTemplate(db *gorm.DB, revision uint64, text string) error {
 	if err != nil {
 		return err
 	}
+	original := ""
+	if n.Template != "" {
+		original, err = secretcrypt.Open(n.Template)
+		if err != nil {
+			return errors.New("template decryption failed")
+		}
+	}
+	text, err = RestoreHiddenConfig(text, original)
+	if err != nil {
+		return err
+	}
+	doc, err = DecodeNetworkTOML(text)
+	if err != nil {
+		return err
+	}
+	prepareDeploymentTemplate(doc)
 	identity := doc["network_identity"].(map[string]any)
 	if identity["network_name"] != n.Name {
 		return errors.New("template must belong to the current network")

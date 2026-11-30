@@ -4,13 +4,15 @@ import test from "node:test";
 
 const source = readFileSync(new URL("../src/pages/admin/EasyTierAdvanced.tsx", import.meta.url), "utf8");
 const network = readFileSync(new URL("../src/pages/admin/EasyTierNetwork.tsx", import.meta.url), "utf8");
+const topology = readFileSync(new URL("../src/pages/admin/EasyTierTopology.tsx", import.meta.url), "utf8");
 
 test("Mesh topology renders observed direct links, never manufactures full mesh", () => {
   assert.match(source, /admin:virtualnet\.network\.topology/);
-  assert.match(source, /topology\?\.links/);
+  assert.match(source, /<EasyTierTopology topology=/);
+  assert.match(topology, /visibleMeshLinks\(topology\.links/);
   assert.match(source, /不把路由可达误画为全网直连/);
-  assert.match(source, /tabIndex=\{0\}/);
-  assert.match(source, /var\(--md-sys-color-primary/);
+  assert.match(topology, /tabIndex=\{0\}/);
+  assert.match(topology, /var\(--md-sys-color-primary/);
   assert.match(source, /materialSymbol\("Hub"\)/);
 });
 

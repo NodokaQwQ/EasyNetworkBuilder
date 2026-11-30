@@ -234,19 +234,22 @@ func virtualnetChangeInspect(ctx context.Context, req *rpc.JsonRpcRequest) (any,
 			return nil, virtualnetError(errors.New("deploy or adopt the instance before editing"))
 		}
 		var candidate virtualnet.NetworkHost
-		c.Change.Config, candidate, err = virtualnet.ValidateHostTOML(in.Config, n, c.Host)
+		var current string
+		current, err = virtualnet.ReadHostTOML(ctx, c.Profile, c.Host)
+		if err == nil && virtualnet.ConfigDigest(current) != in.Digest {
+			err = errors.New("remote TOML changed; read it again")
+		}
+		if err == nil {
+			c.Change.Config, err = virtualnet.RestoreHiddenConfig(in.Config, current)
+		}
+		if err == nil {
+			c.Change.Config, candidate, err = virtualnet.ValidateHostTOML(c.Change.Config, n, c.Host)
+		}
 		if err == nil {
 			var hosts []virtualnet.NetworkHost
 			hosts, err = networkHosts()
 			if err == nil {
 				err = virtualnet.ValidateCandidateAddress(n, candidate, hosts)
-			}
-		}
-		if err == nil {
-			var text string
-			text, err = virtualnet.ReadHostTOML(ctx, c.Profile, c.Host)
-			if err == nil && virtualnet.ConfigDigest(text) != in.Digest {
-				err = errors.New("remote TOML changed; read it again")
 			}
 		}
 	case "adopt":
