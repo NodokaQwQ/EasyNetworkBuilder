@@ -1,9 +1,9 @@
 .git
 **/node_modules
-lite-plus-web/dist
+head-web/dist
 enb-theme/dist
 enb-theme/enb-theme.zip
-lite-plus/web/public/systemUI/dist
+head/web/public/systemUI/dist
 **/.env
 **/.env.*
 **/*.key

@@ -6,15 +6,18 @@ WORKDIR /src
 ENV GODEBUG=http2client=0 CGO_ENABLED=0
 # Let the target build fetch only its dependencies. `go mod download` without
 # arguments also downloads large Android/iOS libraries not used by Linux Nodes.
-COPY lite-plus-agent/ ./
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags with_quic,with_utls -trimpath -ldflags="-s -w -X github.com/nuomiiiii/lite-agent/update.CurrentVersion=${ENB_VERSION}" -o /out/Lite-Plus-agent .
+COPY node/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags with_quic,with_utls -trimpath -ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.CurrentVersion=${ENB_VERSION}" -o /out/node .
 FROM alpine:3.23
 ARG ENB_VERSION=0.1.0
 ARG ENB_REVISION=unknown
-LABEL org.opencontainers.image.version=$ENB_VERSION org.opencontainers.image.revision=$ENB_REVISION org.opencontainers.image.source="https://github.com/NodokaQwQ/EasyNetworkBuilder" io.enb.component="node"
-RUN apk add --no-cache ca-certificates tzdata && touch /.lite-plus-agent-container /.lite-agent-container /.komari-agent-container
+LABEL org.opencontainers.image.version=$ENB_VERSION org.opencontainers.image.revision=$ENB_REVISION org.opencontainers.image.source="https://github.com/NodokaQwQ/EasyNetworkBuilder" org.opencontainers.image.licenses="GPL-3.0" io.enb.component="node"
+RUN apk add --no-cache ca-certificates tzdata && touch /.enb-node-container
 WORKDIR /app
 ENV GODEBUG=disablethp=1
-COPY --from=build /out/Lite-Plus-agent /app/Lite-Plus-agent
-ENTRYPOINT ["/app/Lite-Plus-agent"]
+COPY --from=build /out/node /app/node
+RUN ln -s node /app/Lite-Plus-agent
+COPY LICENSE /usr/share/licenses/enb/LICENSE
+COPY node/LICENSE /usr/share/licenses/enb/node/LICENSE
+ENTRYPOINT ["/app/node"]
 CMD ["--help"]
