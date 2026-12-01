@@ -43,6 +43,8 @@ GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetw
 
 ## 发布步骤（显式操作，不自动部署）
 
+当前源码目录为 `head/`、`head-web/`、`node/`，正式镜像的新主程序路径为 `/app/head`、`/app/node`；旧路径仅作为兼容链接保留，不改历史镜像。Go linker 参数须使用当前 ENB 模块路径。许可范围见根 [LICENSE](../LICENSE)：Head 后端 MIT、Node GPLv3，前端导入授权待确认，不能宣称完整 Head 镜像全部 MIT。发布 Node 时，应按精确构建提交提供完整对应源码及所需依赖源码、构建/安装材料和许可证；仅附本仓库许可证不代表完成第三方发行合规审查。
+
 1. 开发、测试、审阅并提交源代码；修改 `versions.json`，本轮目标为 Head/Node 0.1.0，后续组件仍可独立递增。已发布版本/digest不可覆盖。源码默认值也应与正在开发的版本同步，正式镜像通过构建参数强制写入版本。本轮文档不代替版本文件和构建元数据的实际更新。
 2. `python3 scripts/release.py validate` 检查目录。GitHub Actions 在清单/脚本变动时执行同一检查，不保存Docker凭据、不自动推送。
 3. 构建对应镜像，默认要求干净Git，hash为完整提交ID：

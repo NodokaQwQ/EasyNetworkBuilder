@@ -1,0 +1,31 @@
+# ENB component licenses / 分组件许可证
+
+ENB is a multi-license repository, not a project offered in its entirety under
+MIT, GPLv3, or a choice between the two. The applicable license follows the
+component and the provenance of each file.
+
+| Component | Directory | License |
+| --- | --- | --- |
+| Head backend | `head/` | MIT; see [head/LICENSE](head/LICENSE) |
+| Node / Agent | `node/` | GNU GPL version 3; see [node/LICENSE](node/LICENSE) |
+| Head management frontend | `head-web/` | Imported upstream licensing requires confirmation; see [head-web/LICENSING.md](head-web/LICENSING.md) |
+| ENB-authored theme, documentation and root tooling | `enb-theme/`, `docs/`, `scripts/`, `deploy/` | MIT for ENB-authored material; see [LICENSES/MIT.txt](LICENSES/MIT.txt). Third-party material is excluded. |
+
+ENB 是**分组件授权**项目，而非整个仓库统一 MIT、统一 GPLv3，或任选其一的双重授权：
+
+- **Head 后端使用 MIT，Node 使用 GPLv3**。目录改名不改变上游版权和许可证。
+- 管理前端导入基线没有独立许可证文件；不能据 Head 的 MIT 文件推定其授权，
+  也不能将包含前端的完整 Head 镜像笼统标为“全部 MIT”。待上游授权确认后再更新。
+- ENB 自有且有权授权的主题、文档和工具使用 MIT；上游素材、字体、图标、
+  依赖、复制或改编的代码仍遵循各自许可及版权声明。
+- EasyTier、sing-box、Xray 及其他第三方组件不因集成、调用、同仓库或同镜像发行
+  而被重新授权。EasyTier CLI 适配代码与 EasyTier 二进制的许可范围不同。
+- 分发 Node 二进制或镜像时，须按 GPL 提供对应源码、必要的构建/安装材料和
+  许可证声明；仅声明“开源”或链接到不断变化的默认分支不能代替完整履约。
+- Head 与 Node 是经网络协议通信的独立程序；不得将 GPL 实现复制或链接到
+  MIT Head 后仍声明该实现为 MIT。共享协议代码须核实来源和授权。
+- 历史版本、历史镜像和其他权利人的代码不会被本声明追溯改许可。
+
+Upstream attribution and import commits: [UPSTREAM.md](UPSTREAM.md).
+These declarations do not replace third-party license notices or a release
+dependency/source-provenance audit.

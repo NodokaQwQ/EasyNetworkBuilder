@@ -25,10 +25,10 @@
 
 ## 复现新增五张截图
 
-在仓库根目录执行（需先在 `lite-plus-web/` 安装依赖）：
+在仓库根目录执行（需先在 `head-web/` 安装依赖）：
 
 ```sh
-npm --prefix lite-plus-web ci
+npm --prefix head-web ci
 node docs/preview/server.mjs
 ```
 

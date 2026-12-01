@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(root, "../../lite-plus-web");
+const web = path.resolve(root, "../../head-web");
 const dependency = (name) => path.join(web, "node_modules", name);
 const { createServer } = await import(pathToFileURL(dependency("vite/dist/node/index.js")));
 const { default: react } = await import(pathToFileURL(dependency("@vitejs/plugin-react/dist/index.mjs")));

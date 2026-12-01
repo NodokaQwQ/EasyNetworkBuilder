@@ -31,7 +31,7 @@ def main():
         return
     name = "enb-head-smoke-" + uuid.uuid4().hex[:12]
     try:
-        docker("run", "-d", "--name", name, "--platform", "linux/amd64", "-p", "127.0.0.1::28777", args.image, "/app/Lite", "server", "--listen", "0.0.0.0:28777")
+        docker("run", "-d", "--name", name, "--platform", "linux/amd64", "-p", "127.0.0.1::28777", args.image, "/app/head", "server", "--listen", "0.0.0.0:28777")
         docker("exec", name, "sh", "-c", "i=0; until wget -q -O /dev/null http://127.0.0.1:28777/ping; do i=$((i+1)); test $i -lt 30 || exit 1; sleep 1; done")
         info = json.loads(docker("inspect", name))[0]
         port = info["NetworkSettings"]["Ports"]["28777/tcp"][0]["HostPort"]

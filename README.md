@@ -10,6 +10,8 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 [项目特点](#项目特点) · [界面预览](#界面预览) · [功能概览](#功能概览) · [快速开始](#快速开始) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [开发](#开发) · [上游与许可证](#上游与许可证)
 
+**分组件许可：[Head 后端 MIT](head/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
+
 > [!IMPORTANT]
 > 当前版本为 **Head / Node 0.1.0**（Linux/amd64），两镜像、稳定版本树与两份 GitHub Release 已发布。未移动 Docker latest，未自动部署线上。已通过测试、镜像身份及仍未完成的端到端验收见 [0.1.0](releases/0.1.0.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
 
@@ -45,7 +47,7 @@ Head 与 Node 独立发布，从受信 Git 清单发现版本，按不可变镜�
 
 ### 与 Lite / Lite-Plus 的关系
 
-ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。源码保留 `lite-plus*` 目录名称，以便追溯来源。
+ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。源码按组件命名为 `head/`、`head-web/`、`node/`，上游归属、导入基线及原许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与各组件声明中。
 
 ## 界面预览
 
@@ -120,7 +122,7 @@ Xray 与 sing-box 各自选择集成或上游独立模式；显示实际运行�
 | 证书 | 代理入站相关证书管理与配置关联 |
 | 订阅 | 节点列表及 Clash / Mihomo、sing-box、Loon、Surge 等客户端模板；按系统、套餐和订阅绑定模板，支持客户端识别、预览与二维码 |
 
-协议支持不代表所有客户端、传输组合或版本均兼容。Hysteria2、TUIC、AnyTLS 使用 sing-box；实际连接应按目标客户端验收。订阅模板与计量说明见 [订阅文档](lite-plus/docs/subscription-templates.md)。
+协议支持不代表所有客户端、传输组合或版本均兼容。Hysteria2、TUIC、AnyTLS 使用 sing-box；实际连接应按目标客户端验收。订阅模板与计量说明见 [订阅文档](head/docs/subscription-templates.md)。
 
 ### 虚拟内网与受控运维
 
@@ -260,9 +262,9 @@ docker run -d \
 ## 开发
 
 ```text
-lite-plus/          Head 后端（Go、Gin、GORM）
-lite-plus-web/      管理前端（React、TypeScript、MUI、Vite）
-lite-plus-agent/    Node 与 Xray / sing-box 集成
+head/             Head 后端（Go、Gin、GORM）
+head-web/         管理前端（React、TypeScript、MUI、Vite）
+node/             Node 与 Xray / sing-box 集成
 enb-theme/         ENB Material You 公共监控主题
 deploy/easytier/   接入、受管部署、镜像构建与验收工具
 deploy/updater/    独立 Head 更新器与 Node 更新说明
@@ -271,7 +273,7 @@ scripts/          ENB 版本验证、构建与发布工具
 docs/images/      仅含虚构数据的文档图片
 ```
 
-三个 `lite-plus*` 目录均为根仓库管理的普通源码目录，并非子模块。构建以各目录的依赖文件和 Dockerfile 为准：Head 的 `go.mod` 要求 Go 1.26.10，Node 要求 Go 1.27；当前镜像使用 Go 1.27.3 与 Node.js 26。部分前端测试依赖较新的 Node.js API，建议使用镜像一致的工具链。
+`head/`、`head-web/`、`node/` 均为根仓库管理的普通源码目录，并非子模块。Head 与 Node 使用独立 Go 模块，通过网络协议通信，不互相导入实现。构建以各目录的依赖文件和 Dockerfile 为准：Head 的 `go.mod` 要求 Go 1.26.10，Node 要求 Go 1.27；当前镜像使用 Go 1.27.3 与 Node.js 26。部分前端测试依赖较新的 Node.js API，建议使用镜像一致的工具链。
 
 在仓库根目录验证发布清单与更新器：
 
@@ -280,7 +282,7 @@ python3 scripts/release.py validate
 python3 -m unittest discover -s deploy/updater -p 'test_*.py'
 ```
 
-在 `lite-plus-web/` 中验证管理前端：
+在 `head-web/` 中验证管理前端：
 
 ```sh
 npm ci
@@ -294,6 +296,15 @@ Head、Node 的 Go 测试应在各自目录运行，并对相关变更执行竞�
 
 感谢 [Lite](https://github.com/nuomiiiii/Lite)、[Lite-Plus](https://github.com/nuomiiiii/Lite-Plus)、[Lite-Plus-web](https://github.com/nuomiiiii/Lite-Plus-web)、[Lite-Plus-agent](https://github.com/nuomiiiii/Lite-Plus-agent)，以及 Xray、sing-box、EasyTier 和其他开源依赖。
 
-导入基线及来源见 [UPSTREAM.md](UPSTREAM.md)。各组件和依赖保留其各自许可证与版权义务：Head 原许可证见 [lite-plus/LICENSE](lite-plus/LICENSE)，Agent 原许可证见 [lite-plus-agent/LICENSE](lite-plus-agent/LICENSE)。**当前统一许可证整理与发行审查尚未完成，不应将整个仓库概括为已完成统一 MIT 或 GPLv3 授权。**
+本仓库采用**分组件许可证**，完整范围见 [LICENSE](LICENSE)：
+
+| 组件 | 目录 | 许可 |
+| --- | --- | --- |
+| Head 后端 | `head/` | [MIT](head/LICENSE) |
+| Node / Agent（含内嵌内核集成） | `node/` | [GPLv3](node/LICENSE) |
+| Head 管理前端 | `head-web/` | [上游授权待确认](head-web/LICENSING.md)，不擅自宣称整体 MIT |
+| ENB 自有主题、文档和工具 | `enb-theme/`、`docs/`、`scripts/`、`deploy/` | [MIT](LICENSES/MIT.txt)，第三方内容除外 |
+
+导入基线及来源见 [UPSTREAM.md](UPSTREAM.md)。保留上游版权、NOTICE 和依赖许可证；目录改名不会消除这些义务。Head/Node 独立授权不等于整个仓库或镜像全部 MIT。分发 Node 需履行 GPL 对应源码等义务，捆绑 EasyTier、sing-box、Xray 等程序仍须遵循各自许可证。逐项发行审查仍需执行。
 
 请勿提交真实域名、服务器地址、凭据、订阅 Token、私钥或运行数据。当前文档脱敏不等于清除 Git 历史，历史内容仍需另行审查。
