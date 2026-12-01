@@ -8,7 +8,7 @@
 
 ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web、Agent 二次开发，将服务器状态、Xray / sing-box、用户订阅、EasyTier 设备与受控宿主机操作集中到一个管理入口。适合管理自有或已获授权的多台服务器，不只是一个展示在线状态的探针。
 
-[项目特点](#项目特点) · [界面预览](#界面预览) · [功能概览](#功能概览) · [快速开始](#快速开始) · [部署与更新](#部署与更新) · [开发](#开发) · [上游与许可证](#上游与许可证)
+[项目特点](#项目特点) · [界面预览](#界面预览) · [功能概览](#功能概览) · [快速开始](#快速开始) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [开发](#开发) · [上游与许可证](#上游与许可证)
 
 > [!IMPORTANT]
 > 当前版本为 **Head / Node 0.1.0**（Linux/amd64），两镜像、稳定版本树与两份 GitHub Release 已发布。未移动 Docker latest，未自动部署线上。已通过测试、镜像身份及仍未完成的端到端验收见 [0.1.0](releases/0.1.0.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
@@ -49,7 +49,7 @@ ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统�
 
 ## 界面预览
 
-以下为本地隔离环境中使用**虚构数据**渲染的界面示例，非生产截图；设备名、账号、流量与延迟均为演示值，地址使用文档保留网段，域名使用 `example.com`。图片展示当前源码界面，不作为实际部署、连接或权限生效的验收证明。
+以下为本地隔离环境中使用**虚构数据**渲染的界面示例，非生产截图；设备名、账号、流量、延迟与版本状态均为演示值。管理地址使用文档保留网段，组网规划使用虚构私有网段，域名使用 `example.com`。图片展示源码界面，不作为实际部署、连接或权限生效的验收证明。
 
 ### 公共监控大屏 · ENB Material You
 
@@ -59,7 +59,40 @@ ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统�
 
 ![ENB 虚拟内网：设备发现、SSH 配置与 Node 生命周期操作（虚构数据）](docs/images/virtual-network.png)
 
-截图说明见 [图片说明](docs/images/README.md)。
+### Mesh 观测与 IPv4 规划
+
+只展示已观测的直连边、路径延迟、地址预留与下一个建议地址；不把路由可达当作全网直连，也不把建议地址当作全网无冲突保证。
+
+![ENB Mesh 拓扑、虚拟 IPv4 地址规划与高级网络维护入口（虚构数据）](docs/images/mesh-ip-planning.png)
+
+### Node 与宿主机分层授权
+
+Node 容器内功能、宿主机 SSH / SFTP / 命令以及指定 Compose 项目分别授权。关闭某个网页入口不等于限制同一账号的 shell 权限。
+
+![ENB Node 与宿主机分层权限：独立功能开关与 Compose 白名单（虚构数据）](docs/images/node-host-permissions.png)
+
+### 服务发现与显式接管
+
+扫描不等于授权变更；ENB / Node 等控制资源带网页保护标记，其他服务也须明确接管后才可维护。
+
+![ENB 服务管理：Docker 服务发现、状态与控制组件网页保护（虚构数据）](docs/images/service-inventory.png)
+
+<details>
+<summary>展开查看 Compose 草稿、差异与一次性确认预览</summary>
+
+原 YAML 与差异一起核对，校验后仍需风险确认才可应用。图中仅生成虚构预览，没有执行重建；配置备份不恢复数据库或数据卷。
+
+![ENB Compose 配置编辑、差异预览、校验及风险确认（虚构数据）](docs/images/service-config-diff.png)
+
+</details>
+
+### 代理内核独立管理 · 暗色模式
+
+Xray 与 sing-box 各自选择集成或上游独立模式；显示实际运行状态、目标版本及能力限制，自动升级默认关闭。图中的 `demo-version` / `demo-next` 不是可安装版本。
+
+![ENB 代理内核独立管理：模式、版本、自动升级与能力限制（虚构数据，暗色模式）](docs/images/proxy-core-manager.png)
+
+从初始化到日常运维见 [使用与配置指南](docs/guide.md)；截图来源、脱敏规则和复现方式见 [图片说明](docs/images/README.md)。
 
 ## 功能概览
 
@@ -185,6 +218,7 @@ docker run -d \
 
 | 场景 | 文档 |
 | --- | --- |
+| 首次使用、配置入口、常用运维流程与排障 | [使用与配置指南](docs/guide.md) |
 | EasyTier 接入、SSH 部署、暂停 / 恢复与流量口径 | [接入与受管部署](deploy/easytier/README.md) |
 | 单一网络创建 / 导入、未入网服务器接入与验证 | [单一网络管理](deploy/easytier/NETWORK.md) |
 | Node 与宿主机授权、Compose 白名单及限制 | [权限边界](deploy/easytier/PERMISSIONS.md) |

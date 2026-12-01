@@ -13,11 +13,11 @@ const SettingsIcon = materialSymbol("Settings");
 
 type Network = { revision: number; mode: string; name: string; cidr: string; peers: string[] | null; has_secret: boolean; observer_host_id: string; needs_recovery?: boolean; template_review_required?: boolean };
 type SSH = { address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; has_credentials?: boolean };
-type Host = { id: string; hostname: string; ipv4: string; listen_port: number; rpc_port: number; peer_id: string; state: string; ssh: SSH };
+type Host = { id: string; hostname: string; ipv4: string; listen_port: number; ws_port: number; wss_port: number; quic_port: number; faketcp_port: number; rpc_port: number; peer_id: string; state: string; ssh: SSH };
 type HostForm = Omit<Host, "state" | "peer_id"> & { ssh: SSH & { password: string; private_key: string; passphrase: string; sudo_password: string } };
 type NetworkForm = { revision: number; mode: string; name: string; cidr: string; peers: string; secret: string; read_only: boolean; config: string; advanced_template: boolean };
 type DetectedNetwork = { source_revision: string; rpc: string; instance: string; peer_count: number; name: string; cidr: string; peers: string[]; has_secret: boolean; missing: string[]; warnings: string[]; can_deploy: boolean };
-type Check = { confirmation_token: string; directory: string; image: string; ipv4: string; listen_port: number; rpc_port: number; seed: boolean };
+type Check = { confirmation_token: string; directory: string; image: string; ipv4: string; listen_port: number; listeners: string[]; rpc_port: number; seed: boolean };
 type Job = { id: string; peer_id: string; status: string; stage: string; error: string };
 
 // Mutations use HTTP directly: the websocket client's reconnect fallback must
@@ -80,7 +80,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
     setNetworkForm({ revision: network?.revision || 0, mode: "import", name: d.name, cidr: d.cidr, peers: d.peers.join("\n"), secret: "", read_only: !d.can_deploy, config: "", advanced_template: false });
   }
   function editHost(h?: Host) {
-    setHostForm({ id: h?.id || "", hostname: h?.hostname || "", ipv4: h?.ipv4 || "", listen_port: h?.listen_port || 11010, rpc_port: h?.rpc_port || 15888, ssh: { address: h?.ssh.address || "", port: h?.ssh.port || 22, username: h?.ssh.username || "root", fingerprint: h?.ssh.fingerprint || "", auth_type: h?.ssh.auth_type || "key", sudo: h?.ssh.sudo || false, password: "", private_key: "", passphrase: "", sudo_password: "" } });
+    setHostForm({ id: h?.id || "", hostname: h?.hostname || "", ipv4: h?.ipv4 || "", listen_port: h?.listen_port || 11010, ws_port: h?.ws_port || 0, wss_port: h?.wss_port || 0, quic_port: h?.quic_port || 0, faketcp_port: h?.faketcp_port || 0, rpc_port: h?.rpc_port || 15888, ssh: { address: h?.ssh.address || "", port: h?.ssh.port || 22, username: h?.ssh.username || "root", fingerprint: h?.ssh.fingerprint || "", auth_type: h?.ssh.auth_type || "key", sudo: h?.ssh.sudo || false, password: "", private_key: "", passphrase: "", sudo_password: "" } });
     setAuthorizedTarget(false); setVerified(false); setProbe(""); setProbedAddress(""); setError("");
     if (!h) void mutate("admin:virtualnet.network.addresses", {}).then(plan => setHostForm(current => current && !current.id && !current.ipv4 ? { ...current, ipv4: plan.next || "" } : current)).catch(e => setError(String(e)));
   }
@@ -136,6 +136,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
         />
       </Stack>
       <Typography variant="body2" color="text.secondary" className="enb-mono" sx={{ overflowWrap: "anywhere" }}>SSH：{h.ssh.username}@{h.ssh.address}:{h.ssh.port} · EasyTier TCP/UDP {h.listen_port} · RPC 127.0.0.1:{h.rpc_port}</Typography>
+      <Typography variant="body2" color="text.secondary" className="enb-mono">可选监听：WS {h.ws_port || "关闭"} · WSS {h.wss_port || "关闭"} · QUIC {h.quic_port || "关闭"} · FakeTCP {h.faketcp_port || "关闭"}</Typography>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
         {h.state !== "configured" && <Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>更新 SSH 凭据（不修改实例）</Button>}
         {h.state === "configured" ? <><Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>编辑 SSH / 实例配置</Button><Button size="small" variant="contained" disabled={blocked || !h.ssh.has_credentials} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>检查并部署 EasyTier</Button></> : <Button size="small" variant="outlined" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.verify", { host_id: h.id }); await refresh(); })}>重新验证（不重装）</Button>}
@@ -167,7 +168,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
           <TextField size="small" label="网络名称（必须与已有网络一致）" value={networkForm.name} disabled={!!network?.name || !!detected?.name} onChange={e => setNetworkForm({ ...networkForm, name: e.target.value })} helperText={detected?.name ? "已从当前实例配置读取" : undefined} />
           <TextField size="small" label="虚拟 IPv4 地址段" value={networkForm.cidr} disabled={!!network?.name || !!detected?.cidr} onChange={e => setNetworkForm({ ...networkForm, cidr: e.target.value })} helperText={detected?.cidr ? "已从明确报告的 IPv4 前缀读取；不根据单个设备地址猜测" : "使用私有地址段或 100.64.0.0/10 范围；缺失时请按现有配置核实。"} />
           {!network?.has_secret && !reuseSecret && detected?.can_deploy !== false && !network?.template_review_required && !networkForm.read_only && <TextField size="small" type="password" autoComplete="new-password" label={networkForm.mode === "create" ? "网络密钥（留空随机生成并加密保存）" : "已有网络密钥"} value={networkForm.secret} onChange={e => setNetworkForm({ ...networkForm, secret: e.target.value })} />}
-          <TextField size="small" multiline minRows={3} label="连接入口（每行一个 tcp:// 或 udp://host:port）" value={networkForm.peers} onChange={e => setNetworkForm({ ...networkForm, peers: e.target.value })} helperText="新网络先部署首台服务器，再把其可达地址添加为入口。不会自动放行云安全组或防火墙。" />
+          <TextField size="small" multiline minRows={3} label="连接入口（每行一个 协议://host:port）" value={networkForm.peers} onChange={e => setNetworkForm({ ...networkForm, peers: e.target.value })} helperText="支持 TCP、UDP、WS、WSS、QUIC、FakeTCP；必须填写端口，可带末尾 /，不支持自定义路径、凭据、查询参数或片段。新网络先部署首台再填写可达入口；不会自动放行云安全组或防火墙。" />
           {!network?.has_secret && networkForm.mode === "import" && <>
             <FormControlLabel control={<Checkbox checked={networkForm.read_only} disabled={detected?.can_deploy === false || network?.template_review_required} onChange={(_, v) => { setNetworkForm({ ...networkForm, read_only: v, secret: v ? "" : networkForm.secret }); if (v) setReuseSecret(false); }} />} label="仅登记为只读（不保存密钥，不允许部署新成员）" />
             {!detected && !network?.name && <>
@@ -191,6 +192,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
           <TextField size="small" label="设备名称" disabled={!!hostForm.id && hosts.find(h => h.id === hostForm.id)?.state !== "configured"} value={hostForm.hostname} onChange={e => setHostForm({ ...hostForm, hostname: e.target.value })} helperText="英文字母、数字、点或连字符，最长 32 字符（EasyTier 限制）。" />
           <TextField size="small" label={`虚拟 IPv4（${network?.cidr} 内未使用的地址）`} disabled={!!hostForm.id && hosts.find(h => h.id === hostForm.id)?.state !== "configured"} value={hostForm.ipv4} onChange={e => setHostForm({ ...hostForm, ipv4: e.target.value })} />
           <TextField size="small" type="number" label="EasyTier TCP / UDP 监听端口" disabled={!!hostForm.id && hosts.find(h => h.id === hostForm.id)?.state !== "configured"} value={hostForm.listen_port} onChange={e => setHostForm({ ...hostForm, listen_port: Number(e.target.value) })} />
+          {([['ws_port', 'WS'], ['wss_port', 'WSS'], ['quic_port', 'QUIC'], ['faketcp_port', 'FakeTCP']] as const).map(([key, label]) => <TextField key={key} size="small" type="number" label={`EasyTier ${label} 监听端口（0 关闭）`} disabled={!!hostForm.id && hosts.find(h => h.id === hostForm.id)?.state !== "configured"} value={hostForm[key]} onChange={e => setHostForm({ ...hostForm, [key]: Number(e.target.value) })} helperText={key === 'quic_port' ? "UDP 传输，可与 WSS 共用端口号；不得与 UDP 主端口重复。" : "TCP 传输，不得与其他 TCP 监听或 RPC 端口重复。"} />)}
           <TextField size="small" type="number" label="EasyTier 本机 RPC 端口" disabled={!!hostForm.id && hosts.find(h => h.id === hostForm.id)?.state !== "configured"} value={hostForm.rpc_port} onChange={e => setHostForm({ ...hostForm, rpc_port: Number(e.target.value) })} />
           <TextField size="small" label="SSH 管理 IP / 域名（入网后不自动切换）" value={hostForm.ssh.address} onChange={e => sshField("address", e.target.value)} />
           <TextField size="small" type="number" label="SSH 端口" value={hostForm.ssh.port} onChange={e => sshField("port", Number(e.target.value))} />
@@ -218,6 +220,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
       <DialogContent><Stack spacing={2} sx={dialogStyles}>
         <Alert severity="warning">将在目标服务器创建 {confirmation?.check.directory} 并启动 host 网络容器，授予 NET_ADMIN 和 TUN 访问。不会接管已有 EasyTier，不修改 SSH、防火墙或默认路由；保留原 SSH 连接路径。安装失败保留现场，不自动覆盖重试。</Alert>
         <Typography className="enb-mono">虚拟 IPv4：{confirmation?.check.ipv4} · TCP/UDP {confirmation?.check.listen_port} · 本机 RPC {confirmation?.check.rpc_port}</Typography>
+        <Typography className="enb-mono" sx={{ overflowWrap: "anywhere" }}>全部监听：{confirmation?.check.listeners?.join(" · ")}</Typography>
         <Typography variant="caption" className="enb-mono" sx={{ overflowWrap: "anywhere", color: "text.secondary" }}>{confirmation?.check.image}</Typography>
         {confirmation?.check.seed && <Alert severity="info">首个实例仅验证种子就绪。部署第二台设备前，需保存首台的可达连接入口；成员入网需实际虚拟地址连通验证。</Alert>}
         {!reauthorized ? <>

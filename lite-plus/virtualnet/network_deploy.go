@@ -58,7 +58,7 @@ if printf '%s\n' "$enb_addresses" | grep -F ' ` + h.IPv4 + `/'; then exit 82; fi
 enb_routes=$(ip -4 route show exact ` + n.CIDR + `) || exit 80
 test -z "$enb_routes" || exit 82
 test ! -e /sys/class/net/enb-et0 || exit 82
-for enb_port in ` + strconv.Itoa(h.ListenPort) + ` ` + strconv.Itoa(h.RPCPort) + `; do
+for enb_port in ` + managedPortWords(h) + `; do
   enb_listeners=$(ss -H -lntup "sport = :$enb_port") || exit 80
   test -z "$enb_listeners" || exit 82
 done
@@ -89,6 +89,9 @@ func networkOperationError(err error) error {
 }
 
 func InspectNetworkHost(ctx context.Context, p Profile, h NetworkHost, n Network) error {
+	if _, err := managedListenerPlan(h); err != nil {
+		return err
+	}
 	p, err := BootstrapProfile(ctx, p)
 	if err != nil {
 		return err
@@ -102,6 +105,9 @@ func InspectNetworkHost(ctx context.Context, p Profile, h NetworkHost, n Network
 }
 
 func inspectNetworkClient(ctx context.Context, c *ssh.Client, p Profile, h NetworkHost, n Network) error {
+	if _, err := managedListenerPlan(h); err != nil {
+		return err
+	}
 	if err := networkOperationError(run(ctx, c, p, networkPreflightScript(h, n), "")); err != nil {
 		return err
 	}
@@ -148,6 +154,10 @@ func validateNetworkRoutes(report, cidr string) error {
 }
 
 func NetworkDocuments(n Network, h NetworkHost) (string, string, error) {
+	listeners, err := ManagedListeners(h)
+	if err != nil {
+		return "", "", err
+	}
 	secret, err := secretcrypt.Open(n.Secret)
 	if err != nil || secret == "" {
 		return "", "", errors.New("network secret unavailable; read-only networks cannot deploy members")
@@ -161,7 +171,7 @@ func NetworkDocuments(n Network, h NetworkHost) (string, string, error) {
 	doc := map[string]any{
 		"instance_name": "enb", "instance_id": h.ID, "hostname": h.Hostname,
 		"ipv4": fmt.Sprintf("%s/%d", h.IPv4, prefix.Bits()), "dhcp": false,
-		"listeners":        []string{fmt.Sprintf("tcp://0.0.0.0:%d", h.ListenPort), fmt.Sprintf("udp://0.0.0.0:%d", h.ListenPort)},
+		"listeners":        listeners,
 		"network_identity": map[string]string{"network_name": n.Name, "network_secret": secret},
 		"flags":            map[string]any{"dev_name": "enb-et0", "enable_encryption": true, "enable_exit_node": false, "relay_network_whitelist": "", "disable_upnp": true, "accept_dns": false},
 	}

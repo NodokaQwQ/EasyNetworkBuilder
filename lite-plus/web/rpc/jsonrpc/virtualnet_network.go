@@ -247,6 +247,10 @@ func virtualnetNetworkInspect(ctx context.Context, req *rpc.JsonRpcRequest) (any
 	if err := virtualnet.InspectNetworkHost(ctx, p, h, n); err != nil {
 		return nil, virtualnetError(err)
 	}
+	listeners, err := virtualnet.ManagedListeners(h)
+	if err != nil {
+		return nil, virtualnetError(err)
+	}
 	token := uuid.NewString()
 	networkConfirmations.Lock()
 	defer networkConfirmations.Unlock()
@@ -259,7 +263,7 @@ func virtualnetNetworkInspect(ctx context.Context, req *rpc.JsonRpcRequest) (any
 		return nil, virtualnetError(errors.New("too many pending confirmations"))
 	}
 	networkConfirmations.items[token] = networkConfirmation{Session: sha256.Sum256([]byte(rpc.MetaFromContext(ctx).SessionToken)), Host: h, Profile: p, Revision: n.Revision, Expires: time.Now().Add(5 * time.Minute)}
-	return map[string]any{"confirmation_token": token, "directory": "~/enb/easytier", "image": virtualnet.EasyTierImage, "ipv4": h.IPv4, "listen_port": h.ListenPort, "rpc_port": h.RPCPort, "seed": n.Mode == "create" && len(n.Peers) == 0}, nil
+	return map[string]any{"confirmation_token": token, "directory": "~/enb/easytier", "image": virtualnet.EasyTierImage, "ipv4": h.IPv4, "listen_port": h.ListenPort, "listeners": listeners, "rpc_port": h.RPCPort, "seed": n.Mode == "create" && len(n.Peers) == 0}, nil
 }
 
 func consumeNetworkConfirmation(ctx context.Context, token string, n virtualnet.Network, h virtualnet.NetworkHost, p virtualnet.Profile) error {

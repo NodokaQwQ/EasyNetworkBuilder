@@ -5,6 +5,20 @@ import test from "node:test";
 const source = readFileSync(new URL("../src/pages/admin/EasyTierNetwork.tsx", import.meta.url), "utf8");
 const page = readFileSync(new URL("../src/pages/admin/virtualnet.tsx", import.meta.url), "utf8");
 
+test("multi-protocol entry points and optional host listener ports are visible and confirmed", () => {
+  assert.match(source, /支持 TCP、UDP、WS、WSS、QUIC、FakeTCP/);
+  for (const field of ["ws_port", "wss_port", "quic_port", "faketcp_port"]) {
+    assert.ok(source.includes(field));
+    assert.ok(source.includes(`h?.${field} || 0`));
+  }
+  assert.match(source, /0 关闭/);
+  assert.match(source, /check\.listeners\?\.join/);
+  const advanced = readFileSync(new URL("../src/pages/admin/EasyTierAdvanced.tsx", import.meta.url), "utf8");
+  assert.match(advanced, /ipv6_public_addr_auto（true \/ false）/);
+  assert.match(advanced, /监听协议和端口须在服务器表单配置/);
+  assert.match(advanced, /规划的全部 EasyTier 监听端口/);
+});
+
 test("single EasyTier manager preserves legacy peer management and separates Node deployment", () => {
   assert.match(page, /<EasyTierNetwork onChanged=\{refresh\}/);
   assert.match(page, /admin:virtualnet\.deploy/);

@@ -528,3 +528,22 @@ test("registers the dashboard settings route", () => {
   assert.match(routesSource, /path:\s*["']dashboard["']/);
   assert.match(routesSource, /pages\/admin\/settings\/dashboard/);
 });
+
+test("every sidebar menu icon resolves in iconHelper iconMap", () => {
+  const iconHelperSource = readFileSync(
+    new URL("../src/utils/iconHelper.ts", import.meta.url),
+    "utf8",
+  );
+  const mappedIcons = new Set(
+    Array.from(iconHelperSource.matchAll(/^\s+([A-Za-z0-9_]+):\s*wrapMuiIcon/gm), (m) => m[1]),
+  );
+  const collectIcons = (items: MenuItem[]): string[] =>
+    items.flatMap((item) => [
+      ...(item.icon ? [item.icon] : []),
+      ...collectIcons(item.children ?? []),
+    ]);
+  const missing = collectIcons([...menuConfig.menu, ...(menuConfig.footer ?? [])]).filter(
+    (icon) => !/^(https?:\/\/|\/|\.\/|\.\.\/)/.test(icon) && !mappedIcons.has(icon),
+  );
+  assert.deepEqual(missing, []);
+});

@@ -342,24 +342,11 @@ docker info >/dev/null
 `
 	}
 	if firewall {
-		if h.ListenPort < 1 || h.ListenPort > 65535 {
-			return errors.New("invalid listener port")
+		firewallScript, err := listenerFirewallScript(h)
+		if err != nil {
+			return err
 		}
-		port := strconv.Itoa(h.ListenPort)
-		// Do not enable a disabled firewall, flush rules, change policy or touch SSH.
-		script += `
-if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
-  ufw allow ` + port + `/tcp comment 'ENB EasyTier'
-  ufw allow ` + port + `/udp comment 'ENB EasyTier'
-elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
-  firewall-cmd --add-port=` + port + `/tcp
-  firewall-cmd --add-port=` + port + `/udp
-  firewall-cmd --permanent --add-port=` + port + `/tcp
-  firewall-cmd --permanent --add-port=` + port + `/udp
-else
-  exit 1
-fi
-`
+		script += firewallScript
 	}
 	if run(ctx, c, p, script, "") != nil {
 		return errors.New("environment preparation failed or unsupported OS/firewall; partial package/rule changes may remain; cloud security groups are not modified")
@@ -382,6 +369,11 @@ func ValidateCandidateAddress(n Network, h NetworkHost, hosts []NetworkHost) err
 }
 
 func InspectHostEnvironment(ctx context.Context, p Profile, h NetworkHost, install, firewall bool) error {
+	if firewall {
+		if _, err := managedListenerPlan(h); err != nil {
+			return err
+		}
+	}
 	p, err := BootstrapProfile(ctx, p)
 	if err != nil {
 		return err

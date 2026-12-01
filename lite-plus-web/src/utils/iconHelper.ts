@@ -19,6 +19,7 @@ const GppGoodOutlined = materialSymbol("GppGood");
 const GroupOutlined = materialSymbol("Group");
 const HomeOutlined = materialSymbol("Home");
 const HubOutlined = materialSymbol("Hub");
+const LayersOutlined = materialSymbol("Layers");
 const LocalFireDepartmentOutlined = materialSymbol("LocalFireDepartment");
 const MenuBookOutlined = materialSymbol("MenuBook");
 const MoreHoriz = materialSymbol("MoreHoriz");
@@ -88,6 +89,8 @@ export const iconMap: Record<string, ReturnType<typeof wrapMuiIcon>> = {
   Globe: wrapMuiIcon(PublicOutlined),
   Terminal: wrapMuiIcon(TerminalOutlined),
   Hub: wrapMuiIcon(HubOutlined),
+  Layers: wrapMuiIcon(LayersOutlined),
+  Layers3: wrapMuiIcon(LayersOutlined),
   Database: wrapMuiIcon(StorageOutlined),
   Schedule: wrapMuiIcon(ScheduleOutlined),
   WifiOff: wrapMuiIcon(WifiOffOutlined),

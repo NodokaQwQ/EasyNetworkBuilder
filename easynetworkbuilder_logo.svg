@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <title>easynetworkbuilder_logo.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="bg-squircle" d="M112 0 L400 0 C461.856 0 512 50.144 512 112 L512 400 C512 461.856 461.856 512 400 512 L112 512 C50.144 512 0 461.856 0 400 L0 112 C0 50.144 50.144 0 112 0 Z" fill="#5845ff"/>
+    <g id="logo-mark">
+      <path d="M269.86 116 L370.31 174 C379.55 179.333 384.17 187.333 384.17 198 L384.17 314 C384.17 324.667 379.55 332.667 370.31 338 L269.86 396 C260.62 401.333 251.38 401.333 242.14 396 L141.69 338 C132.45 332.667 127.83 324.667 127.83 314 L127.83 198 C127.83 187.333 132.45 179.333 141.69 174 L242.14 116 C251.38 110.667 260.62 110.667 269.86 116 Z" fill="none" stroke="#ffffff" stroke-width="24" stroke-linejoin="round"/>
+      <g>
+        <line x1="256" y1="256" x2="256" y2="113" fill="#000000" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+        <line x1="256" y1="256" x2="379.84" y2="327.5" fill="#000000" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+        <line x1="256" y1="256" x2="132.16" y2="327.5" fill="#000000" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+      </g>
+      <circle cx="256" cy="256" r="52" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

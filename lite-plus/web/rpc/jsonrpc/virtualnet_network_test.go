@@ -45,7 +45,7 @@ func TestNetworkConfirmationBoundToSessionHostCredentialsAndRevision(t *testing.
 	issue := func() {
 		networkConfirmations.items["test"] = networkConfirmation{Session: sha256.Sum256([]byte("session")), Host: h, Profile: p, Revision: n.Revision, Expires: time.Now().Add(time.Minute)}
 	}
-	for _, change := range []string{"session", "host", "credential", "revision", "expiry"} {
+	for _, change := range []string{"session", "host", "ws", "wss", "quic", "faketcp", "credential", "revision", "expiry"} {
 		issue()
 		c, n2, h2, p2 := ctx, n, h, p
 		switch change {
@@ -53,6 +53,14 @@ func TestNetworkConfirmationBoundToSessionHostCredentialsAndRevision(t *testing.
 			c = rpc.NewContextWithMeta(context.Background(), &rpc.ContextMeta{SessionToken: "other"})
 		case "host":
 			h2.IPv4 = "10.144.144.2"
+		case "ws":
+			h2.WSPort = 11011
+		case "wss":
+			h2.WSSPort = 11012
+		case "quic":
+			h2.QUICPort = 11012
+		case "faketcp":
+			h2.FakeTCPPort = 11013
 		case "credential":
 			p2.Password = "other"
 		case "revision":

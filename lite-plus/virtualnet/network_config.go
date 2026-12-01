@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/netip"
 	"strings"
 
@@ -15,8 +14,17 @@ import (
 
 const HiddenNetworkSecret = "__ENB_KEEP_NETWORK_SECRET__"
 
-func validManagedListener(s string, port int) bool {
-	return s == fmt.Sprintf("tcp://0.0.0.0:%d", port) || s == fmt.Sprintf("udp://0.0.0.0:%d", port)
+func validManagedListener(s string, h NetworkHost) bool {
+	listeners, err := ManagedListeners(h)
+	if err != nil {
+		return false
+	}
+	for _, uri := range listeners {
+		if s == uri || strings.TrimSuffix(s, "/") == strings.TrimSuffix(uri, "/") {
+			return true
+		}
+	}
+	return false
 }
 
 // Never include parser diagnostics: they quote the source, which contains secrets.
@@ -28,9 +36,14 @@ func DecodeNetworkTOML(text string) (map[string]any, error) {
 	// Only configuration, not local paths, remote configuration servers or log sinks.
 	for key := range doc {
 		switch key {
-		case "instance_id", "instance_name", "hostname", "ipv4", "ipv6", "dhcp", "listeners", "mapped_listeners", "network_identity", "peer", "flags", "proxy_network", "manual_routes", "exit_nodes", "acl", "tcp_whitelist", "udp_whitelist", "stun_servers", "stun_servers_v6":
+		case "instance_id", "instance_name", "hostname", "ipv4", "ipv6", "ipv6_public_addr_auto", "dhcp", "listeners", "mapped_listeners", "network_identity", "peer", "flags", "proxy_network", "manual_routes", "exit_nodes", "acl", "tcp_whitelist", "udp_whitelist", "stun_servers", "stun_servers_v6":
 		default:
 			return nil, errors.New("unsupported TOML field; file paths, RPC/logging and external configuration sources are not editable")
+		}
+	}
+	if value, exists := doc["ipv6_public_addr_auto"]; exists {
+		if _, ok := value.(bool); !ok {
+			return nil, errors.New("ipv6_public_addr_auto must be a boolean")
 		}
 	}
 	identity, ok := doc["network_identity"].(map[string]any)
@@ -59,7 +72,7 @@ func DecodeNetworkTOML(text string) (map[string]any, error) {
 			}
 			uri, ok := peer["uri"].(string)
 			if !ok || !validatePeerURI(uri) {
-				return nil, errors.New("peer URI must be tcp://host:port or udp://host:port")
+				return nil, errors.New("peer URI requires tcp/udp/ws/wss/quic/faketcp://host:port without credentials, query, fragment or non-root path")
 			}
 		}
 	}
@@ -150,11 +163,14 @@ func ValidateHostTOML(text string, n Network, h NetworkHost) (string, NetworkHos
 	}
 	// Ports remain an explicit host setting: edits must not invalidate firewall
 	// plans or silently expose management RPC. Additional listener types are not inferred.
+	seenListeners := map[string]bool{}
 	for _, listener := range listeners {
 		s, ok := listener.(string)
-		if !ok || !validManagedListener(s, h.ListenPort) {
-			return "", h, errors.New("listeners must use the configured TCP/UDP host port")
+		key := strings.TrimSuffix(s, "/")
+		if !ok || !validManagedListener(s, h) || seenListeners[key] {
+			return "", h, errors.New("listeners must use the protocols and ports explicitly configured for this host")
 		}
+		seenListeners[key] = true
 	}
 	h.IPv4, h.Hostname = prefix.Addr().String(), hostname
 	text, err = encodeNetworkTOML(doc)

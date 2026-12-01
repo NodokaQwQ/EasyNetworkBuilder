@@ -280,6 +280,13 @@ func virtualnetChangeInspect(ctx context.Context, req *rpc.JsonRpcRequest) (any,
 		return nil, virtualnetError(err)
 	}
 	// Pending plaintext is encrypted too, not retained as an unguarded draft.
+	var listeners []string
+	if in.Kind == "environment" && in.OpenFirewall {
+		listeners, err = virtualnet.ManagedListeners(c.Host)
+		if err != nil {
+			return nil, virtualnetError(err)
+		}
+	}
 	if c.Change.Config != "" {
 		c.Change.Config, err = secretcrypt.Seal(c.Change.Config)
 	}
@@ -301,7 +308,7 @@ func virtualnetChangeInspect(ctx context.Context, req *rpc.JsonRpcRequest) (any,
 	}
 	token := uuid.NewString()
 	advancedConfirmations.Items[token] = c
-	return map[string]any{"confirmation_token": token, "kind": in.Kind, "restart": in.Kind == "config" || in.Kind == "identity", "watchdog_seconds": 900, "container_id": c.Change.ContainerID, "config_path": c.Change.ConfigPath}, nil
+	return map[string]any{"confirmation_token": token, "kind": in.Kind, "restart": in.Kind == "config" || in.Kind == "identity", "watchdog_seconds": 900, "container_id": c.Change.ContainerID, "config_path": c.Change.ConfigPath, "listeners": listeners}, nil
 }
 
 func virtualnetChangeApply(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {

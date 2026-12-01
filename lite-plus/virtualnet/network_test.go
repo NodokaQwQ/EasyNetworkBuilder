@@ -189,12 +189,12 @@ func TestNetworkDeploymentScriptFailurePreservesExistingServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := NetworkHost{ID: uuid.NewString(), Hostname: "server-1", IPv4: "10.144.144.1", ListenPort: 11010, RPCPort: 15888}
+	h := NetworkHost{ID: uuid.NewString(), Hostname: "server-1", IPv4: "10.144.144.1", ListenPort: 11010, WSPort: 11011, WSSPort: 11012, QUICPort: 11014, FakeTCPPort: 11013, RPCPort: 15888}
 	payload, err := networkPayload(n, h)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"success", "pull-fail", "check-fail", "up-fail", "existing", "symlink", "port-conflict", "rpc-port-conflict", "route-conflict", "existing-service"} {
+	for _, mode := range []string{"success", "pull-fail", "check-fail", "up-fail", "existing", "symlink", "port-conflict", "rpc-port-conflict", "ws-port-conflict", "wss-port-conflict", "quic-port-conflict", "faketcp-port-conflict", "route-conflict", "existing-service"} {
 		t.Run(mode, func(t *testing.T) {
 			home := t.TempDir()
 			bin := t.TempDir()
@@ -222,7 +222,9 @@ esac
   *) exit 1;;
 esac
 `)
-			write("ss", `if [ "$ENB_TEST_MODE" = port-conflict ] || { [ "$ENB_TEST_MODE" = rpc-port-conflict ] && [ "$3" = 'sport = :15888' ]; }; then echo 'LISTEN'; fi
+			write("ss", `case "$ENB_TEST_MODE:$3" in
+  'port-conflict:'*|'rpc-port-conflict:sport = :15888'|'ws-port-conflict:sport = :11011'|'wss-port-conflict:sport = :11012'|'quic-port-conflict:sport = :11014'|'faketcp-port-conflict:sport = :11013') echo 'LISTEN';;
+esac
 `)
 			write("pgrep", "exit 1\n")
 			write("systemctl", "exit 1\n")
