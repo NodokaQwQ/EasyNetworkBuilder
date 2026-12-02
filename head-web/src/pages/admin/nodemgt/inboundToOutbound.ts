@@ -1,3 +1,5 @@
+import { clientOptionsFromInbound } from "./protocolOptions.ts";
+
 export function wildcardHost(host: string) {
   const value = host.trim().toLowerCase();
   return (
@@ -110,6 +112,7 @@ export function outboundFieldsFromInbound(
   const sni = shareSNI(inbound, security) || (security === "tls" ? issuedCertDomain(inbound, cert) : "");
   const ws = transport === "ws" || transport === "httpupgrade";
   return {
+    ...clientOptionsFromInbound(inbound),
     protocol,
     core: String(inbound?.core || "xray"),
     address,
@@ -119,10 +122,14 @@ export function outboundFieldsFromInbound(
     security,
     sni,
     alpn: String(inbound?.alpn || "").trim(),
-    fingerprint: quicProtocol(protocol) ? "" : String(inbound?.fingerprint || "edge"),
+    fingerprint: quicProtocol(protocol) || inbound?.tls_min_version || inbound?.tls_max_version || inbound?.tls_session_resumption != null ? "" : String(inbound?.fingerprint || "edge"),
     ws_path: ws ? String(inbound?.ws_path || "/") : "",
     ws_host: ws ? String(inbound?.ws_host || "") : "",
     grpc_service: transport === "grpc" ? String(inbound?.grpc_service || "gun") : "",
+    http_path: transport === "xhttp" || transport === "httpupgrade" ? String(inbound?.http_path || "/") : "",
+    http_host: transport === "xhttp" || transport === "httpupgrade" ? String(inbound?.http_host || "") : "",
+    http_mode: transport === "xhttp" ? String(inbound?.http_mode || "auto") : "",
+    xhttp_extra: transport === "xhttp" && inbound?.xhttp_extra ? JSON.stringify(inbound.xhttp_extra, null, 2) : "",
     ss_method: String(inbound?.ss_method || "2022-blake3-aes-128-gcm"),
     reality_public_key: String(inbound?.reality_public_key || ""),
     reality_short_id: String(inbound?.reality_short_id || ""),
@@ -254,6 +261,8 @@ export function normalizeExpiryInput(raw: string) {
 }
 
 const NODEMGT_RPC_ERROR_RULES: Array<[RegExp, string]> = [
+  [/invalid xhttp_extra JSON object/i, "nodemgt.xhttp_extra_invalid"],
+  [/XHTTP requires Xray core/i, "nodemgt.xhttp_requires_xray"],
   [/chain_landing_required/i, "nodemgt.chain_landing_required"],
   [/chain_backup_required/i, "nodemgt.chain_backup_required"],
   [/chain_pool_required/i, "nodemgt.chain_pool_required"],

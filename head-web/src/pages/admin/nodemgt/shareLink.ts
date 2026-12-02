@@ -1,4 +1,6 @@
-export type ShareLinkFields = {
+import { protocolOptionKeys, protocolOptionsForm } from "./protocolOptions.ts";
+
+export type ShareLinkFields = Partial<Record<(typeof protocolOptionKeys)[number], string>> & {
   protocol?: string;
   name?: string;
   address?: string;
@@ -15,6 +17,10 @@ export type ShareLinkFields = {
   ws_path?: string;
   ws_host?: string;
   grpc_service?: string;
+  http_path?: string;
+  http_host?: string;
+  http_mode?: string;
+  xhttp_extra?: string;
   ss_method?: string;
   reality_public_key?: string;
   reality_short_id?: string;
@@ -107,6 +113,31 @@ function parseURI(raw: string): ShareLinkFields | null {
     reality_short_id: pick(q, "sid", "shortid"),
     spider_x: pick(q, "spx", "spiderx"),
   };
+  if (q.enb_options) {
+    try { Object.assign(fields, protocolOptionsForm(JSON.parse(q.enb_options))); } catch { return null; }
+  }
+  for (const key of ["congestion_control", "heartbeat", "udp_relay_mode", "udp_over_stream", "idle_session_check_interval", "idle_session_timeout", "min_idle_session"] as const) {
+    if (q[key]) fields[key] = q[key];
+  }
+  if (transport === "ws") {
+    if (q.ed) fields.ws_max_early_data = q.ed;
+    if (q.eh) fields.ws_early_data_header_name = q.eh;
+  }
+  if (transport === "xhttp" || transport === "httpupgrade") {
+    fields.http_path = pick(q, "path");
+    fields.http_host = pick(q, "host", "authority");
+  }
+  if (transport === "xhttp") {
+    fields.http_mode = pick(q, "mode") || "auto";
+    const extra = pick(q, "extra");
+    if (extra) {
+      try {
+        const value: unknown = JSON.parse(extra);
+        if (!value || Array.isArray(value) || typeof value !== "object") return null;
+        fields.xhttp_extra = JSON.stringify(value, null, 2);
+      } catch { return null; }
+    }
+  }
   if (mapped === "vless") fields.uuid = user;
   else if (mapped === "tuic") {
     fields.uuid = user;
@@ -149,6 +180,23 @@ function parseVmess(raw: string): ShareLinkFields | null {
     ws_host: str("host"),
     grpc_service: str("path") && net === "grpc" ? str("path") : "",
   };
+  if (data.enb_options) {
+    try { Object.assign(fields, protocolOptionsForm(typeof data.enb_options === "string" ? JSON.parse(data.enb_options) : data.enb_options as Record<string, unknown>)); } catch { return null; }
+  }
+  if (fields.transport === "xhttp" || fields.transport === "httpupgrade") {
+    fields.http_path = str("path");
+    fields.http_host = str("host");
+  }
+  if (fields.transport === "xhttp") {
+    fields.http_mode = str("mode") || "auto";
+    if (data.extra != null) {
+      try {
+        const extra: unknown = typeof data.extra === "string" ? JSON.parse(data.extra) : data.extra;
+        if (!extra || Array.isArray(extra) || typeof extra !== "object") return null;
+        fields.xhttp_extra = JSON.stringify(extra, null, 2);
+      } catch { return null; }
+    }
+  }
   if (!fields.address) return null;
   return fields;
 }

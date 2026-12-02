@@ -1,4 +1,6 @@
 import Autocomplete from "@mui/material/Autocomplete";
+import ProtocolOptionFields from "./ProtocolOptionFields";
+import { importedProtocolOptions, protocolOptionsBody, protocolOptionsForm } from "./protocolOptions";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -94,6 +96,8 @@ import { confirmAdminPasskey } from "@/utils/webauthn";
 import { toast } from "sonner";
 import { AppDialogContent, Dialog, Flex } from "@/components/admin/ui";
 import { displayExpiryInput, inboundFirewallUnavailable, inboundNeedsFirewallGrant, moveAdjacentIDs, nodemgtErrorMessage, normalizeExpiryInput, outboundFieldsFromInbound, outboundPasswordFromInbound, outboundTagConflict, outboundTagFromInbound, randomInboundPort, randomRealityShortID, shareSNI, stripFirewallGrantFields, uuidForInbound } from "./inboundToOutbound";
+import XHTTPFields from "./XHTTPFields";
+import { parseXHTTPExtra, xhttpExtraFormValue } from "./xhttp";
 import { parseShareLink } from "./shareLink";
 import {
   emptyNodemgtTemplates,
@@ -545,6 +549,7 @@ function inboundForm(row?: any): FormMap {
   const security = str(row?.security, defaultSecurity(protocol));
   const core = str(row?.core, defaultCore(protocol));
   return {
+    ...protocolOptionsForm(row),
     id: str(row?.id),
     name: str(row?.name),
     node_uuid: str(row?.node_uuid),
@@ -577,6 +582,7 @@ function inboundForm(row?: any): FormMap {
     http_path: str(row?.http_path, "/"),
     http_host: str(row?.http_host),
     http_mode: str(row?.http_mode, "auto"),
+    xhttp_extra: xhttpExtraFormValue(row?.xhttp_extra),
     tcp_header: str(row?.tcp_header, "none"),
     tcp_host: str(row?.tcp_host),
     ss_method: str(row?.ss_method, DEFAULT_SS_METHOD),
@@ -823,6 +829,7 @@ function outboundForm(row?: any): FormMap {
     uuid: str(row?.uuid),
     flow: flowForCore(str(row?.flow), core),
     domain_strategy: str(row?.domain_strategy, "AsIs"),
+    ...protocolOptionsForm(row),
     transport,
     security,
     sni: str(row?.sni),
@@ -832,6 +839,10 @@ function outboundForm(row?: any): FormMap {
     ws_host: str(row?.ws_host),
     grpc_service: str(row?.grpc_service, "gun"),
     ss_method: str(row?.ss_method, DEFAULT_SS_METHOD),
+    http_path: str(row?.http_path || row?.ws_path, "/"),
+    http_host: str(row?.http_host || row?.ws_host),
+    http_mode: str(row?.http_mode, "auto"),
+    xhttp_extra: xhttpExtraFormValue(row?.xhttp_extra),
     via_outbound: str(row?.via_outbound),
     reality_public_key: str(row?.reality_public_key),
     reality_short_id: str(row?.reality_short_id),
@@ -1074,6 +1085,7 @@ function inboundSortKey(row: { sort_index?: number | string | null }) {
 
 function inboundUpsertBody(form: FormMap) {
   return {
+    ...protocolOptionsBody(form, false),
     id: form.id || undefined,
     node_uuid: form.node_uuid,
     name: form.name,
@@ -1106,6 +1118,7 @@ function inboundUpsertBody(form: FormMap) {
     http_path: form.http_path,
     http_host: form.http_host,
     http_mode: form.http_mode,
+    xhttp_extra: form.transport === "xhttp" ? parseXHTTPExtra(form.xhttp_extra) : undefined,
     tcp_header: form.tcp_header,
     tcp_host: form.tcp_host,
     ss_method: form.ss_method,
@@ -1122,6 +1135,7 @@ function inboundUpsertBody(form: FormMap) {
 
 function outboundUpsertBody(form: FormMap) {
   return {
+    ...protocolOptionsBody(form, true),
     id: form.id || undefined,
     node_uuid: form.node_uuid,
     name: form.name || defaultOutboundName(form.protocol),
@@ -1143,6 +1157,10 @@ function outboundUpsertBody(form: FormMap) {
     ws_host: form.ws_host,
     grpc_service: form.grpc_service,
     ss_method: form.protocol === "shadowsocks" ? form.ss_method : undefined,
+    http_path: form.http_path,
+    http_host: form.http_host,
+    http_mode: form.http_mode,
+    xhttp_extra: form.transport === "xhttp" ? parseXHTTPExtra(form.xhttp_extra) : undefined,
     via_outbound: form.via_outbound,
     reality_public_key: form.reality_public_key,
     reality_short_id: form.reality_short_id,
@@ -3163,10 +3181,15 @@ export default function PlusAdminPage() {
       security: parsed.security || defaultSecurity(protocol),
       sni: parsed.sni || "",
       alpn: parsed.alpn || "",
-      fingerprint: outboundUsesUTLS(protocol) ? parsed.fingerprint || DEFAULT_FINGERPRINT : "",
+      fingerprint: parsed.tls_min_version || parsed.tls_max_version || parsed.tls_session_resumption ? "" : outboundUsesUTLS(protocol) ? parsed.fingerprint || DEFAULT_FINGERPRINT : "",
       ws_path: parsed.ws_path || "/",
       ws_host: parsed.ws_host || "",
       grpc_service: parsed.grpc_service || "gun",
+      http_path: parsed.http_path || "/",
+      http_host: parsed.http_host || "",
+      http_mode: parsed.http_mode || "auto",
+      xhttp_extra: parsed.xhttp_extra || "",
+      ...importedProtocolOptions(parsed),
       ss_method: parsed.ss_method || DEFAULT_SS_METHOD,
       reality_public_key: parsed.reality_public_key || "",
       reality_short_id: parsed.reality_short_id || "",
@@ -3353,6 +3376,10 @@ export default function PlusAdminPage() {
     setError("");
     try {
       const form = sheet.form;
+      if ((sheet.kind === "inbound" || sheet.kind === "outbound") && form.transport === "xhttp" && form.core !== "xray") {
+        setError(t("nodemgt.xhttp_requires_xray"));
+        return;
+      }
       let saved: any;
       if (sheet.kind === "inbound") {
         if (form.security === "tls" && !form.cert_id) {
@@ -4923,6 +4950,7 @@ export default function PlusAdminPage() {
             ) : null}
             {sheetTab === "transport" ? (
               <>
+                <ProtocolOptionFields form={sheet.form} onChange={setForm} section="protocol" />
                 <SelectField
                   label={sheet.form.protocol === "shadowsocks" ? t("nodemgt.col_network") : t("nodemgt.col_transport")}
                   value={sheet.form.transport}
@@ -4965,10 +4993,13 @@ export default function PlusAdminPage() {
               </TwoCol>
             ) : null}
             {sheet.form.transport === "ws" ? (
+              <>
               <TwoCol>
                 <Field label={t("nodemgt.ws_path")} value={sheet.form.ws_path} onChange={(value) => setForm({ ws_path: value })} />
                 <Field label={t("nodemgt.ws_host")} value={sheet.form.ws_host} onChange={(value) => setForm({ ws_host: value })} helper={t("nodemgt.ws_host_help")} />
               </TwoCol>
+              <ProtocolOptionFields form={sheet.form} onChange={setForm} section="ws" />
+              </>
             ) : null}
             {sheet.form.transport === "grpc" ? (
               <>
@@ -4988,12 +5019,15 @@ export default function PlusAdminPage() {
                   <Field label={t("nodemgt.http_host")} value={sheet.form.http_host} onChange={(value) => setForm({ http_host: value })} />
                 </TwoCol>
                 {sheet.form.transport === "xhttp" ? (
-                  <SelectField
-                    label={t("nodemgt.xhttp_mode")}
-                    value={sheet.form.http_mode || "auto"}
-                    onChange={(value) => setForm({ http_mode: value })}
-                    options={XHTTP_MODES.map((value) => ({ value, label: value }))}
-                  />
+                  <>
+                    <SelectField
+                      label={t("nodemgt.xhttp_mode")}
+                      value={sheet.form.http_mode || "auto"}
+                      onChange={(value) => setForm({ http_mode: value })}
+                      options={XHTTP_MODES.map((value) => ({ value, label: value }))}
+                    />
+                    <XHTTPFields value={sheet.form.xhttp_extra} onChange={(value) => setForm({ xhttp_extra: value })} />
+                  </>
                 ) : null}
               </>
             ) : null}
@@ -5001,6 +5035,7 @@ export default function PlusAdminPage() {
             ) : null}
             {sheetTab === "security" ? (
               <>
+                <ProtocolOptionFields form={sheet.form} onChange={setForm} section="security" />
             <SelectField
               label={t("nodemgt.col_security")}
               value={sheet.form.security}
@@ -5494,6 +5529,8 @@ export default function PlusAdminPage() {
             ) : null}
             {sheetTab === "stream" && isProxyOutbound(sheet.form.protocol) ? (
               <>
+                <ProtocolOptionFields form={sheet.form} onChange={setForm} section="protocol" outbound />
+                <ProtocolOptionFields form={sheet.form} onChange={setForm} section="security" outbound />
                 <TwoCol>
                   <SelectField
                     label={sheet.form.protocol === "shadowsocks" ? t("nodemgt.col_network") : t("nodemgt.col_transport")}
@@ -5519,9 +5556,9 @@ export default function PlusAdminPage() {
                       {outboundUsesUTLS(sheet.form.protocol) ? (
                         <SelectField
                           label={t("nodemgt.utls_fingerprint")}
-                          value={sheet.form.fingerprint || DEFAULT_FINGERPRINT}
+                          value={sheet.form.fingerprint ?? DEFAULT_FINGERPRINT}
                           onChange={(value) => setForm({ fingerprint: value })}
-                          options={FINGERPRINTS.map((value) => ({ value, label: value }))}
+                          options={[{ value: "", label: t("nodemgt.advanced_native_tls") }, ...FINGERPRINTS.map((value) => ({ value, label: value }))]}
                         />
                       ) : (
                         <Field label={t("nodemgt.alpn")} value={sheet.form.alpn} onChange={(value) => setForm({ alpn: value })} placeholder="h3" />
@@ -5542,13 +5579,32 @@ export default function PlusAdminPage() {
                   </>
                 ) : null}
                 {sheet.form.transport === "ws" ? (
+                  <>
                   <TwoCol>
                     <Field label={t("nodemgt.ws_path")} value={sheet.form.ws_path} onChange={(value) => setForm({ ws_path: value })} />
                     <Field label={t("nodemgt.ws_host")} value={sheet.form.ws_host} onChange={(value) => setForm({ ws_host: value })} />
                   </TwoCol>
+                  <ProtocolOptionFields form={sheet.form} onChange={setForm} section="ws" outbound />
+                  </>
                 ) : null}
                 {sheet.form.transport === "grpc" ? (
                   <Field label={t("nodemgt.grpc_service")} value={sheet.form.grpc_service} onChange={(value) => setForm({ grpc_service: value })} />
+                ) : null}
+                {sheet.form.transport === "xhttp" || sheet.form.transport === "httpupgrade" ? (
+                  <>
+                    <TwoCol>
+                      <Field label={t("nodemgt.http_path")} value={sheet.form.http_path} onChange={(value) => setForm({ http_path: value })} />
+                      <Field label={t("nodemgt.http_host")} value={sheet.form.http_host} onChange={(value) => setForm({ http_host: value })} />
+                    </TwoCol>
+                    {sheet.form.transport === "xhttp" ? (
+                      <>
+                        <SelectField label={t("nodemgt.xhttp_mode")} value={sheet.form.http_mode || "auto"}
+                          onChange={(value) => setForm({ http_mode: value })}
+                          options={XHTTP_MODES.map((value) => ({ value, label: value }))} />
+                        <XHTTPFields value={sheet.form.xhttp_extra} onChange={(value) => setForm({ xhttp_extra: value })} />
+                      </>
+                    ) : null}
+                  </>
                 ) : null}
                 <SelectField
                   label={t("nodemgt.outbound_via")}
