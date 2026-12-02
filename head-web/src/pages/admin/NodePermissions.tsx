@@ -34,6 +34,8 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
   const [command, setCommand] = useState(""); const [output, setOutput] = useState("");
   const [filePath, setFilePath] = useState(""); const [entries, setEntries] = useState<FileEntry[]>([]);
   const [project, setProject] = useState("enb-managed-node");
+  const [containerRiskOpen, setContainerRiskOpen] = useState(false);
+  const [containerRiskConfirmed, setContainerRiskConfirmed] = useState(false);
   const load = async () => {
     const result = await call("admin:virtualnet.permissions", { peer_id: peer.id });
     setPolicy(result.policy); setSaved(result.policy); setAssociated(result.node_associated);
@@ -65,7 +67,13 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
   }
   async function host(params: object) { const result = await authorizedCall("admin:virtualnet.host", params); return result.result; }
   const dirty = policy && saved && (nodeKeys.some(k => policy[k] !== saved[k]) || policy.node_image !== saved.node_image);
-  const toggle = (key: typeof nodeKeys[number] | typeof hostKeys[number], value: boolean) => { if (policy) { setPolicy({ ...policy, [key]: value }); setConfirmed(false); } };
+  const toggle = (key: typeof nodeKeys[number] | typeof hostKeys[number], value: boolean) => {
+    if (!policy) return;
+    if (key === "node_containers" && value && !policy.node_containers) {
+      setContainerRiskConfirmed(false); setContainerRiskOpen(true); return;
+    }
+    setPolicy({ ...policy, [key]: value }); setConfirmed(false);
+  };
   return <Dialog open onClose={() => !busy && onClose()} maxWidth="md" fullWidth>
     <DialogTitle>{t("hostctl.title")} — {peer.hostname || peer.id}</DialogTitle>
     <DialogContent><Stack spacing={2} sx={{ pt: 1, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { minHeight: 40 } }}>
@@ -81,7 +89,6 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
         {policy && tab === 0 && <>
           <Typography variant="h6">{t("hostctl.node_features")}</Typography><Typography variant="body2">{t("hostctl.reported")}: {reported}</Typography>
           <Box>{nodeKeys.map(k => <FormControlLabel key={k} control={<Checkbox checked={!!policy[k]} disabled={busy || !associated} onChange={(_, v) => toggle(k, v)} />} label={t(`hostctl.${k}`)} />)}</Box>
-          {policy.node_containers && <Alert severity="warning">{t("hostctl.node_containers_warning")}</Alert>}
           <TextField size="small" label={t("hostctl.image")} value={policy.node_image || ""} disabled={busy || !associated} onChange={e => { setPolicy({ ...policy, node_image: e.target.value }); setConfirmed(false); }} helperText={t("hostctl.image_hint")} />
           <FormControlLabel control={<Checkbox checked={applyNode} disabled={busy || !associated} onChange={(_, v) => setApplyNode(v)} />} label={t("hostctl.apply_node")} />
           <Divider /><Typography variant="h6">{t("hostctl.host_features")}</Typography>
@@ -126,5 +133,14 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
       </>}
     </Stack></DialogContent>
     <DialogActions><Button disabled={busy} onClick={onClose}>{t("virtualnet.cancel")}</Button></DialogActions>
+    <Dialog open={containerRiskOpen} onClose={() => setContainerRiskOpen(false)} maxWidth="sm" fullWidth>
+      <DialogTitle>{t("hostctl.node_containers_risk_title")}</DialogTitle>
+      <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+        <Typography>{peer.hostname || peer.id}</Typography>
+        <Typography sx={{ whiteSpace: "pre-line" }}>{t("hostctl.node_containers_warning")}</Typography>
+        <FormControlLabel control={<Checkbox checked={containerRiskConfirmed} onChange={(_, value) => setContainerRiskConfirmed(value)} />} label={t("hostctl.node_containers_risk_confirm")} />
+      </Stack></DialogContent>
+      <DialogActions><Button onClick={() => setContainerRiskOpen(false)}>{t("virtualnet.cancel")}</Button><Button variant="contained" disabled={!containerRiskConfirmed || !policy} onClick={() => { if (policy) setPolicy({ ...policy, node_containers: true }); setConfirmed(false); setContainerRiskOpen(false); }}>{t("common.confirm")}</Button></DialogActions>
+    </Dialog>
   </Dialog>;
 }
