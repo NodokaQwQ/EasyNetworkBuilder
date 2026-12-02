@@ -97,8 +97,11 @@ func NodeContainerCall(ctx context.Context, p Profile, action string, payload an
 	}
 	value, _ := containerCapabilities.Load(p.NodeUUID)
 	capability, _ := value.(containerCapability)
-	if capability.version != 1 || capability.connectionID != conn.ID {
+	if capability.version < 1 || capability.version > 2 || capability.connectionID != conn.ID {
 		return nil, errors.New("Node has not advertised host container management v1; upgrade and enable the capability first")
+	}
+	if containerVersionMutation(action, payload) && capability.version < 2 {
+		return nil, errors.New("upgrade Node: host container management v2 is required to preserve per-container versions before changes")
 	}
 	b, e := json.Marshal(payload)
 	if e != nil || len(b) > 512<<10 {
@@ -147,4 +150,19 @@ func NodeContainerCall(ctx context.Context, p Profile, action string, payload an
 	}
 	_ = conn.WriteJSON(v2.Request{JSONRPC: v2.Version, Method: v2.MethodAgentContainersCancel, Params: v2.ContainersRequest{RequestID: id}})
 	return nil, errors.New("Node operation interrupted or timed out; verify host state before retrying")
+}
+
+func containerVersionMutation(action string, payload any) bool {
+	switch action {
+	case "container-configure", "container-compose-apply", "container-start", "container-stop", "container-restart", "container-pause", "container-unpause", "container-remove":
+		return true
+	case "compose":
+		b, _ := json.Marshal(payload)
+		var q struct {
+			Action string `json:"action"`
+		}
+		_ = json.Unmarshal(b, &q)
+		return q.Action == "apply" || q.Action == "start" || q.Action == "stop" || q.Action == "restart"
+	}
+	return false
 }

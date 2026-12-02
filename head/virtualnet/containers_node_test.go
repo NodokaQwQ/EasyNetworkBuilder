@@ -35,6 +35,22 @@ func TestContainerNodeRequiresExplicitPermissionNotSSH(t *testing.T) {
 	}
 }
 
+func TestVersionMutationsRequireNewNodeCapability(t *testing.T) {
+	for _, action := range []string{"container-start", "container-stop", "container-restart", "container-remove", "container-configure", "container-compose-apply"} {
+		if !containerVersionMutation(action, nil) {
+			t.Fatal("mutation lacks version gate", action)
+		}
+	}
+	for _, action := range []string{"inventory", "container-stats", "container-logs", "container-compose-read", "container-compose-validate"} {
+		if containerVersionMutation(action, nil) {
+			t.Fatal("read gated", action)
+		}
+	}
+	if !containerVersionMutation("compose", map[string]any{"action": "apply"}) || containerVersionMutation("compose", map[string]any{"action": "read"}) {
+		t.Fatal("legacy Compose gate")
+	}
+}
+
 func TestContainerCapabilityBoundToCurrentConnection(t *testing.T) {
 	const node = "container-capability-test"
 	first := &connection.SafeConn{ID: connection.NextID()}

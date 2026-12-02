@@ -21,6 +21,36 @@ func serviceTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
+func TestContainerMetadataPersistenceAndCAS(t *testing.T) {
+	db := serviceTestDB(t)
+	p, _ := LoadServicePolicy(db, "cards")
+	p.ContainerNotes = map[string]string{"name:app": "Website"}
+	p.ContainerRetention = map[string]int{"name:app": 0, "name:cache": 3}
+	p.ProtectedNames = []string{"app"}
+	if err := SaveContainerMetadata(db, p); err != nil {
+		t.Fatal(err)
+	}
+	p, err := LoadServicePolicy(db, "cards")
+	if err != nil || p.ContainerNotes["name:app"] != "Website" || len(p.ProtectedNames) != 1 || p.Enabled || p.ScanEnabled {
+		t.Fatal(p, err)
+	}
+	if n, ok := p.ContainerRetention["name:app"]; !ok || n != 0 || p.ContainerRetention["name:cache"] != 3 {
+		t.Fatal("per-container/zero retention lost", p)
+	}
+	p.ContainerNotes = map[string]string{}
+	p.ProtectedNames = []string{}
+	if err := SaveContainerMetadata(db, p); err != nil {
+		t.Fatal(err)
+	}
+	if SaveContainerMetadata(db, p) == nil {
+		t.Fatal("stale update overwrote metadata")
+	}
+	p, _ = LoadServicePolicy(db, "cards")
+	if len(p.ContainerNotes) != 0 || len(p.ProtectedNames) != 0 {
+		t.Fatal("clearing zero values failed", p)
+	}
+}
+
 func TestServicePolicyExplicitAuthorizationAndCAS(t *testing.T) {
 	db := serviceTestDB(t)
 	p := Profile{PeerID: "service-test", Address: "192.0.2.2", AuthType: "password", Password: "fixture"}

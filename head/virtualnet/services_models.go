@@ -13,23 +13,52 @@ import (
 )
 
 type ServicePolicy struct {
-	ProfileID        string             `json:"profile_id" gorm:"primaryKey;type:varchar(64)"`
-	Enabled          bool               `json:"enabled"`
-	ScanEnabled      bool               `json:"scan_enabled"`
-	UseSudo          bool               `json:"use_sudo"`
-	Transport        string             `json:"transport"`
-	IntervalSeconds  int                `json:"interval_seconds"`
-	ProtectedIDs     []string           `json:"protected_ids" gorm:"serializer:json"`
-	ProtectedDomains []string           `json:"protected_domains" gorm:"serializer:json"`
-	Revision         uint64             `json:"revision"`
-	LastAttempt      time.Time          `json:"last_attempt"`
-	LastSuccess      time.Time          `json:"last_success"`
-	ScanError        string             `json:"scan_error"`
-	NginxStatus      string             `json:"nginx_status"`
-	Snapshot         []ServiceContainer `json:"containers" gorm:"serializer:json;type:text"`
+	ProfileID          string             `json:"profile_id" gorm:"primaryKey;type:varchar(64)"`
+	Enabled            bool               `json:"enabled"`
+	ScanEnabled        bool               `json:"scan_enabled"`
+	UseSudo            bool               `json:"use_sudo"`
+	Transport          string             `json:"transport"`
+	IntervalSeconds    int                `json:"interval_seconds"`
+	ProtectedIDs       []string           `json:"protected_ids" gorm:"serializer:json"`
+	ProtectedDomains   []string           `json:"protected_domains" gorm:"serializer:json"`
+	Revision           uint64             `json:"revision"`
+	LastAttempt        time.Time          `json:"last_attempt"`
+	LastSuccess        time.Time          `json:"last_success"`
+	ScanError          string             `json:"scan_error"`
+	NginxStatus        string             `json:"nginx_status"`
+	Snapshot           []ServiceContainer `json:"containers" gorm:"serializer:json;type:text"`
+	ContainerNotes     map[string]string  `json:"container_notes" gorm:"serializer:json;type:text"`
+	ForcedIDs          []string           `json:"forced_ids" gorm:"-"`
+	ProtectedNames     []string           `json:"protected_names" gorm:"serializer:json"`
+	ContainerRetention map[string]int     `json:"container_retention" gorm:"serializer:json;type:text"`
 }
 
 func (ServicePolicy) TableName() string { return "enb_service_policies" }
+
+// Uses the same revision as legacy policy writes to prevent lost protection or
+// remark updates. Other permission and scan fields are never replaced here.
+func SaveContainerMetadata(db *gorm.DB, p ServicePolicy) error {
+	if len(p.ProtectedIDs) > 100 || len(p.ProtectedNames) > 100 || len(p.ContainerNotes) > 2000 || len(p.ContainerRetention) > 2000 {
+		return errors.New("too many container metadata entries")
+	}
+	for key, count := range p.ContainerRetention {
+		if !strings.HasPrefix(key, "name:") || len(key) > 260 || count < 0 || count > 100 {
+			return errors.New("container version retention must be 0–100")
+		}
+	}
+	if p.Revision == 0 {
+		p.Revision = 1
+		return db.Create(&p).Error
+	}
+	r := db.Model(&ServicePolicy{}).Where("profile_id = ? AND revision = ?", p.ProfileID, p.Revision).Select("protected_ids", "protected_names", "container_notes", "container_retention", "revision").Updates(&ServicePolicy{ProtectedIDs: p.ProtectedIDs, ProtectedNames: p.ProtectedNames, ContainerNotes: p.ContainerNotes, ContainerRetention: p.ContainerRetention, Revision: p.Revision + 1})
+	if r.Error != nil {
+		return r.Error
+	}
+	if r.RowsAffected != 1 {
+		return errors.New("container metadata changed; reload")
+	}
+	return nil
+}
 
 type ServiceTarget struct {
 	ID                  string    `json:"id" gorm:"primaryKey;type:varchar(36)"`
@@ -106,6 +135,7 @@ func ServiceRuntimePolicy(db *gorm.DB, policy ServicePolicy) ServicePolicy {
 	if db.First(&p, "peer_id = ?", policy.ProfileID).Error == nil && p.HostID != "" {
 		var h NetworkHost
 		if db.First(&h, "id = ?", p.HostID).Error == nil && containerIDPattern.MatchString(h.ContainerID) {
+			policy.ForcedIDs = append(policy.ForcedIDs, h.ContainerID)
 			policy.ProtectedIDs = append(append([]string{}, policy.ProtectedIDs...), h.ContainerID)
 		}
 	}
@@ -168,6 +198,9 @@ func SaveServicePolicy(db *gorm.DB, in ServicePolicy) error {
 		in.ScanError = old.ScanError
 		in.NginxStatus = old.NginxStatus
 		in.Snapshot = old.Snapshot
+		in.ContainerNotes = old.ContainerNotes
+		in.ProtectedNames = old.ProtectedNames
+		in.ContainerRetention = old.ContainerRetention
 		if old.Revision == 0 {
 			return tx.Create(&in).Error
 		}

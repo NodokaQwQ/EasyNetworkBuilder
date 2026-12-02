@@ -15,7 +15,19 @@ import (
 )
 
 func init() {
-	reg("containers.operation", containersOperation, "Reauthenticated host Docker operations through Node only")
+	reg("containers.operation", containersOperation, "Session-authorized container cards and guarded Docker operations through Node")
+}
+
+func containerNeedsReauth(action string, payload map[string]any) bool {
+	switch action {
+	case "inventory", "resources", "container-stats", "container-logs", "container-start", "container-stop", "container-restart", "container-pause", "container-unpause", "container-remove", "container-configure", "container-compose-read", "container-compose-fields", "container-compose-validate", "container-compose-apply":
+		return false
+	case "metadata":
+		protected, changing := payload["protected"].(bool)
+		return changing && !protected
+	default:
+		return true
+	}
 }
 
 func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
@@ -33,7 +45,7 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		return nil, virtualnetError(errors.New("invalid container request"))
 	}
 	allowed := false
-	for _, action := range []string{"inventory", "resources", "image-pull", "image-remove", "network-create", "network-remove", "volume-create", "volume-remove", "container-stats", "container-logs", "container-start", "container-stop", "container-restart", "container-pause", "container-unpause", "container-remove", "container-exec", "compose-create"} {
+	for _, action := range []string{"inventory", "resources", "image-pull", "image-remove", "network-create", "network-remove", "volume-create", "volume-remove", "container-stats", "container-logs", "container-start", "container-stop", "container-restart", "container-pause", "container-unpause", "container-remove", "container-exec", "compose-create", "metadata", "container-configure", "container-compose-read", "container-compose-fields", "container-compose-validate", "container-compose-apply"} {
 		if action == in.Action {
 			allowed = true
 		}
@@ -41,13 +53,30 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 	if !allowed {
 		return nil, virtualnetError(errors.New("unsupported container operation"))
 	}
-	readonly := in.Action == "inventory" || in.Action == "resources" || in.Action == "container-stats" || in.Action == "container-logs"
+	readonly := in.Action == "inventory" || in.Action == "resources" || in.Action == "container-stats" || in.Action == "container-logs" || in.Action == "container-compose-read" || in.Action == "container-compose-fields" || in.Action == "container-compose-validate"
 	if !readonly && !in.Confirmed {
 		return nil, virtualnetError(errors.New("explicit operation confirmation required"))
 	}
-	result, err := authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
-	if err != nil {
-		return nil, virtualnetError(err)
+	var payload map[string]any
+	if len(in.Payload) == 0 {
+		payload = map[string]any{}
+	} else if json.Unmarshal(in.Payload, &payload) != nil || payload == nil {
+		return nil, virtualnetError(errors.New("invalid container payload"))
+	}
+	if !remote.RemoteManagementEnabled() {
+		return nil, virtualnetError(errors.New("站点未启用远程管理"))
+	}
+	meta := rpc.MetaFromContext(ctx)
+	if !accounts.SessionStillValid(meta.Principal.UserUUID, meta.SessionToken) {
+		return nil, virtualnetError(errors.New("session expired"))
+	}
+	result := map[string]any{}
+	if containerNeedsReauth(in.Action, payload) {
+		var err error
+		result, err = authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+		if err != nil {
+			return nil, virtualnetError(err)
+		}
 	}
 	fail := func(e error) (any, *rpc.JsonRpcError) { result["error"] = e.Error(); return result, nil }
 	db := dbcore.GetDBInstance()
@@ -64,12 +93,6 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		return fail(err)
 	}
 	defer unlock()
-	var payload map[string]any
-	if len(in.Payload) == 0 {
-		payload = map[string]any{}
-	} else if json.Unmarshal(in.Payload, &payload) != nil || payload == nil {
-		return fail(errors.New("invalid container payload"))
-	}
 	if in.Action == "compose-create" && payload["action"] != "create" {
 		return fail(errors.New("new Compose project requires create action"))
 	}
@@ -78,7 +101,114 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		return fail(err)
 	}
 	payload["policy"] = virtualnet.ServiceRuntimePolicy(db, servicePolicy)
-	meta := rpc.MetaFromContext(ctx)
+	if in.Action == "container-compose-fields" {
+		var q struct {
+			Files   []virtualnet.ServiceFile `json:"files"`
+			File    string                   `json:"file"`
+			Service string                   `json:"service"`
+			Fields  map[string]string        `json:"fields"`
+		}
+		if json.Unmarshal(in.Payload, &q) != nil {
+			return fail(errors.New("invalid Compose draft"))
+		}
+		files, e := virtualnet.PatchComposeForm(q.Files, q.File, q.Service, q.Fields)
+		if e != nil {
+			return fail(e)
+		}
+		result["data"] = map[string]any{"files": files}
+		return result, nil
+	}
+	if in.Action == "metadata" {
+		id, _ := payload["id"].(string)
+		data, e := virtualnet.NodeContainerCall(ctx, p, "inventory", map[string]any{"policy": payload["policy"]})
+		if e != nil {
+			return fail(e)
+		}
+		var rows []struct {
+			ID     string `json:"id"`
+			Forced bool   `json:"forced_protected"`
+			Name   string `json:"name"`
+		}
+		if json.Unmarshal(data, &rows) != nil {
+			return fail(errors.New("invalid container inventory"))
+		}
+		found, forced, name := false, false, ""
+		for _, c := range rows {
+			if c.ID == id {
+				found, forced = true, c.Forced
+				name = c.Name
+			}
+		}
+		if !found {
+			return fail(errors.New("container disappeared"))
+		}
+		if v, ok := payload["protected"]; ok {
+			value, valid := v.(bool)
+			if !valid {
+				return fail(errors.New("invalid protection setting"))
+			}
+			if forced && !value {
+				return fail(errors.New("forced control protection cannot be removed"))
+			}
+			next := []string{}
+			for _, old := range servicePolicy.ProtectedIDs {
+				if old != id {
+					next = append(next, old)
+				}
+			}
+			if value {
+				next = append(next, id)
+			}
+			servicePolicy.ProtectedIDs = next
+			names := []string{}
+			for _, old := range servicePolicy.ProtectedNames {
+				if old != name {
+					names = append(names, old)
+				}
+			}
+			if value {
+				names = append(names, name)
+			}
+			servicePolicy.ProtectedNames = names
+		}
+		if v, ok := payload["note"]; ok {
+			note, valid := v.(string)
+			if !valid || len(note) > 200 || strings.ContainsAny(note, "\x00\r\n") {
+				return fail(errors.New("remark must be at most 200 bytes on one line"))
+			}
+			if servicePolicy.ContainerNotes == nil {
+				servicePolicy.ContainerNotes = map[string]string{}
+			}
+			if note == "" {
+				delete(servicePolicy.ContainerNotes, id)
+				delete(servicePolicy.ContainerNotes, "name:"+name)
+			} else {
+				servicePolicy.ContainerNotes["name:"+name] = note
+				delete(servicePolicy.ContainerNotes, id)
+			}
+		}
+		if v, ok := payload["backup_retention"]; ok {
+			count, e := containerRetentionSetting(v, payload["disable_backup_confirmed"] == true)
+			if e != nil {
+				return fail(e)
+			}
+			if servicePolicy.ContainerRetention == nil {
+				servicePolicy.ContainerRetention = map[string]int{}
+			}
+			servicePolicy.ContainerRetention["name:"+name] = count
+		}
+		current, permission, e := virtualnet.ContainerNodeProfile(db, in.ProfileID)
+		if e != nil || current != p || permission.Revision != policy.Revision || !remote.RemoteManagementEnabled() || !accounts.SessionStillValid(meta.Principal.UserUUID, meta.SessionToken) {
+			return fail(errors.New("session or container permission changed; reload"))
+		}
+		err = virtualnet.SaveContainerMetadata(db, servicePolicy)
+		if err != nil {
+			return fail(err)
+		}
+		virtualnetAudit(ctx, "update container metadata", id)
+		result["data"] = map[string]any{"saved": true}
+		return result, nil
+	}
 	epoch := accounts.UserSecurityEpoch(meta.Principal.UserUUID)
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
@@ -108,9 +238,61 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		return fail(err)
 	}
 	result["data"] = data
+	if in.Action == "container-configure" {
+		var changed struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(data, &changed) == nil && changed.ID != "" {
+			oldID, _ := payload["id"].(string)
+			if note := servicePolicy.ContainerNotes[oldID]; note != "" {
+				servicePolicy.ContainerNotes[changed.ID] = note
+				if e := virtualnet.SaveContainerMetadata(db, servicePolicy); e != nil {
+					result["warning"] = "Container changed but remark migration failed; refresh and inspect before retrying"
+				}
+			}
+		}
+	}
 	result["transport"] = "node"
+	if in.Action == "inventory" {
+		var rows []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		}
+		notes := map[string]string{}
+		retention := map[string]int{}
+		if json.Unmarshal(data, &rows) == nil {
+			for _, c := range rows {
+				count, ok := servicePolicy.ContainerRetention["name:"+c.Name]
+				if !ok {
+					count = 1
+				}
+				retention[c.ID] = count
+				note := servicePolicy.ContainerNotes["name:"+c.Name]
+				if note == "" {
+					note = servicePolicy.ContainerNotes[c.ID]
+				}
+				if note != "" {
+					notes[c.ID] = note
+				}
+			}
+		}
+		result["notes"] = notes
+		result["retention"] = retention
+		result["protected_ids"] = servicePolicy.ProtectedIDs
+	}
 	if strings.HasSuffix(in.Action, "-remove") {
 		result["warning"] = "Deletion is not reversible; application data was not backed up"
 	}
 	return result, nil
+}
+
+func containerRetentionSetting(value any, disableConfirmed bool) (int, error) {
+	n, ok := value.(float64)
+	if !ok || n < 0 || n > 100 || n != float64(int(n)) {
+		return 0, errors.New("version retention must be an integer from 0 to 100")
+	}
+	if n == 0 && !disableConfirmed {
+		return 0, errors.New("confirm that disabling version saving removes recovery coverage for future operations")
+	}
+	return int(n), nil
 }
