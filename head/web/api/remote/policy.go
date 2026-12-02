@@ -50,7 +50,7 @@ func AgentPermissionAllowed(client models.Client, name string) bool {
 		return false
 	}
 	if client.RemotePermissions == "" {
-		return true
+		return name != "containers"
 	}
 	for _, v := range strings.Split(client.RemotePermissions, ",") {
 		if v == name {

@@ -85,12 +85,12 @@ func TestServiceCanonicalHostAndVirtualOnlyDial(t *testing.T) {
 	NetworkObserver = func(context.Context) (Discovery, bool, error) {
 		return Discovery{Peers: []Peer{{ID: "peer", IPv4: "100.99.1.2"}}}, true, nil
 	}
-	got, err = ServiceDialProfile(context.Background(), db, ServicePolicy{ProfileID: host.PeerID, Enabled: true, Transport: "virtual"})
+	got, err = ServiceSSHProfile(context.Background(), db, ServicePolicy{ProfileID: host.PeerID, Enabled: true, Transport: "virtual"})
 	if err != nil || got.Address != "100.99.1.2" {
 		t.Fatal(got, err)
 	}
 	NetworkObserver = func(context.Context) (Discovery, bool, error) { return Discovery{}, true, nil }
-	if _, err = ServiceDialProfile(context.Background(), db, ServicePolicy{ProfileID: host.PeerID, Enabled: true, Transport: "virtual"}); err == nil {
+	if _, err = ServiceSSHProfile(context.Background(), db, ServicePolicy{ProfileID: host.PeerID, Enabled: true, Transport: "virtual"}); err == nil {
 		t.Fatal("virtual failure fell back to public address")
 	}
 }

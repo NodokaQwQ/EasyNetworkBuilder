@@ -11,8 +11,8 @@ import (
 )
 
 // Policy controls entry points, not what an authorized shell/OS account can do.
-// Shell/files/commands never use deployment sudo. Only fixed managed Node
-// Docker operations may use the explicitly configured deployment sudo settings.
+// Shell/files/commands never use deployment sudo. Deployment/recovery and
+// permission application may use its explicit sudo settings; routine Docker uses Node.
 type Policy struct {
 	PeerID          string `json:"peer_id" gorm:"primaryKey"`
 	NodeTerminal    bool   `json:"node_terminal"`
@@ -21,6 +21,7 @@ type Policy struct {
 	NodeMCP         bool   `json:"node_mcp"`
 	NodeFirewall    bool   `json:"node_firewall"`
 	NodeProtection  bool   `json:"node_protection"`
+	NodeContainers  bool   `json:"node_containers"`
 	NodeImage       string `json:"node_image"`
 	HostTerminal    bool   `json:"host_terminal"`
 	HostFiles       bool   `json:"host_files"`
@@ -115,7 +116,7 @@ func (p Policy) NodeAllowlist() string {
 		name    string
 		enabled bool
 	}{
-		{"terminal", p.NodeTerminal}, {"files", p.NodeFiles}, {"exec", p.NodeExec}, {"mcp", p.NodeMCP}, {"firewall", p.NodeFirewall}, {"protection", p.NodeProtection},
+		{"terminal", p.NodeTerminal}, {"files", p.NodeFiles}, {"exec", p.NodeExec}, {"mcp", p.NodeMCP}, {"firewall", p.NodeFirewall}, {"protection", p.NodeProtection}, {"containers", p.NodeContainers},
 	} {
 		if v.enabled {
 			values = append(values, v.name)

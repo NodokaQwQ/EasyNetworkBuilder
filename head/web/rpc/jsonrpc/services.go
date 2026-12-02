@@ -48,7 +48,7 @@ func servicesList(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonR
 		}
 		hosts := []host{}
 		for _, p := range profiles {
-			if !p.CredentialsPresent() || p.HostID != "" && !strings.HasPrefix(p.PeerID, "host:") {
+			if p.HostID != "" && !strings.HasPrefix(p.PeerID, "host:") {
 				continue
 			}
 			name := p.Address
@@ -142,7 +142,21 @@ func servicesOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 	if err != nil {
 		return fail(err)
 	}
-	// Cancellation on login/permission/SSH-identity revocation. No remote task is
+	var selected virtualnet.ServiceTarget
+	if in.Action == "adopt" {
+		selected = in.Target
+	} else if in.TargetID != "" {
+		_ = db.First(&selected, "id = ? AND profile_id = ?", in.TargetID, p.PeerID).Error
+	}
+	var nodeIdentity virtualnet.Profile
+	var nodePermission virtualnet.PolicyInput
+	if in.Action != "policy" && selected.Kind != "nginx" {
+		nodeIdentity, nodePermission, err = virtualnet.ContainerNodeProfile(db, p.PeerID)
+		if err != nil {
+			return fail(err)
+		}
+	}
+	// Cancellation on login/permission/identity revocation. No remote task is
 	// retried automatically after cancellation; inspect state before retrying.
 	go func() {
 		ticker := time.NewTicker(time.Second)
@@ -157,6 +171,13 @@ func servicesOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 				if !remote.RemoteManagementEnabled() || !accounts.SessionStillValid(meta.Principal.UserUUID, meta.SessionToken) || accounts.UserSecurityEpoch(meta.Principal.UserUUID) != epoch || e != nil || pe != nil || current != p || pol.Revision != policy.Revision {
 					cancel()
 					return
+				}
+				if in.Action != "policy" && selected.Kind != "nginx" {
+					currentNode, permission, e := virtualnet.ContainerNodeProfile(db, p.PeerID)
+					if e != nil || currentNode != nodeIdentity || permission.Revision != nodePermission.Revision {
+						cancel()
+						return
+					}
 				}
 			}
 		}
@@ -173,7 +194,12 @@ func servicesOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		result["saved"] = true
 		return result, nil
 	}
-	dial, err := virtualnet.ServiceDialProfile(ctx, db, policy)
+	var dial virtualnet.Profile
+	if selected.Kind == "nginx" {
+		dial, err = virtualnet.ServiceSSHProfile(ctx, db, policy)
+	} else {
+		dial, err = virtualnet.ServiceDialProfile(ctx, db, policy)
+	}
 	if err != nil {
 		return fail(err)
 	}
@@ -220,6 +246,12 @@ func servicesOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 				return fail(errors.New("only unprotected standalone containers may be adopted"))
 			}
 		} else {
+			if target.Kind == "nginx" {
+				dial, err = virtualnet.ServiceSSHProfile(ctx, db, policy)
+				if err != nil {
+					return fail(err)
+				}
+			}
 			if _, err = virtualnet.ServiceFileOperation(ctx, dial, runtimePolicy, target, "read", "", nil, ""); err != nil {
 				return fail(err)
 			}
@@ -233,6 +265,12 @@ func servicesOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 	}
 	if db.First(&target, "id = ? AND profile_id = ?", in.TargetID, p.PeerID).Error != nil {
 		return fail(errors.New("adopt the service before operating"))
+	}
+	if target.Kind == "nginx" {
+		dial, err = virtualnet.ServiceSSHProfile(ctx, db, policy)
+		if err != nil {
+			return fail(err)
+		}
 	}
 	if in.Action == "release" {
 		if !in.Confirmed {
@@ -317,7 +355,7 @@ func servicesOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		result["preview"] = preview
 		task.BackupID = preview.BackupID
 		if preview.Failed {
-			err = errors.New("apply failed; source configuration restored, inspect running containers manually")
+			err = errors.New("apply failed; inspect configuration restoration status, retained backup and running containers manually")
 		}
 	}
 	finished := time.Now().UTC()

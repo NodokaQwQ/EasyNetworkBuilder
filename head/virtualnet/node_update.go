@@ -71,10 +71,20 @@ test -z "$(find nodemgt -type l -print -quit)"
 test -z "$(find nodemgt ! -type f ! -type d -print -quit)"
 enb_id=$(enb_compose ps --status running -q node)
 test -n "$enb_id"
-test "$(docker inspect -f '{{range .Mounts}}{{if .RW}}{{.Type}} {{.Source}} {{.Destination}}{{println}}{{end}}{{end}}' "$enb_id")" = "bind $enb_target/nodemgt /app/nodemgt"
+enb_mounts=$(docker inspect -f '{{range .Mounts}}{{if .RW}}{{.Type}} {{.Source}} {{.Destination}}{{println}}{{end}}{{end}}' "$enb_id")
+enb_expected="bind $enb_target/nodemgt /app/nodemgt"
+enb_socket="bind /var/run/docker.sock /var/run/docker.sock"
+if printf '%s\n' "$enb_mounts" | grep -qxF "$enb_socket"; then
+  test "$(printf '%s\n' "$enb_mounts" | grep -vxF "$enb_socket")" = "$enb_expected"
+else
+  test "$enb_mounts" = "$enb_expected"
+fi
 enb_old=$(docker inspect -f '{{.Image}}' "$enb_id")
 case "$enb_old" in sha256:*) ;; *) exit 1;; esac
 docker pull ` + quote(release.Image) + `
+if printf '%s\n' "$enb_mounts" | grep -qxF "$enb_socket"; then
+  docker run --rm --network none --read-only ` + quote(release.Image) + ` --help | grep -q -- '--host-containers-supported'
+fi
 test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' ` + quote(release.Image) + `)" = linux/amd64
 docker run --rm --network none --read-only ` + quote(release.Image) + ` --help | grep -q -- '--remote-permissions'
 enb_size=$(du -sk nodemgt | awk '{print $1}')

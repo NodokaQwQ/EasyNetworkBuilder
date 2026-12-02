@@ -20,6 +20,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/nodemgt/store"
 	v2 "github.com/NodokaQwQ/EasyNetworkBuilder/head/protocol/v2"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/utils/notifier"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/virtualnet"
 	agent_runtime "github.com/NodokaQwQ/EasyNetworkBuilder/head/web/agent"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/web/api"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/web/connection"
@@ -268,6 +269,13 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 		}
 		firewall.CompleteResult(uuid, params)
 		return v2.Success(req.ID, gin.H{"status": "success"})
+	case v2.MethodAgentContainersResult:
+		var params v2.ContainersResult
+		if err := bindV2Params(req.Params, &params); err != nil {
+			return v2.Error(req.ID, -32602, "invalid container result", nil)
+		}
+		virtualnet.CompleteContainerResult(uuid, params)
+		return v2.Success(req.ID, gin.H{"status": "success"})
 	case v2.MethodAgentProtectionResult:
 		var params v2.ProtectionResultParams
 		if err := bindV2Params(req.Params, &params); err != nil {
@@ -412,6 +420,18 @@ func WebSocketV2RPC(c *gin.Context) {
 		if err := v2.DecodeRequest(message, &req); err != nil {
 			conn.WriteJSON(v2.Error(nil, -32700, "parse error", err.Error()))
 			continue
+		}
+		if req.Method == v2.MethodAgentPull {
+			var params v2.PullParams
+			if bindV2Params(req.Params, &params) == nil {
+				version := 0
+				for _, capability := range params.Capabilities {
+					if capability == "host-containers" {
+						version = params.CapabilityVersions[capability]
+					}
+				}
+				virtualnet.SetContainerCapability(uuid, conn.ID, version)
+			}
 		}
 		resp := handleV2RPCWithPresence(uuid, req, false, false)
 		if req.ID != nil {

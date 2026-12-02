@@ -24,12 +24,12 @@ func ScanServiceHost(ctx context.Context, db *gorm.DB, id string) (ServicePolicy
 		rows, err = ScanServices(ctx, p, ServiceRuntimePolicy(db, policy))
 	}
 	nginx := "unknown"
-	if err == nil {
-		nginx, err = ScanNginxStatus(ctx, p)
-	}
+	// Docker discovery never opens SSH. Host Nginx uses its separate explicit
+	// adapter only when the administrator selects a Nginx operation.
+	nginx = "not-scanned (Docker via Node)"
 	updates := map[string]any{"last_attempt": now, "scan_error": ""}
 	if err != nil {
-		updates["scan_error"] = "SSH/Docker discovery unavailable; showing last successful snapshot"
+		updates["scan_error"] = "Node/Docker discovery unavailable; showing last successful snapshot"
 	} else {
 		// Use struct serialization for the snapshot; retain old status on failure.
 		policy.Snapshot = rows
@@ -86,6 +86,10 @@ func ScanDueServices(ctx context.Context, db *gorm.DB, enabled func() bool) {
 			if e != nil {
 				return
 			}
+			nodeIdentity, permission, e := ContainerNodeProfile(db, policy.ProfileID)
+			if e != nil {
+				return
+			}
 			go func() {
 				tick := time.NewTicker(time.Second)
 				defer tick.Stop()
@@ -97,6 +101,11 @@ func ScanDueServices(ctx context.Context, db *gorm.DB, enabled func() bool) {
 						current, e := CanonicalServiceProfile(db, policy.ProfileID)
 						latest, pe := LoadServicePolicy(db, policy.ProfileID)
 						if !enabled() || e != nil || pe != nil || current != identity || latest.Revision != policy.Revision || !latest.ScanEnabled {
+							cancel()
+							return
+						}
+						currentNode, currentPermission, e := ContainerNodeProfile(db, policy.ProfileID)
+						if e != nil || currentNode != nodeIdentity || currentPermission.Revision != permission.Revision {
 							cancel()
 							return
 						}

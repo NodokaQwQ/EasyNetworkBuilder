@@ -54,12 +54,12 @@ func serviceRemote(ctx context.Context, p Profile, script, input string) (string
 }
 
 func ScanServices(ctx context.Context, p Profile, policy ServicePolicy) ([]ServiceContainer, error) {
-	output, err := serviceRemote(ctx, p, serviceInventoryScript, "")
+	output, err := NodeContainerCall(ctx, p, "inventory", map[string]any{"policy": policy})
 	if err != nil {
 		return nil, err
 	}
 	var rows []ServiceContainer
-	if json.Unmarshal([]byte(output), &rows) != nil || len(rows) > 1000 {
+	if json.Unmarshal(output, &rows) != nil || len(rows) > 1000 {
 		return nil, errors.New("invalid or oversized Docker inventory")
 	}
 	for i := range rows {
@@ -67,7 +67,9 @@ func ScanServices(ctx context.Context, p Profile, policy ServicePolicy) ([]Servi
 		if !containerIDPattern.MatchString(rows[i].ID) {
 			return nil, errors.New("invalid container identity")
 		}
-		rows[i].Protected = directProtection(rows[i], policy)
+		if reason := directProtection(rows[i], policy); reason != "" {
+			rows[i].Protected = reason
+		}
 	}
 	// Protect all members of a control-stack project and all services mounting
 	// the same data. This is conservative by design, only in this web module.
@@ -186,9 +188,15 @@ func ServiceContainerAction(ctx context.Context, p Profile, policy ServicePolicy
 	}
 	switch action {
 	case "start", "stop", "restart":
-		return serviceRemote(ctx, p, "docker "+action+" "+quote(t.ContainerID), "")
+		b, e := NodeContainerCall(ctx, p, "container-"+action, map[string]any{"id": t.ContainerID, "policy": policy})
+		return string(b), e
 	case "logs":
-		return serviceRemote(ctx, p, "docker logs --tail 100 "+quote(t.ContainerID), "")
+		b, e := NodeContainerCall(ctx, p, "container-logs", map[string]any{"id": t.ContainerID, "policy": policy})
+		var result struct {
+			Output string `json:"output"`
+		}
+		_ = json.Unmarshal(b, &result)
+		return result.Output, e
 	}
 	return "", errors.New("unsupported container operation")
 }

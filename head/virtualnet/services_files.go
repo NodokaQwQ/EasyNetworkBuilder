@@ -11,9 +11,8 @@ import (
 	"strings"
 )
 
-// The fixed Python helper is transported over pinned SSH; nothing is installed
-// on the host. It needs python3, flock (Linux) and Docker Compose v2. No caller
-// supplied shell fragments are executed.
+// The fixed Python helper is retained only for host Nginx over pinned SSH.
+// Docker/Compose use the Node implementation, never this SSH adapter.
 //
 //go:embed services_helper.py
 var serviceHelper string
@@ -90,7 +89,11 @@ func ServiceFileOperation(ctx context.Context, p Profile, policy ServicePolicy, 
 	if err := ValidateServiceTarget(t); err != nil {
 		return result, err
 	}
-	rows, err := ScanServices(ctx, p, policy)
+	var rows []ServiceContainer
+	var err error
+	if t.Kind == "compose" || t.Kind == "container" {
+		rows, err = ScanServices(ctx, p, policy)
+	}
 	if err != nil {
 		return result, err
 	}
@@ -114,6 +117,16 @@ func ServiceFileOperation(ctx context.Context, p Profile, policy ServicePolicy, 
 		return result, errors.New("configuration exceeds 256 KiB")
 	}
 	input, _ := json.Marshal(map[string]any{"target": t, "action": action, "digest": digest, "files": files, "backup": backup, "policy": policy, "inventory": rows})
+	if t.Kind == "compose" {
+		output, e := NodeContainerCall(ctx, p, "compose", json.RawMessage(input))
+		if e != nil {
+			return result, e
+		}
+		if json.Unmarshal(output, &result) != nil {
+			return result, errors.New("invalid Node Compose result")
+		}
+		return result, nil
+	}
 	// The request is stdin, never argv or shell interpolation. Helper stderr is
 	// captured only to a discarded pipe; credential-bearing diagnostics stay remote.
 	script := "python3 -c " + quote("import base64;exec(base64.b64decode("+"'"+base64.StdEncoding.EncodeToString([]byte(serviceHelper))+"'))")

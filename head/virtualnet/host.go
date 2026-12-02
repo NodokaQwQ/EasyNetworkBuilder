@@ -54,7 +54,6 @@ func (b *limitedOutput) Write(p []byte) (int, error) {
 
 func HostOperation(ctx context.Context, profile Profile, policy PolicyInput, request HostRequest) (any, error) {
 	var command string
-	sudo := false
 	switch request.Operation {
 	case "exec":
 		if !policy.HostExec {
@@ -65,53 +64,7 @@ func HostOperation(ctx context.Context, profile Profile, policy PolicyInput, req
 		}
 		command = request.Command
 	case "docker":
-		if request.Project == "enb-managed-node" {
-			if !policy.NodeDocker {
-				return nil, errors.New("managed Node Docker permission is disabled")
-			}
-			command = "set -eu\n" + loginDeploymentPaths + managedProjectGuard + `test -f "$enb_target/compose.yaml"
-test ! -L "$enb_target/compose.yaml"
-test ! -L "$enb_target/permissions.yaml"
-test ! -L "$enb_target/node-version.yaml"
-test ! -L "$enb_target/.env"
-cd "$enb_target"
-set -- -p enb-managed-node -f compose.yaml
-if [ -f permissions.yaml ]; then set -- "$@" -f permissions.yaml; fi
-if [ -f node-version.yaml ]; then set -- "$@" -f node-version.yaml; fi
-test "$(docker compose "$@" config --services)" = node
-docker compose "$@" `
-			sudo = profile.Sudo // Only the explicit, fixed managed Compose operation.
-		} else {
-			var project *Project
-			for i := range policy.Projects {
-				if policy.Projects[i].Name == request.Project {
-					project = &policy.Projects[i]
-					break
-				}
-			}
-			if project == nil {
-				return nil, errors.New("Compose project is not authorized")
-			}
-			// Resolve every path component; do not accept symlink aliases.
-			command = "set -eu\ntest \"$(cd -P " + quote(project.Directory) + " && pwd)\" = " + quote(project.Directory) + "\ncd " + quote(project.Directory) + "\ntest -f compose.yaml\ntest ! -L compose.yaml\ntest ! -L .env\n" +
-				"for enb_id in $(docker ps -aq --filter label=com.docker.compose.project=" + quote(project.Name) + "); do\n" +
-				"test \"$(docker inspect -f '{{index .Config.Labels \"com.docker.compose.project.working_dir\"}}' \"$enb_id\")\" = " + quote(project.Directory) + "\ndone\n" +
-				"docker compose -p " + quote(project.Name) + " -f compose.yaml "
-		}
-		switch request.Action {
-		case "status":
-			command += "ps --all"
-		case "logs":
-			command += "logs --no-color --tail 200"
-		case "restart":
-			command += "restart"
-		case "start":
-			command += "start"
-		case "stop":
-			command += "stop"
-		default:
-			return nil, errors.New("unsupported Compose operation")
-		}
+		return nil, errors.New("Docker execution is disabled here; use Node host-container management")
 	case "list", "download", "upload":
 		if !policy.HostFiles {
 			return nil, errors.New("host file permission is disabled")
@@ -134,21 +87,6 @@ docker compose "$@" `
 		case <-watchDone:
 		}
 	}()
-	// Fixed Compose operations can reuse explicitly configured deployment sudo,
-	// but raw host commands never get a password or a privileged wrapper.
-	if sudo {
-		output := &limitedOutput{}
-		err = runOutput(ctx, c, profile, command, "", output)
-		code := 0
-		if err != nil {
-			var exit remoteExitError
-			if !errors.As(err, &exit) {
-				return nil, err
-			}
-			code = exit.code
-		}
-		return map[string]any{"output": string(output.data), "exit_code": code, "truncated": output.truncated}, nil
-	}
 	s, err := c.NewSession()
 	if err != nil {
 		return nil, errors.New("SSH session failed")

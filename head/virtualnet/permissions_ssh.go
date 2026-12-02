@@ -27,6 +27,11 @@ func nodePermissionsScript(policy Policy) string {
 		return "exit 1"
 	}
 	override := fmt.Sprintf("services:\n  node:\n    image: %s\n    command: [\"--disable-auto-update\", \"--enable-remote-control=%t\", %s]\n", image, policy.NodeAllowlist() != "none", strconv.Quote("--remote-permissions="+policy.NodeAllowlist()))
+	check := ""
+	if policy.NodeContainers {
+		override += "    volumes:\n      - type: bind\n        source: /var/run/docker.sock\n        target: /var/run/docker.sock\n        bind:\n          create_host_path: false\n"
+		check = "test -S /var/run/docker.sock\ndocker run --rm --network none --read-only " + quote(image) + " --help | grep -q -- '--host-containers-supported'\n"
+	}
 	return `set -eu
 ` + loginDeploymentPaths + `
 test -d "$enb_target"
@@ -57,6 +62,7 @@ rm -f -- "$enb_config"
 docker image inspect ` + quote(image) + ` >/dev/null 2>&1 || docker pull ` + quote(image) + `
 # Fail closed BEFORE replacing configuration: old Agents ignore no permissions.
 docker run --rm --network none --read-only ` + quote(image) + ` --help | grep -q -- '--remote-permissions'
+` + check + `
 umask 077
 enb_override=$(mktemp "$enb_target/.permissions.XXXXXXXX")
 trap 'rm -f -- "$enb_override"' EXIT

@@ -114,14 +114,14 @@ func ServiceRuntimePolicy(db *gorm.DB, policy ServicePolicy) ServicePolicy {
 
 func CanonicalServiceProfile(db *gorm.DB, id string) (Profile, error) {
 	var p Profile
-	if db.First(&p, "peer_id = ?", id).Error != nil || !p.CredentialsPresent() {
-		return p, errors.New("SSH credentials unavailable")
+	if db.First(&p, "peer_id = ?", id).Error != nil {
+		return p, errors.New("host association unavailable")
 	}
 	// Deduplicate bootstrap and linked peer identities for the same physical host.
 	if p.HostID != "" && !strings.HasPrefix(p.PeerID, "host:") {
 		hostID := p.HostID
 		p = Profile{}
-		if db.First(&p, "peer_id = ?", "host:"+hostID).Error != nil || !p.CredentialsPresent() {
+		if db.First(&p, "peer_id = ?", "host:"+hostID).Error != nil {
 			return p, errors.New("host SSH identity unavailable")
 		}
 	}
@@ -183,6 +183,15 @@ func SaveServicePolicy(db *gorm.DB, in ServicePolicy) error {
 }
 
 func ServiceDialProfile(ctx context.Context, db *gorm.DB, policy ServicePolicy) (Profile, error) {
+	if !policy.Enabled {
+		return Profile{}, errors.New("service management is not authorized for this host")
+	}
+	p, _, err := ContainerNodeProfile(db, policy.ProfileID)
+	return p, err
+}
+
+// Host Nginx is not Docker: retain its explicit SSH adapter separately.
+func ServiceSSHProfile(ctx context.Context, db *gorm.DB, policy ServicePolicy) (Profile, error) {
 	p, err := CanonicalServiceProfile(db, policy.ProfileID)
 	if err != nil {
 		return p, err

@@ -2,7 +2,9 @@ package jsonrpc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/database/accounts"
@@ -121,6 +123,7 @@ func virtualnetPermissionsSave(ctx context.Context, req *rpc.JsonRpcRequest) (an
 	closed.HostFiles = false
 	closed.HostExec = false
 	closed.NodeDocker = false
+	closed.NodeContainers = false
 	closed.Projects = nil
 	if err = virtualnet.SavePolicy(db, closed); err != nil {
 		result["error"] = "could not suspend previous permissions"
@@ -279,6 +282,76 @@ func virtualnetHostOperation(ctx context.Context, req *rpc.JsonRpcRequest, works
 		return result, nil
 	}
 	virtualnetAudit(ctx, "authorized host operation", p.PeerID) // Never log user-supplied commands/file contents.
+	if in.Operation == "docker" {
+		if in.Action != "status" && in.Action != "logs" && in.Action != "start" && in.Action != "stop" && in.Action != "restart" {
+			result["error"] = "unsupported Compose operation"
+			return result, nil
+		}
+		nodeProfile, _, e := virtualnet.ContainerNodeProfile(dbcore.GetDBInstance(), p.PeerID)
+		if e != nil {
+			result["error"] = e.Error()
+			return result, nil
+		}
+		if in.Project == "enb-managed-node" {
+			result["error"] = "Node cannot stop/restart its own management container; use the dedicated deployment/recovery actions"
+			return result, nil
+		}
+		var project *virtualnet.Project
+		for i := range policy.Projects {
+			if policy.Projects[i].Name == in.Project {
+				project = &policy.Projects[i]
+				break
+			}
+		}
+		if project == nil {
+			result["error"] = "Compose project is not authorized"
+			return result, nil
+		}
+		canonical, e := virtualnet.CanonicalServiceProfile(dbcore.GetDBInstance(), p.PeerID)
+		if e != nil {
+			result["error"] = e.Error()
+			return result, nil
+		}
+		unlock, e := virtualnet.LockServiceHost(canonical.PeerID)
+		if e != nil {
+			result["error"] = e.Error()
+			return result, nil
+		}
+		defer unlock()
+		servicePolicy, e := virtualnet.LoadServicePolicy(dbcore.GetDBInstance(), canonical.PeerID)
+		if e != nil {
+			result["error"] = e.Error()
+			return result, nil
+		}
+		servicePolicy = virtualnet.ServiceRuntimePolicy(dbcore.GetDBInstance(), servicePolicy)
+		if in.Action == "status" {
+			data, e := virtualnet.ScanServices(ctx, nodeProfile, servicePolicy)
+			if e != nil {
+				result["error"] = e.Error()
+			} else {
+				selected := []virtualnet.ServiceContainer{}
+				for _, row := range data {
+					if row.Project == project.Name && row.Directory == project.Directory {
+						selected = append(selected, row)
+					}
+				}
+				encoded, _ := json.Marshal(selected)
+				result["result"] = map[string]any{"output": string(encoded), "exit_code": 0}
+			}
+			return result, nil
+		}
+		target := virtualnet.ServiceTarget{Kind: "compose", Name: project.Name, Directory: project.Directory, Files: []string{project.Directory + "/compose.yaml"}}
+		preview, e := virtualnet.ServiceFileOperation(ctx, nodeProfile, servicePolicy, target, "read", "", nil, "")
+		if e == nil {
+			preview, e = virtualnet.ServiceFileOperation(ctx, nodeProfile, servicePolicy, target, in.Action, preview.Digest, nil, "")
+		}
+		if e != nil {
+			result["error"] = e.Error()
+		} else {
+			result["result"] = map[string]any{"output": strings.Join(preview.Warnings, "\n"), "exit_code": 0}
+		}
+		return result, nil
+	}
 	value, err := virtualnet.HostOperation(ctx, dialProfile, policy, in.HostRequest)
 	if err != nil {
 		result["error"] = err.Error()
