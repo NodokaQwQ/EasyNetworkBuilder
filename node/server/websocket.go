@@ -45,6 +45,10 @@ var v2BasePullCapabilities = []string{"exec", "ping", "route", "message", "event
 func currentV2PullCapabilities() ([]string, map[string]int) {
 	caps := append([]string(nil), v2BasePullCapabilities...)
 	versions := map[string]int{}
+	if pkg_flags.PermissionAllowed("containers") {
+		caps = append(caps, "host-containers")
+		versions["host-containers"] = 1
+	}
 	if pkg_flags.PermissionAllowed("mcp") {
 		caps = append(caps, v2.CapabilityMCPFull)
 		versions[v2.CapabilityMCPFull] = v2.MCPFullVersion
@@ -437,6 +441,8 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 		return true
 	}
 	switch method {
+	case v2.MethodAgentContainers, v2.MethodAgentContainersCancel:
+		return processContainersEvent(method, params)
 	case v2.MethodAgentExec:
 		var p struct {
 			TaskID  string `json:"task_id"`

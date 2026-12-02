@@ -13,7 +13,7 @@ COPY LICENSE /usr/share/licenses/enb/node/LICENSE
 RUN chmod +x /app/node && ln -s node /app/Lite-Plus-agent
 
 # Node detects this marker before attempting host updates or relocation.
-RUN touch /.enb-node-container
+RUN apk add --no-cache ca-certificates tzdata docker-cli docker-cli-compose && touch /.enb-node-container
 
 ENV GODEBUG=disablethp=1
 

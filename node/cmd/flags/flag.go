@@ -58,7 +58,7 @@ func PermissionAllowed(name string) bool {
 		return false
 	}
 	if GlobalConfig.RemotePermissions == "" {
-		return true // Backward compatibility for existing installations.
+		return name != "containers" // New root-equivalent capability must be explicitly opted into.
 	}
 	for _, permission := range strings.Split(GlobalConfig.RemotePermissions, ",") {
 		if permission == name {
@@ -75,7 +75,7 @@ func ValidateRemotePermissions(value string) error {
 	seen := map[string]bool{}
 	for _, name := range strings.Split(value, ",") {
 		switch name {
-		case "none", "terminal", "files", "exec", "mcp", "firewall", "protection":
+		case "none", "terminal", "files", "exec", "mcp", "firewall", "protection", "containers":
 		default:
 			return fmt.Errorf("unknown remote permission %q", name)
 		}

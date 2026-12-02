@@ -12,7 +12,7 @@ FROM alpine:3.23
 ARG ENB_VERSION=0.1.0
 ARG ENB_REVISION=unknown
 LABEL org.opencontainers.image.version=$ENB_VERSION org.opencontainers.image.revision=$ENB_REVISION org.opencontainers.image.source="https://github.com/NodokaQwQ/EasyNetworkBuilder" org.opencontainers.image.licenses="GPL-3.0" io.enb.component="node"
-RUN apk add --no-cache ca-certificates tzdata && touch /.enb-node-container
+RUN apk add --no-cache ca-certificates tzdata docker-cli docker-cli-compose && touch /.enb-node-container
 WORKDIR /app
 ENV GODEBUG=disablethp=1
 COPY --from=build /out/node /app/node
