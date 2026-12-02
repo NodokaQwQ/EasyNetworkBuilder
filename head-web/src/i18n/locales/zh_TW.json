@@ -1391,6 +1391,8 @@
     "list": "瀏覽目錄",
     "list_truncated": "僅顯示前 500 項",
     "logs": "日誌",
+    "node_containers": "Node 宿主機容器管理（Docker / Compose）",
+    "node_containers_warning": "授予 Node 宿主機 Docker Socket 存取，通常等同 root 權限。容器操作經 Node 執行，不回退 SSH。Compose 臨時容器僅掛載所選專案目錄，不掛載宿主根目錄。套用或撤銷需 SSH 重建 Node 及支援此功能的新版不可變映像。",
     "node_docker": "受管 Node Docker 操作",
     "node_exec": "Node 命令",
     "node_features": "Node 容器功能",

@@ -1391,6 +1391,8 @@
     "list": "一覧",
     "list_truncated": "先頭 500 件のみ表示",
     "logs": "ログ",
+    "node_containers": "Node ホストコンテナー管理（Docker / Compose）",
+    "node_containers_warning": "ホスト Docker Socket へのアクセスは通常 root 相当です。コンテナー操作は Node 経由で実行し SSH にフォールバックしません。Compose の一時コンテナーは選択したプロジェクトのみマウントします。有効化と解除には SSH による Node 再作成と対応する新版の不変イメージが必要です。",
     "node_docker": "管理 Node の Docker 操作",
     "node_exec": "Node コマンド",
     "node_features": "Node コンテナ機能",

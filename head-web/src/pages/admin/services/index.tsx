@@ -7,6 +7,7 @@ import { materialSymbol } from "@/theme/MaterialSymbol";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import { createRandomId } from "@/utils/randomId";
 import { sourceDiff, type ConfigFile, type Container, type Policy, type Preview, type Snapshot, type Target } from "./types";
+import ContainerManager from "./ContainerManager";
 
 const RefreshIcon = materialSymbol("Refresh");
 const SearchIcon = materialSymbol("Search");
@@ -106,7 +107,18 @@ export default function ServiceManagement() {
       <TextField size="small" label={t("hostctl.otp")} value={otp} onChange={e => setOTP(e.target.value)} />
       <Stack direction="row" spacing={1}><Button variant="contained" disabled={busy} onClick={() => void action(() => authorize())}>{t("hostctl.authorize")}</Button><Button variant="outlined" disabled={busy} onClick={() => void action(() => authorize(true))}>{t("hostctl.passkey")}</Button></Stack>
     </Stack></Paper> : <Alert severity="success">{t("services.authorized")}</Alert>}
-    <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">{["inventory", "managed", "policy", "history"].map(k => <Tab key={k} label={t(`services.${k}`)} />)}</Tabs>
+    <Alert severity="info">Docker / Compose 使用 Node 控制连接。请在「虚拟内网 → 权限与宿主机管理」启用宿主机容器管理，并应用新版 Node 镜像。SSH 设置仅用于宿主机 Nginx、安装与救援。</Alert>
+    <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">{["inventory", "managed", "policy", "history"].map(k => <Tab key={k} label={t(`services.${k}`)} />)}<Tab label="容器与资源" /></Tabs>
+    {tab === 4 && <ContainerManager key={hostID} rows={rows} disabled={busy || !authorized || !hostID} refresh={reload} operate={async (kind, payload = {}, confirmed = false) => {
+      setBusy(true);
+      try {
+      const response = await fetch("/api/rpc2", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(200000), body: JSON.stringify({ jsonrpc: "2.0", id: createRandomId(), method: "admin:containers.operation", params: { profile_id: hostID, action: kind, payload, confirmed, grant: grant.current, page_id: pageID.current } }) });
+      const data = await response.json(); if (data.result?.next_grant) grant.current = data.result.next_grant;
+      if (kind === "compose-create" && data.result?.data?.failed) throw Error(data.result.data.warnings?.join("\n") || "Compose deployment failed; inspect host state");
+      if (!response.ok || data.error || data.result?.error) throw Error(data.error?.message || data.result?.error || `HTTP ${response.status}`);
+      return data.result.data;
+      } finally { setBusy(false); }
+    }} />}
     {tab === 0 && <>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}><Button variant="contained" startIcon={<SearchIcon />} disabled={busy || !authorized || !policy?.enabled} onClick={() => void action(async () => { await operate("scan"); await reload(); })}>{t("services.scan")}</Button><Button variant="outlined" startIcon={<RefreshIcon />} disabled={busy || !hostID} onClick={() => void action(reload)}>{t("services.refresh")}</Button></Stack>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>

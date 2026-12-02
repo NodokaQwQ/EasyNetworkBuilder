@@ -15,11 +15,11 @@ const LinkIcon = materialSymbol("Link");
 type Project = { name: string; directory: string };
 type Policy = {
   peer_id: string; revision: number; node_image: string; projects: Project[];
-  node_terminal: boolean; node_files: boolean; node_exec: boolean; node_mcp: boolean; node_firewall: boolean; node_protection: boolean;
+  node_terminal: boolean; node_files: boolean; node_exec: boolean; node_mcp: boolean; node_firewall: boolean; node_protection: boolean; node_containers: boolean;
   host_terminal: boolean; host_files: boolean; host_exec: boolean; node_docker: boolean;
 };
 type FileEntry = { name: string; size: number; directory: boolean; symlink: boolean };
-const nodeKeys = ["node_terminal", "node_files", "node_exec", "node_mcp", "node_firewall", "node_protection"] as const;
+const nodeKeys = ["node_terminal", "node_files", "node_exec", "node_mcp", "node_firewall", "node_protection", "node_containers"] as const;
 const hostKeys = ["host_terminal", "host_files", "host_exec", "node_docker"] as const;
 
 export default function NodePermissions({ peer, onClose, initialTab = 0 }: { peer: { id: string; hostname: string }; onClose: () => void; initialTab?: number }) {
@@ -81,6 +81,7 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
         {policy && tab === 0 && <>
           <Typography variant="h6">{t("hostctl.node_features")}</Typography><Typography variant="body2">{t("hostctl.reported")}: {reported}</Typography>
           <Box>{nodeKeys.map(k => <FormControlLabel key={k} control={<Checkbox checked={!!policy[k]} disabled={busy || !associated} onChange={(_, v) => toggle(k, v)} />} label={t(`hostctl.${k}`)} />)}</Box>
+          {policy.node_containers && <Alert severity="warning">{t("hostctl.node_containers_warning")}</Alert>}
           <TextField size="small" label={t("hostctl.image")} value={policy.node_image || ""} disabled={busy || !associated} onChange={e => { setPolicy({ ...policy, node_image: e.target.value }); setConfirmed(false); }} helperText={t("hostctl.image_hint")} />
           <FormControlLabel control={<Checkbox checked={applyNode} disabled={busy || !associated} onChange={(_, v) => setApplyNode(v)} />} label={t("hostctl.apply_node")} />
           <Divider /><Typography variant="h6">{t("hostctl.host_features")}</Typography>
@@ -113,9 +114,10 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
           <Button variant="contained" color="warning" sx={{ alignSelf: "flex-start" }} disabled={busy || !saved?.host_exec || !command.trim()} onClick={() => void action(async () => { const result = await host({ operation: "exec", command }); setOutput(`${result.output}\nexit=${result.exit_code}${result.truncated ? " (truncated)" : ""}`); setCommand(""); })}>{t("hostctl.execute")}</Button>
         </>}
         {tab === 4 && <>
+          <Alert severity="info">日常容器和 Compose 操作已迁移至「服务管理 → 容器与资源」，通过 Node 执行。Node 自身启停、升级和恢复属于部署维护，避免由 Node 停止自身切断控制链路。</Alert>
           <Alert severity="warning">{t("hostctl.docker_notice")}</Alert>
           <TextField size="small" select label={t("hostctl.project")} value={project} onChange={e => setProject(e.target.value)}><MenuItem value="enb-managed-node">enb-managed-node</MenuItem>{saved?.projects?.map(p => <MenuItem key={p.name} value={p.name}>{p.name} · {p.directory}</MenuItem>)}</TextField>
-          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>{["status", "logs", "start", "restart", "stop"].map(kind => <Button size="small" variant="outlined" key={kind} color={kind === "stop" ? "warning" : "primary"} disabled={busy || (project === "enb-managed-node" ? !saved?.node_docker : !saved?.projects.some(p => p.name === project))} onClick={() => void action(async () => { const result = await host({ operation: "docker", project, action: kind }); setOutput(`${result.output}\nexit=${result.exit_code}`); })}>{t(`hostctl.${kind}`)}</Button>)}</Stack>
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>{["status", "logs", "start", "restart", "stop"].map(kind => <Button size="small" variant="outlined" key={kind} color={kind === "stop" ? "warning" : "primary"} disabled={busy || !saved?.node_containers || project === "enb-managed-node" || !saved?.projects.some(p => p.name === project)} onClick={() => void action(async () => { const result = await host({ operation: "docker", project, action: kind }); setOutput(`${result.output}\nexit=${result.exit_code}`); })}>{t(`hostctl.${kind}`)}</Button>)}</Stack>
         </>}
         {tab === 5 && <NodeUpgrade peerID={peer.id} enabled={!!saved?.node_docker} busy={busy} submit={async (version, image) => {
           await action(async () => { const result = await authorizedCall("admin:virtualnet.node.update", { version, image, confirmed: true }); setMessage(`Node 更新任务已提交：${result.job.id}。任务在后台运行，请查看进度，不要重复提交。`); });

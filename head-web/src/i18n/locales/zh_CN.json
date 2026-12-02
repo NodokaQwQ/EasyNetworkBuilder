@@ -1391,6 +1391,8 @@
     "list": "浏览目录",
     "list_truncated": "仅显示前 500 项",
     "logs": "日志",
+    "node_containers": "Node 宿主机容器管理（Docker / Compose）",
+    "node_containers_warning": "授予 Node 宿主机 Docker Socket 访问，通常等同宿主机 root 权限。日常容器操作经 Node 执行，不回退 SSH。Compose 使用临时本地执行容器访问所选项目目录，不挂载宿主机根目录。应用或撤销需要通过 SSH 重建 Node；必须选择支持此功能的新版不可变镜像。",
     "node_docker": "受管 Node Docker 操作",
     "node_exec": "Node 命令执行",
     "node_features": "Node 容器内功能",

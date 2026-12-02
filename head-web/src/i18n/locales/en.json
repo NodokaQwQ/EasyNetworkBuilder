@@ -1391,6 +1391,8 @@
     "list": "List directory",
     "list_truncated": "Only the first 500 entries are shown",
     "logs": "Logs",
+    "node_containers": "Node host container management (Docker / Compose)",
+    "node_containers_warning": "Grants Node access to the host Docker socket, normally root-equivalent. Container operations use Node, never SSH fallback. Compose uses short-lived local helpers mounting only the selected project directory, not the host root. Applying or revoking requires SSH recreation of Node and a new immutable image supporting this capability.",
     "node_docker": "Managed Node Docker operations",
     "node_exec": "Node commands",
     "node_features": "Node container features",

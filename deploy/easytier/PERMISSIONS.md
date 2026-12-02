@@ -4,19 +4,20 @@
 
 ## 权限分层
 
-- **Node 容器内**：终端、文件管理、命令、MCP、防火墙、服务保护独立选择。MCP 操作还需对应终端／文件／命令权限。Agent 用本地 `--remote-permissions=terminal,files,exec,mcp,firewall,protection` 白名单控制，`none` 全禁用，总开关关闭优先；未配置白名单保持旧行为。
+- **Node 容器内**：终端、文件管理、命令、MCP、防火墙、服务保护独立选择。MCP 操作还需对应终端／文件／命令权限。Agent 本地白名单增加 `containers`，`none` 全禁用，总开关关闭优先；旧版空白名单保持其他功能旧行为，但**不会授予 containers**。
+- **Node 宿主机容器管理（新增源码，未发布）**：独立 `node_containers` 开关默认关闭，启用时需明确确认 root 等价风险、选择支持功能的不可变镜像并经 SSH 应用，给 Node 增加 `/var/run/docker.sock`；撤销应用后移除覆盖挂载。日常 Docker／Compose 通过 Node 当前控制连接，不回退 SSH。详见[服务管理](../../docs/service-management.md)。
 - **宿主机**：网页 SSH 终端、SFTP 文件、SSH 命令独立控制入口，使用保存的 SSH 登录账号，不自动 sudo。root 登录就是 root 权限。
-- **受管 Node Docker**：固定 `enb-managed-node` 项目，状态／最多 200 行日志／启动／重启／停止，可使用原先明确配置的部署 sudo。
-- **其他 Compose 项目**：逐行指定 `项目名 /绝对目录`，只使用该目录的 `compose.yaml`，校验容器项目工作目录。不自动 sudo、不 pull/up/down、不删除数据，仅状态／日志／启动／重启／停止。SSH 账号须已有直接 Docker 访问权限；Docker 权限通常等同 root。
+- **受管 Node 部署维护**：原 `node_docker` 仍用于专用升级等维护入口；不允许由 Node 通用容器管理停止／重启自身。部署、权限应用、升级、恢复继续使用独立 SSH 流程。
+- **其他 Compose 项目**：旧逐行白名单入口也改经 Node，要求 `node_containers`，只接受状态／日志／启动／重启／停止。完整原文件管理和资源操作使用「服务管理 → 容器与资源」。
 
-这些是**功能入口授权，不是操作系统隔离**。开放终端或任意命令后，用户仍可用 shell 读写该账号可访问的文件或执行 Docker；关闭文件按钮不能阻止这些 shell 操作。未增加 Docker Socket、privileged、宿主目录挂载或系统权限。
+这些是**功能入口授权，不是操作系统隔离**。开放终端或任意命令后，用户仍可用 shell 读写该账号可访问的文件或执行 Docker；关闭文件按钮不能阻止这些 shell 操作。新容器权限会增加 Docker Socket；即使没有挂载宿主根目录，Socket 本身仍通常等同 root。
 
 ## 应用 Node 权限
 
 1. 先升级包含此功能的 Head。已发布 Node `node-permissions-20261127-1`，digest `sha256:218003521e37d3b7bab117532447cbcd040f9a86fa4a0d6a7387d25c51ecd1bb`；尚未部署至服务器。
 2. 勾选 Node 权限、「通过 SSH 应用 Node 权限并重建容器」及风险确认。镜像 digest 留空使用本次 Head 固定的新版 Node；也可明确填写同仓库不可变 digest。
 3. 后端通过固定指纹 SSH 连接，检查现有受管项目及原固定镜像、原启动命令；只接受自动部署的 `~/enb/node`，不覆盖手工改过的启动参数。
-4. 先检查镜像帮助是否支持 `--remote-permissions`，旧镜像拒绝，原配置不变。
+4. 先检查镜像帮助是否支持 `--remote-permissions`；开启容器管理还需 `--host-containers-supported` 和宿主 Docker Socket。旧镜像拒绝，原配置不变；不要假定历史已发布镜像包含本次未发布功能。
 5. 在安装目录原子写入 `permissions.yaml` 覆盖文件，然后以 `-f compose.yaml -f permissions.yaml` 重建 Node。原 Compose／`.env`／Token／端口／网络模式／快照保持不变，代理短暂中断。
 6. 核对应用之后 Agent 新连接及新上报的总开关、精确白名单，确认后才保存授权状态。Head 必须先升级支持 `remote_permissions` 数据字段；新 Agent 不保证兼容旧 Head。
 
