@@ -19,7 +19,7 @@ printf '['
 sep=''
 for id in $ids; do
  printf '%s' "$sep"
- docker inspect --format '{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Config.Image}},"state":{{json .State.Status}},"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}"none"{{end}},"project":{{json (index .Config.Labels "com.docker.compose.project")}},"service":{{json (index .Config.Labels "com.docker.compose.service")}},"directory":{{json (index .Config.Labels "com.docker.compose.project.working_dir")}},"config_files":{{json (index .Config.Labels "com.docker.compose.project.config_files")}},"environment_file":{{json (index .Config.Labels "com.docker.compose.project.environment_file")}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"ports":{{json .NetworkSettings.Ports}}}' "$id"
+  docker inspect --format '{{$labels := index .Config "Labels"}}{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Config.Image}},"state":{{json .State.Status}},"health":{{with (index .State "Health")}}{{json .Status}}{{else}}"none"{{end}},"project":{{with $labels}}{{json (index . "com.docker.compose.project")}}{{else}}""{{end}},"service":{{with $labels}}{{json (index . "com.docker.compose.service")}}{{else}}""{{end}},"directory":{{with $labels}}{{json (index . "com.docker.compose.project.working_dir")}}{{else}}""{{end}},"config_files":{{with $labels}}{{json (index . "com.docker.compose.project.config_files")}}{{else}}""{{end}},"environment_file":{{with $labels}}{{json (index . "com.docker.compose.project.environment_file")}}{{else}}""{{end}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"ports":{{json .NetworkSettings.Ports}}}' "$id"
  sep=','
 done
 printf ']'
