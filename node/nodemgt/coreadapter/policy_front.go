@@ -140,6 +140,9 @@ type frontSpec struct {
 	TLS              *tls.Config
 	Network          string
 	WSPath           string
+	WSEarlyHeader    string
+	WSMaxEarlyData   int
+	WSHeartbeat      int
 }
 
 func randomHex16() (string, error) {
@@ -983,6 +986,14 @@ func outboundViaTag(settings string) string {
 }
 
 func hopFromOutbound(spec OutboundSpec) (egressHop, bool) {
+	// Advanced transports must use the real core dialer, not the minimal
+	// policy-front shortcut which cannot reproduce their ClientHello/early data.
+	advanced := optionMap(spec.SettingsJSON)
+	for _, key := range []string{"ws_headers", "ws_max_early_data", "ws_early_data_header_name", "ws_heartbeat_period", "tls_min_version", "tls_max_version", "tls_session_resumption"} {
+		if v, ok := advanced[key]; ok && v != nil {
+			return egressHop{}, false
+		}
+	}
 	proto := strings.ToLower(spec.Protocol)
 	if proto != "socks" && proto != "http" && proto != "vless" {
 		return egressHop{}, false
@@ -1489,6 +1500,10 @@ func inboundWSPath(in InboundSpec) string {
 		_ = json.Unmarshal([]byte(in.StreamJSON), &stream)
 	}
 	path := strings.TrimSpace(stream.WSSettings.Path)
+	path, _, _ = wsPathOptions(path, optionMap(in.SettingsJSON))
+	if u, err := url.Parse(path); err == nil {
+		path = u.Path
+	}
 	if path == "" {
 		return "/"
 	}
@@ -1500,7 +1515,9 @@ func inboundWSPath(in InboundSpec) string {
 
 func inboundServerTLS(in InboundSpec) *tls.Config {
 	if in.TLS != nil {
-		return in.TLS.Clone()
+		cfg := in.TLS.Clone()
+		applyFrontTLSOptions(cfg, in)
+		return cfg
 	}
 	if strings.TrimSpace(in.CertPEM) == "" || strings.TrimSpace(in.KeyPEM) == "" {
 		return nil
@@ -1509,7 +1526,9 @@ func inboundServerTLS(in InboundSpec) *tls.Config {
 	if err != nil {
 		return nil
 	}
-	return &tls.Config{Certificates: []tls.Certificate{cert}}
+	cfg := &tls.Config{Certificates: []tls.Certificate{cert}}
+	applyFrontTLSOptions(cfg, in)
+	return cfg
 }
 
 func newFrontSpec(listen, dest, proto string, in InboundSpec, users []UserSpec, sendProxy bool) frontSpec {
@@ -1518,6 +1537,8 @@ func newFrontSpec(listen, dest, proto string, in InboundSpec, users []UserSpec, 
 		network = "ws"
 	}
 	identity := identityFront(in, users)
+	options := optionMap(in.SettingsJSON)
+	_, size, header := wsPathOptions(inboundWSRawPath(in), options)
 	return frontSpec{
 		InboundID:        in.ID,
 		Addr:             listen,
@@ -1529,6 +1550,9 @@ func newFrontSpec(listen, dest, proto string, in InboundSpec, users []UserSpec, 
 		TLS:              inboundServerTLS(in),
 		Network:          network,
 		WSPath:           inboundWSPath(in),
+		WSEarlyHeader:    header,
+		WSMaxEarlyData:   jsonPort(size),
+		WSHeartbeat:      jsonPort(options["ws_heartbeat_period"]),
 	}
 }
 
@@ -2390,11 +2414,37 @@ func serveVLESSWS(front *spliceFront, ln net.Listener, spec frontSpec, policy *p
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-		wc, err := wsUpgrader.Upgrade(w, r, nil)
+		var early []byte
+		response := http.Header{}
+		if spec.WSMaxEarlyData > 0 && spec.WSEarlyHeader != "" {
+			encoded := r.Header.Get(spec.WSEarlyHeader)
+			if len(encoded) > (spec.WSMaxEarlyData+2)/3*4 {
+				http.Error(w, "early data too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			if encoded != "" {
+				var err error
+				early, err = base64.RawURLEncoding.DecodeString(encoded)
+				if err != nil || len(early) > spec.WSMaxEarlyData {
+					http.Error(w, "invalid early data", http.StatusBadRequest)
+					return
+				}
+				if strings.EqualFold(spec.WSEarlyHeader, "Sec-WebSocket-Protocol") {
+					response.Set("Sec-WebSocket-Protocol", encoded)
+				}
+			}
+		}
+		wc, err := wsUpgrader.Upgrade(w, r, response)
 		if err != nil {
 			return
 		}
-		conn := newWSConn(wc)
+		var conn net.Conn = newWSConn(wc)
+		if len(early) > 0 {
+			conn = &prefixedWSConn{Conn: conn, reader: io.MultiReader(bytes.NewReader(early), conn)}
+		}
+		if spec.WSHeartbeat > 0 {
+			conn = &heartbeatWSConn{Conn: conn, stop: startFrontWSHeartbeat(wc, time.Duration(spec.WSHeartbeat)*time.Second)}
+		}
 		front.spawnTracked(conn, func() { handleIdentityVLESSSpec(front, conn, spec, policy) })
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}

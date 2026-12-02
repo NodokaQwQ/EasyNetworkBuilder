@@ -14,11 +14,13 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/nodemgt/inboundcfg"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/nodemgt/models"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/nodemgt/secretcrypt"
+	"gopkg.in/yaml.v3"
 )
 
 // Independent Lite-Plus subscription renderer. Does not copy Clash / v2rayN / sing-box converters.
 
 type Node struct {
+	inboundcfg.ProtocolOptions
 	Name        string
 	Protocol    string
 	Host        string
@@ -39,6 +41,7 @@ type Node struct {
 	ServiceName string
 	ALPN        string
 	Mode        string
+	XHTTPExtra  map[string]any
 	Cipher      string
 }
 
@@ -220,6 +223,9 @@ func assembleWithAddrs(user models.NodeUser, inbounds []models.Inbound, creds []
 			sni = certDomains.domainFor(in.NodeUUID, cfg.CertID)
 		}
 		fingerprint := cfg.Fingerprint
+		if cfg.TLSMinVersion != "" || cfg.TLSMaxVersion != "" || cfg.TLSSessionResumption != nil {
+			fingerprint = ""
+		}
 		if strings.EqualFold(in.Protocol, "hysteria2") || strings.EqualFold(in.Protocol, "tuic") {
 			fingerprint = ""
 		}
@@ -238,27 +244,29 @@ func assembleWithAddrs(user models.NodeUser, inbounds []models.Inbound, creds []
 			}
 		}
 		nodes = append(nodes, Node{
-			Name:        shareName(in),
-			Protocol:    in.Protocol,
-			Host:        host,
-			Port:        port,
-			UUID:        uuid,
-			Username:    strings.TrimSpace(user.Username),
-			Password:    sharePass,
-			Security:    security,
-			Type:        transport,
-			Path:        path,
-			HostHeader:  hostHeader,
-			SNI:         sni,
-			Flow:        flow,
-			Fingerprint: fingerprint,
-			PublicKey:   cfg.RealityPublicKey,
-			ShortID:     cfg.RealityShortID,
-			SpiderX:     cfg.SpiderX,
-			ServiceName: serviceName,
-			ALPN:        cfg.ALPN,
-			Mode:        mode,
-			Cipher:      cipher,
+			Name:            shareName(in),
+			Protocol:        in.Protocol,
+			Host:            host,
+			Port:            port,
+			UUID:            uuid,
+			Username:        strings.TrimSpace(user.Username),
+			Password:        sharePass,
+			Security:        security,
+			Type:            transport,
+			Path:            path,
+			HostHeader:      hostHeader,
+			SNI:             sni,
+			Flow:            flow,
+			Fingerprint:     fingerprint,
+			PublicKey:       cfg.RealityPublicKey,
+			ShortID:         cfg.RealityShortID,
+			SpiderX:         cfg.SpiderX,
+			ServiceName:     serviceName,
+			ALPN:            cfg.ALPN,
+			Mode:            mode,
+			XHTTPExtra:      cfg.XHTTPExtra,
+			ProtocolOptions: cfg.ProtocolOptions.ClientOptions(),
+			Cipher:          cipher,
 		})
 	}
 	return nodes
@@ -498,6 +506,16 @@ func clashProxy(n Node) string {
 			fmt.Fprintf(&b, "        Host: %s\n", n.HostHeader)
 		}
 	}
+	// Re-encode the single proxy only when advanced client options are present.
+	if len(n.ProtocolOptions.ClientOptions().Map()) > 0 {
+		var rows []map[string]any
+		if yaml.Unmarshal([]byte(b.String()), &rows) == nil && len(rows) == 1 {
+			n.ApplyClashClientOptions(rows[0])
+			if raw, err := yaml.Marshal(rows); err == nil {
+				return "  " + strings.ReplaceAll(strings.TrimSuffix(string(raw), "\n"), "\n", "\n  ") + "\n"
+			}
+		}
+	}
 	return b.String()
 }
 
@@ -638,6 +656,7 @@ func RenderSingBox(nodes []Node, extra []string) (string, error) {
 			item["tls"] = tls
 		}
 		outs = append(outs, item)
+		n.ApplySingBoxClientOptions(item)
 	}
 	payload := map[string]any{"outbounds": outs}
 	b, err := json.MarshalIndent(payload, "", "  ")
@@ -694,6 +713,9 @@ func RenderV2RayBase64(nodes []Node, extra []string) string {
 				tlsVal = ""
 			}
 			vmessPath := n.Path
+			if n.Type == "ws" {
+				vmessPath = inboundcfg.WSPathWithEarlyData(n.Path, n.WSMaxEarlyData)
+			}
 			if strings.EqualFold(n.Type, "grpc") && vmessPath == "" {
 				vmessPath = n.ServiceName
 			}
@@ -714,6 +736,15 @@ func RenderV2RayBase64(nodes []Node, extra []string) string {
 			}
 			if n.ALPN != "" {
 				obj["alpn"] = n.ALPN
+			}
+			if m := n.ProtocolOptions.ClientOptions().Map(); len(m) > 0 {
+				obj["enb_options"] = m
+			}
+			if n.Type == "xhttp" {
+				obj["mode"] = n.Mode
+				if len(n.XHTTPExtra) > 0 {
+					obj["extra"] = n.XHTTPExtra
+				}
 			}
 			raw, _ := json.Marshal(obj)
 			lines = append(lines, "vmess://"+base64.StdEncoding.EncodeToString(raw))
@@ -809,6 +840,13 @@ func RenderV2RayBase64(nodes []Node, extra []string) string {
 		if n.Mode != "" {
 			q.Set("mode", n.Mode)
 		}
+		if n.Type == "xhttp" && len(n.XHTTPExtra) > 0 {
+			if extra, err := json.Marshal(n.XHTTPExtra); err == nil {
+				q.Set("extra", string(extra))
+			}
+		}
+		u.RawQuery = q.Encode()
+		optionsQuery(q, n)
 		u.RawQuery = q.Encode()
 		u.Fragment = n.Name
 		lines = append(lines, u.String())

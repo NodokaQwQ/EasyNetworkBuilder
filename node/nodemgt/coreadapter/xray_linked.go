@@ -1002,26 +1002,30 @@ func xrayOutbounds(rows []OutboundSpec) []map[string]any {
 
 func xrayOutboundItem(row OutboundSpec, tag string) map[string]any {
 	var s struct {
-		Address          string `json:"address"`
-		Port             int    `json:"port"`
-		Username         string `json:"username"`
-		Password         string `json:"password"`
-		UUID             string `json:"uuid"`
-		Flow             string `json:"flow"`
-		DomainStrategy   string `json:"domain_strategy"`
-		Transport        string `json:"transport"`
-		Security         string `json:"security"`
-		SNI              string `json:"sni"`
-		Fingerprint      string `json:"fingerprint"`
-		WSPath           string `json:"ws_path"`
-		WSHost           string `json:"ws_host"`
-		GRPCService      string `json:"grpc_service"`
-		SSMethod         string `json:"ss_method"`
-		ViaOutbound      string `json:"via_outbound"`
-		RealityPublicKey string `json:"reality_public_key"`
-		RealityShortID   string `json:"reality_short_id"`
-		SpiderX          string `json:"spider_x"`
-		PinnedCertSHA256 string `json:"pinned_peer_cert_sha256"`
+		Address          string         `json:"address"`
+		Port             int            `json:"port"`
+		Username         string         `json:"username"`
+		Password         string         `json:"password"`
+		UUID             string         `json:"uuid"`
+		Flow             string         `json:"flow"`
+		DomainStrategy   string         `json:"domain_strategy"`
+		Transport        string         `json:"transport"`
+		Security         string         `json:"security"`
+		SNI              string         `json:"sni"`
+		Fingerprint      string         `json:"fingerprint"`
+		WSPath           string         `json:"ws_path"`
+		WSHost           string         `json:"ws_host"`
+		GRPCService      string         `json:"grpc_service"`
+		HTTPPath         string         `json:"http_path"`
+		HTTPHost         string         `json:"http_host"`
+		HTTPMode         string         `json:"http_mode"`
+		XHTTPExtra       map[string]any `json:"xhttp_extra"`
+		SSMethod         string         `json:"ss_method"`
+		ViaOutbound      string         `json:"via_outbound"`
+		RealityPublicKey string         `json:"reality_public_key"`
+		RealityShortID   string         `json:"reality_short_id"`
+		SpiderX          string         `json:"spider_x"`
+		PinnedCertSHA256 string         `json:"pinned_peer_cert_sha256"`
 	}
 	_ = json.Unmarshal([]byte(row.SettingsJSON), &s)
 	proto := strings.ToLower(row.Protocol)
@@ -1071,9 +1075,38 @@ func xrayOutboundItem(row OutboundSpec, tag string) map[string]any {
 		return nil
 	}
 	if stream := outboundStream(s.Transport, s.Security, s.SNI, s.Fingerprint, s.WSPath, s.WSHost, s.GRPCService, s.ViaOutbound, s.RealityPublicKey, s.RealityShortID, s.SpiderX, s.PinnedCertSHA256); stream != nil {
+		if s.Transport == "xhttp" || s.Transport == "httpupgrade" {
+			path, host := s.HTTPPath, s.HTTPHost
+			if path == "" {
+				path = s.WSPath
+			}
+			if path == "" {
+				path = "/"
+			}
+			if host == "" {
+				host = s.WSHost
+			}
+			httpSettings := map[string]any{"path": path, "host": host}
+			if s.Transport == "xhttp" {
+				mode := s.HTTPMode
+				if mode == "" {
+					mode = "auto"
+				}
+				httpSettings["mode"] = mode
+				if len(s.XHTTPExtra) > 0 {
+					httpSettings["extra"] = s.XHTTPExtra
+				}
+				stream["xhttpSettings"] = httpSettings
+			} else {
+				stream["httpupgradeSettings"] = httpSettings
+			}
+		}
 		item["streamSettings"] = stream
 	} else if s.ViaOutbound != "" {
 		item["streamSettings"] = map[string]any{"sockopt": map[string]any{"dialerProxy": s.ViaOutbound}}
+	}
+	if stream, ok := item["streamSettings"].(map[string]any); ok {
+		applyXrayOutboundOptions(stream, optionMap(row.SettingsJSON))
 	}
 	return item
 }

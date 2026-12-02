@@ -550,6 +550,7 @@ func (c *singBoxCore) buildConfig(users []UserSpec, inbounds []InboundSpec, outb
 			}
 		}
 		applySingBoxUDPFragment(item, in)
+		applySingBoxProtocolOptions(item, proto, optionMap(in.SettingsJSON), false)
 		listenHosts := []string{listenAddr}
 		if public {
 			listenHosts = publicListenHostsForProtocol(hosts, inboundListensTCP(in), inboundListensUDP(in))
@@ -648,6 +649,10 @@ func singBoxTransport(in InboundSpec) map[string]any {
 				item["headers"] = headers
 			}
 		}
+		path, _ := ws["path"].(string)
+		host, _ := ws["host"].(string)
+		headers, _ := ws["headers"].(map[string]any)
+		applySingBoxWS(item, path, host, headers, wsInboundSettings(in))
 		return item
 	case "grpc":
 		grpc, _ := stream["grpcSettings"].(map[string]any)
@@ -725,6 +730,7 @@ func singBoxTLS(in InboundSpec) map[string]any {
 	if len(tls) == 0 {
 		return nil
 	}
+	applySingBoxSecurity(tls, optionMap(in.SettingsJSON), true)
 	if _, ok := tls["enabled"]; !ok {
 		return nil
 	}
@@ -884,6 +890,7 @@ func singBoxProxyOutbound(row OutboundSpec, tag string, tags map[string]string) 
 			item["detour"] = via
 		}
 	}
+	applySingBoxProtocolOptions(item, proto, settings, true)
 	if proto != "hysteria2" && proto != "tuic" {
 		if transport := singBoxOutboundTransport(settings); transport != nil {
 			item["transport"] = transport
@@ -982,6 +989,7 @@ func singBoxOutboundTLSForProto(proto string, settings map[string]any) map[strin
 		return nil
 	}
 	tls := map[string]any{"enabled": true}
+	applySingBoxSecurity(tls, settings, false)
 	if sni := strings.TrimSpace(firstString(settings["sni"])); sni != "" {
 		tls["server_name"] = sni
 	}
@@ -1041,6 +1049,9 @@ func singBoxOutboundTransport(settings map[string]any) map[string]any {
 		if host, _ := settings["ws_host"].(string); host != "" {
 			item["headers"] = map[string]any{"Host": host}
 		}
+		path, _ := settings["ws_path"].(string)
+		host, _ := settings["ws_host"].(string)
+		applySingBoxWS(item, path, host, nil, settings)
 		return item
 	case "grpc":
 		item := map[string]any{"type": "grpc"}

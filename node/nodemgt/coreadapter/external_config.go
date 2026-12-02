@@ -177,6 +177,7 @@ func externalConfig(name string, inbounds []InboundSpec, users []UserSpec, outs 
 				}
 			}
 			applySingBoxUDPFragment(item, in)
+			applySingBoxProtocolOptions(item, proto, optionMap(in.SettingsJSON), false)
 		}
 		hosts := publicListenHostsForProtocol(FrontListenHosts(inboundStack(in), in.Listen), inboundListensTCP(in), inboundListensUDP(in))
 		if name == "xray" {

@@ -276,6 +276,7 @@ func nodemgtInboundList(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc
 }
 
 type inboundUpsertParams struct {
+	inboundcfg.ProtocolOptions
 	ID                 string                    `json:"id"`
 	NodeUUID           string                    `json:"node_uuid"`
 	Core               string                    `json:"core"`
@@ -306,6 +307,7 @@ type inboundUpsertParams struct {
 	HTTPPath           string                    `json:"http_path"`
 	HTTPHost           string                    `json:"http_host"`
 	HTTPMode           string                    `json:"http_mode"`
+	XHTTPExtra         map[string]any            `json:"xhttp_extra"`
 	TCPHeader          string                    `json:"tcp_header"`
 	TCPHost            string                    `json:"tcp_host"`
 	SSMethod           string                    `json:"ss_method"`
@@ -424,6 +426,14 @@ func nodemgtInboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 	if p.Transport == "" {
 		p.Transport = inboundcfg.DefaultTransport(p.Protocol)
 	}
+	if p.Transport == "xhttp" {
+		if !strings.EqualFold(p.Core, models.CoreXray) {
+			return nil, rpc.MakeError(rpc.InvalidParams, "XHTTP requires Xray core", nil)
+		}
+		if err := inboundcfg.ValidateXHTTPExtra(p.XHTTPExtra, p.HTTPMode); err != nil {
+			return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
+		}
+	}
 	if p.Security == "tls" && strings.TrimSpace(p.CertID) == "" {
 		return nil, rpc.MakeError(rpc.InvalidParams, "certificate required", nil)
 	}
@@ -500,6 +510,7 @@ func nodemgtInboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		return st.NextInboundSortIndex("")
 	})
 	cfg := inboundcfg.Settings{
+		ProtocolOptions:    p.ProtocolOptions,
 		Stack:              p.Stack,
 		PublicHost:         publicHost,
 		PublicPort:         inboundPublicPort(p, existing),
@@ -522,6 +533,7 @@ func nodemgtInboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		HTTPPath:           p.HTTPPath,
 		HTTPHost:           p.HTTPHost,
 		HTTPMode:           p.HTTPMode,
+		XHTTPExtra:         p.XHTTPExtra,
 		TCPHeader:          p.TCPHeader,
 		TCPHost:            p.TCPHost,
 		SSMethod:           p.SSMethod,
@@ -534,6 +546,12 @@ func nodemgtInboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		RouteOnly:          routeOnly,
 		ExcludeFromSub:     excludeFromSub,
 		ShareStrategy:      shareStrategy,
+	}
+	if err := p.ProtocolOptions.Validate(p.Protocol, p.Transport, p.Core, false); err != nil {
+		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
+	}
+	if err := p.ValidateSecurity(p.Security, p.Core, p.Protocol, "", false); err != nil {
+		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
 	}
 	if strings.EqualFold(p.Protocol, "shadowsocks") {
 		cfg.SSNetwork = p.Transport
@@ -697,6 +715,7 @@ func inboundViewWithLinked(row models.Inbound, fwLinked bool) map[string]any {
 		"http_path":            s.HTTPPath,
 		"http_host":            s.HTTPHost,
 		"http_mode":            s.HTTPMode,
+		"xhttp_extra":          s.XHTTPExtra,
 		"tcp_header":           s.TCPHeader,
 		"tcp_host":             s.TCPHost,
 		"ss_method":            s.SSMethod,
@@ -714,6 +733,9 @@ func inboundViewWithLinked(row models.Inbound, fwLinked bool) map[string]any {
 	}
 	if strings.EqualFold(row.Protocol, "shadowsocks") {
 		view["ss_network"] = inboundcfg.EffectiveSSNetwork(s)
+	}
+	for k, v := range s.ProtocolOptions.Map() {
+		view[k] = v
 	}
 	if strings.EqualFold(row.Core, models.CoreSingBox) && inboundcfg.InboundListensUDP(row.Protocol, s) {
 		view["udp_fragment"] = inboundcfg.EffectiveUDPFragment(row.Protocol, s)
@@ -842,37 +864,42 @@ func boolFromJSONAny(v any) bool {
 func outboundView(row models.Outbound) map[string]any {
 	opened := store.OpenOutboundSecrets(row)
 	var s struct {
-		Address          string `json:"address"`
-		Port             int    `json:"port"`
-		Username         string `json:"username"`
-		Password         string `json:"password"`
-		UUID             string `json:"uuid"`
-		Flow             string `json:"flow"`
-		DomainStrategy   string `json:"domain_strategy"`
-		Transport        string `json:"transport"`
-		Security         string `json:"security"`
-		SNI              string `json:"sni"`
-		ALPN             string `json:"alpn"`
-		Fingerprint      string `json:"fingerprint"`
-		WSPath           string `json:"ws_path"`
-		WSHost           string `json:"ws_host"`
-		GRPCService      string `json:"grpc_service"`
-		SSMethod         string `json:"ss_method"`
-		SSNetwork        string `json:"ss_network"`
-		ViaOutbound      string `json:"via_outbound"`
-		RealityPublicKey string `json:"reality_public_key"`
-		RealityShortID   string `json:"reality_short_id"`
-		SpiderX          string `json:"spider_x"`
-		SourceInboundID  string `json:"source_inbound_id"`
-		ChainManaged     any    `json:"chain_managed"`
-		RouteManaged     any    `json:"route_managed"`
+		inboundcfg.ProtocolOptions
+		Address          string         `json:"address"`
+		Port             int            `json:"port"`
+		Username         string         `json:"username"`
+		Password         string         `json:"password"`
+		UUID             string         `json:"uuid"`
+		Flow             string         `json:"flow"`
+		DomainStrategy   string         `json:"domain_strategy"`
+		Transport        string         `json:"transport"`
+		Security         string         `json:"security"`
+		SNI              string         `json:"sni"`
+		ALPN             string         `json:"alpn"`
+		Fingerprint      string         `json:"fingerprint"`
+		WSPath           string         `json:"ws_path"`
+		WSHost           string         `json:"ws_host"`
+		GRPCService      string         `json:"grpc_service"`
+		HTTPPath         string         `json:"http_path"`
+		HTTPHost         string         `json:"http_host"`
+		HTTPMode         string         `json:"http_mode"`
+		XHTTPExtra       map[string]any `json:"xhttp_extra"`
+		SSMethod         string         `json:"ss_method"`
+		SSNetwork        string         `json:"ss_network"`
+		ViaOutbound      string         `json:"via_outbound"`
+		RealityPublicKey string         `json:"reality_public_key"`
+		RealityShortID   string         `json:"reality_short_id"`
+		SpiderX          string         `json:"spider_x"`
+		SourceInboundID  string         `json:"source_inbound_id"`
+		ChainManaged     any            `json:"chain_managed"`
+		RouteManaged     any            `json:"route_managed"`
 	}
 	_ = json.Unmarshal([]byte(opened.SettingsJSON), &s)
 	transport := s.Transport
 	if strings.EqualFold(row.Protocol, "shadowsocks") {
 		transport = inboundcfg.EffectiveSSNetwork(inboundcfg.Settings{Transport: s.Transport, SSNetwork: s.SSNetwork})
 	}
-	return map[string]any{
+	view := map[string]any{
 		"id":                 row.ID,
 		"node_uuid":          row.NodeUUID,
 		"core":               row.Core,
@@ -897,6 +924,10 @@ func outboundView(row models.Outbound) map[string]any {
 		"ws_path":            s.WSPath,
 		"ws_host":            s.WSHost,
 		"grpc_service":       s.GRPCService,
+		"http_path":          s.HTTPPath,
+		"http_host":          s.HTTPHost,
+		"http_mode":          s.HTTPMode,
+		"xhttp_extra":        s.XHTTPExtra,
 		"ss_method":          s.SSMethod,
 		"via_outbound":       s.ViaOutbound,
 		"reality_public_key": s.RealityPublicKey,
@@ -907,6 +938,10 @@ func outboundView(row models.Outbound) map[string]any {
 		"route_managed":      boolFromJSONAny(s.RouteManaged),
 		"settings_json":      opened.SettingsJSON,
 	}
+	for k, v := range s.ProtocolOptions.Map() {
+		view[k] = v
+	}
+	return view
 }
 
 func nodemgtOutboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
@@ -915,27 +950,32 @@ func nodemgtOutboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 	}
 	var p struct {
 		models.Outbound
-		Address          string `json:"address"`
-		DestPort         int    `json:"dest_port"`
-		Username         string `json:"username"`
-		Password         string `json:"password"`
-		UUID             string `json:"uuid"`
-		Flow             string `json:"flow"`
-		DomainStrategy   string `json:"domain_strategy"`
-		Transport        string `json:"transport"`
-		Security         string `json:"security"`
-		SNI              string `json:"sni"`
-		ALPN             string `json:"alpn"`
-		Fingerprint      string `json:"fingerprint"`
-		WSPath           string `json:"ws_path"`
-		WSHost           string `json:"ws_host"`
-		GRPCService      string `json:"grpc_service"`
-		SSMethod         string `json:"ss_method"`
-		ViaOutbound      string `json:"via_outbound"`
-		RealityPublicKey string `json:"reality_public_key"`
-		RealityShortID   string `json:"reality_short_id"`
-		SpiderX          string `json:"spider_x"`
-		SourceInboundID  string `json:"source_inbound_id"`
+		inboundcfg.ProtocolOptions
+		Address          string         `json:"address"`
+		DestPort         int            `json:"dest_port"`
+		Username         string         `json:"username"`
+		Password         string         `json:"password"`
+		UUID             string         `json:"uuid"`
+		Flow             string         `json:"flow"`
+		DomainStrategy   string         `json:"domain_strategy"`
+		Transport        string         `json:"transport"`
+		Security         string         `json:"security"`
+		SNI              string         `json:"sni"`
+		ALPN             string         `json:"alpn"`
+		Fingerprint      string         `json:"fingerprint"`
+		WSPath           string         `json:"ws_path"`
+		WSHost           string         `json:"ws_host"`
+		GRPCService      string         `json:"grpc_service"`
+		HTTPPath         string         `json:"http_path"`
+		HTTPHost         string         `json:"http_host"`
+		HTTPMode         string         `json:"http_mode"`
+		XHTTPExtra       map[string]any `json:"xhttp_extra"`
+		SSMethod         string         `json:"ss_method"`
+		ViaOutbound      string         `json:"via_outbound"`
+		RealityPublicKey string         `json:"reality_public_key"`
+		RealityShortID   string         `json:"reality_short_id"`
+		SpiderX          string         `json:"spider_x"`
+		SourceInboundID  string         `json:"source_inbound_id"`
 	}
 	if err := req.BindParams(&p); err != nil {
 		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
@@ -958,6 +998,17 @@ func nodemgtOutboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 			p.Security = "tls"
 		}
 	}
+	if p.Transport == "xhttp" {
+		if p.Core == "" {
+			p.Core = models.CoreXray
+		}
+		if !strings.EqualFold(p.Core, models.CoreXray) {
+			return nil, rpc.MakeError(rpc.InvalidParams, "XHTTP requires Xray core", nil)
+		}
+		if err := inboundcfg.ValidateXHTTPExtra(p.XHTTPExtra, p.HTTPMode); err != nil {
+			return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
+		}
+	}
 	st := nodemgtST()
 	if strings.TrimSpace(p.Password) == maskedSecretPlaceholder {
 		if strings.TrimSpace(p.ID) != "" {
@@ -973,6 +1024,12 @@ func nodemgtOutboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 		} else {
 			p.Password = ""
 		}
+	}
+	if err := p.ProtocolOptions.Validate(p.Protocol, p.Transport, p.Core, true); err != nil {
+		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
+	}
+	if err := p.ValidateSecurity(p.Security, p.Core, p.Protocol, p.Fingerprint, true); err != nil {
+		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
 	}
 	cfgMap := map[string]any{
 		"address":            p.Address,
@@ -990,11 +1047,18 @@ func nodemgtOutboundUpsert(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 		"ws_path":            p.WSPath,
 		"ws_host":            p.WSHost,
 		"grpc_service":       p.GRPCService,
+		"http_path":          p.HTTPPath,
+		"http_host":          p.HTTPHost,
+		"http_mode":          p.HTTPMode,
+		"xhttp_extra":        p.XHTTPExtra,
 		"via_outbound":       p.ViaOutbound,
 		"reality_public_key": p.RealityPublicKey,
 		"reality_short_id":   p.RealityShortID,
 		"spider_x":           p.SpiderX,
 		"source_inbound_id":  p.SourceInboundID,
+	}
+	for k, v := range p.ProtocolOptions.Map() {
+		cfgMap[k] = v
 	}
 	if strings.EqualFold(p.Protocol, "shadowsocks") {
 		method := strings.TrimSpace(p.SSMethod)

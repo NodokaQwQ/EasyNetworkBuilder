@@ -87,6 +87,9 @@ func parseURIShare(raw string) (Node, bool) {
 	if transport == "websocket" {
 		transport = "ws"
 	}
+	if transport == "splithttp" {
+		transport = "xhttp"
+	}
 	security := strings.ToLower(firstQuery(q, "security", "tls"))
 	switch security {
 	case "":
@@ -131,6 +134,16 @@ func parseURIShare(raw string) (Node, bool) {
 		ServiceName: firstQuery(q, "servicename", "service"),
 		ALPN:        firstQuery(q, "alpn"),
 		Mode:        firstQuery(q, "mode"),
+	}
+	if transport == "xhttp" {
+		if extra := firstQuery(q, "extra"); extra != "" {
+			if err := json.Unmarshal([]byte(extra), &n.XHTTPExtra); err != nil {
+				return Node{}, false
+			}
+		}
+	}
+	if !readOptionsQuery(q, &n) {
+		return Node{}, false
 	}
 	switch protocol {
 	case "vless":
@@ -195,6 +208,9 @@ func parseVmessShare(raw string) (Node, bool) {
 	if net == "websocket" {
 		net = "ws"
 	}
+	if net == "splithttp" {
+		net = "xhttp"
+	}
 	security := strings.ToLower(str("tls", "security"))
 	if security == "" {
 		security = "none"
@@ -218,6 +234,26 @@ func parseVmessShare(raw string) (Node, bool) {
 	}
 	if n.UUID == "" {
 		return Node{}, false
+	}
+	if v, ok := data["enb_options"]; ok {
+		raw, _ := json.Marshal(v)
+		if !parseProtocolOptions(string(raw), &n.ProtocolOptions) {
+			return Node{}, false
+		}
+	}
+	if net == "xhttp" {
+		n.Mode = str("mode")
+		if extra, ok := data["extra"]; ok {
+			if text, ok := extra.(string); ok {
+				if err := json.Unmarshal([]byte(text), &n.XHTTPExtra); err != nil {
+					return Node{}, false
+				}
+			} else if obj, ok := extra.(map[string]any); ok {
+				n.XHTTPExtra = obj
+			} else {
+				return Node{}, false
+			}
+		}
 	}
 	if net == "grpc" && n.ServiceName == "" {
 		n.ServiceName = str("path")

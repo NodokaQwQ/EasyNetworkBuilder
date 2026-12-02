@@ -29,6 +29,76 @@ func testInbound(node, name, proto, host string, port int) *models.Inbound {
 
 func ptrBool(v bool) *bool { return &v }
 
+func TestForwardChainProtocolOptionsAndServerFiltering(t *testing.T) {
+	st := testDB(t)
+	landing := testInbound("land", "WS", "vless", "land.example.com", 443)
+	landing.SettingsJSON = `{"share_strategy":"other","public_host":"land.example.com","transport":"ws","security":"tls","ws_path":"/edge","ws_headers":{"X-Test":"a"},"ws_max_early_data":0,"ws_heartbeat_period":10,"fingerprint":"edge","tls_min_version":"1.2","tls_session_resumption":false,"tls_reject_unknown_sni":true,"reality_max_time_diff":30000,"reality_limit_fallback_upload":{"bytesPerSec":1024}}`
+	front := testInbound("front", "source", "vless", "front.example.com", 8443)
+	require.NoError(t, st.UpsertInbound(landing))
+	require.NoError(t, st.UpsertInbound(front))
+	_, _, err := st.UpsertChain(ChainUpsert{Name: "advanced", LandingInboundIDs: []string{landing.ID}, SourceInboundIDs: []string{front.ID}})
+	require.NoError(t, err)
+	check := func(want float64) {
+		outs, err := st.ListOutbounds("front")
+		require.NoError(t, err)
+		require.Len(t, outs, 1)
+		var m map[string]any
+		require.NoError(t, json.Unmarshal([]byte(outs[0].SettingsJSON), &m))
+		require.Equal(t, want, m["ws_max_early_data"])
+		require.Equal(t, false, m["tls_session_resumption"])
+		require.Equal(t, "", m["fingerprint"])
+		require.Equal(t, "a", m["ws_headers"].(map[string]any)["X-Test"])
+		for _, k := range []string{"tls_reject_unknown_sni", "reality_max_time_diff", "reality_limit_fallback_upload"} {
+			require.NotContains(t, m, k)
+		}
+	}
+	check(0)
+	var cfg map[string]any
+	require.NoError(t, json.Unmarshal([]byte(landing.SettingsJSON), &cfg))
+	cfg["ws_max_early_data"] = 2048
+	raw, _ := json.Marshal(cfg)
+	landing.SettingsJSON = string(raw)
+	require.NoError(t, st.UpsertInbound(landing))
+	_, err = st.SyncChainsForLanding(landing.ID)
+	require.NoError(t, err)
+	check(2048)
+}
+
+func TestForwardChainPreservesXHTTPExtraAndSyncsChanges(t *testing.T) {
+	st := testDB(t)
+	landing := testInbound("land", "XHTTP", "vless", "land.example.com", 443)
+	landing.SettingsJSON = `{"share_strategy":"other","public_host":"land.example.com","transport":"xhttp","security":"none","http_path":"/edge","http_host":"cdn.example","http_mode":"packet-up","xhttp_extra":{"xPaddingBytes":"200-800","noSSEHeader":false,"xmux":{"maxConnections":3}}}`
+	front := testInbound("front", "front", "vless", "front.example.com", 8443)
+	require.NoError(t, st.UpsertInbound(landing))
+	require.NoError(t, st.UpsertInbound(front))
+	_, _, err := st.UpsertChain(ChainUpsert{Name: "XHTTP exit", LandingInboundIDs: []string{landing.ID}, SourceInboundIDs: []string{front.ID}})
+	require.NoError(t, err)
+	check := func(padding string) {
+		outbounds, err := st.ListOutbounds("front")
+		require.NoError(t, err)
+		require.Len(t, outbounds, 1)
+		var settings map[string]any
+		require.NoError(t, json.Unmarshal([]byte(outbounds[0].SettingsJSON), &settings))
+		require.Equal(t, "/edge", settings["http_path"])
+		require.Equal(t, "cdn.example", settings["http_host"])
+		require.Equal(t, "packet-up", settings["http_mode"])
+		extra := settings["xhttp_extra"].(map[string]any)
+		require.Equal(t, padding, extra["xPaddingBytes"])
+		require.Equal(t, false, extra["noSSEHeader"])
+	}
+	check("200-800")
+	var cfg map[string]any
+	require.NoError(t, json.Unmarshal([]byte(landing.SettingsJSON), &cfg))
+	cfg["xhttp_extra"].(map[string]any)["xPaddingBytes"] = "300-900"
+	raw, err := json.Marshal(cfg)
+	require.NoError(t, err)
+	landing.SettingsJSON = string(raw)
+	require.NoError(t, st.UpsertInbound(landing))
+	_, err = st.SyncChainsForLanding(landing.ID)
+	require.NoError(t, err)
+	check("300-900")
+}
+
 func TestForwardChainManyToOne(t *testing.T) {
 	st := testDB(t)
 	landing := testInbound("land", "US", "vless", "land.example.com", 443)

@@ -1351,6 +1351,9 @@ func (s *Store) outboundSettingsFromLanding(chainID string, landing *models.Inbo
 		sni = s.certDomain(landing.NodeUUID, cfg.CertID)
 	}
 	fingerprint := cfg.Fingerprint
+	if cfg.TLSMinVersion != "" || cfg.TLSMaxVersion != "" || cfg.TLSSessionResumption != nil {
+		fingerprint = ""
+	}
 	if strings.EqualFold(landing.Protocol, "hysteria2") || strings.EqualFold(landing.Protocol, "tuic") {
 		fingerprint = ""
 	}
@@ -1370,6 +1373,10 @@ func (s *Store) outboundSettingsFromLanding(chainID string, landing *models.Inbo
 		"ws_path":            cfg.WSPath,
 		"ws_host":            cfg.WSHost,
 		"grpc_service":       cfg.GRPCService,
+		"http_path":          cfg.HTTPPath,
+		"http_host":          cfg.HTTPHost,
+		"http_mode":          cfg.HTTPMode,
+		"xhttp_extra":        cfg.XHTTPExtra,
 		"ss_method":          cfg.SSMethod,
 		"reality_public_key": cfg.RealityPublicKey,
 		"reality_short_id":   cfg.RealityShortID,
@@ -1378,6 +1385,9 @@ func (s *Store) outboundSettingsFromLanding(chainID string, landing *models.Inbo
 		"landing_inbound_id": landing.ID,
 		"chain_id":           chainID,
 		"chain_managed":      true,
+	}
+	for k, v := range cfg.ProtocolOptions.ClientOptions().Map() {
+		item[k] = v
 	}
 	if strings.EqualFold(landing.Protocol, "shadowsocks") {
 		method := cfg.SSMethod

@@ -9,43 +9,45 @@ import (
 )
 
 type Settings struct {
-	Stack              string `json:"stack,omitempty"`
-	PublicHost         string `json:"public_host,omitempty"`
-	PublicPort         int    `json:"public_port,omitempty"`
-	Flow               string `json:"flow,omitempty"`
-	Transport          string `json:"transport,omitempty"`
-	Security           string `json:"security,omitempty"`
-	SNI                string `json:"sni,omitempty"`
-	TLSDomain          string `json:"tls_domain,omitempty"`
-	ALPN               string `json:"alpn,omitempty"`
-	CertID             string `json:"cert_id,omitempty"`
-	RealityDest        string `json:"reality_dest,omitempty"`
-	RealityServerNames string `json:"reality_server_names,omitempty"`
-	RealityPrivateKey  string `json:"reality_private_key,omitempty"`
-	RealityShortID     string `json:"reality_short_id,omitempty"`
-	RealityPublicKey   string `json:"reality_public_key,omitempty"`
-	WSPath             string `json:"ws_path,omitempty"`
-	WSHost             string `json:"ws_host,omitempty"`
-	GRPCService        string `json:"grpc_service,omitempty"`
-	GRPCMulti          bool   `json:"grpc_multi,omitempty"`
-	HTTPPath           string `json:"http_path,omitempty"`
-	HTTPHost           string `json:"http_host,omitempty"`
-	HTTPMode           string `json:"http_mode,omitempty"`
-	TCPHeader          string `json:"tcp_header,omitempty"`
-	TCPHost            string `json:"tcp_host,omitempty"`
-	SSMethod           string `json:"ss_method,omitempty"`
-	SSPassword         string `json:"ss_password,omitempty"`
-	SSNetwork          string `json:"ss_network,omitempty"`
-	UDPFragment        *bool  `json:"udp_fragment,omitempty"`
+	ProtocolOptions
+	Stack              string         `json:"stack,omitempty"`
+	PublicHost         string         `json:"public_host,omitempty"`
+	PublicPort         int            `json:"public_port,omitempty"`
+	Flow               string         `json:"flow,omitempty"`
+	Transport          string         `json:"transport,omitempty"`
+	Security           string         `json:"security,omitempty"`
+	SNI                string         `json:"sni,omitempty"`
+	TLSDomain          string         `json:"tls_domain,omitempty"`
+	ALPN               string         `json:"alpn,omitempty"`
+	CertID             string         `json:"cert_id,omitempty"`
+	RealityDest        string         `json:"reality_dest,omitempty"`
+	RealityServerNames string         `json:"reality_server_names,omitempty"`
+	RealityPrivateKey  string         `json:"reality_private_key,omitempty"`
+	RealityShortID     string         `json:"reality_short_id,omitempty"`
+	RealityPublicKey   string         `json:"reality_public_key,omitempty"`
+	WSPath             string         `json:"ws_path,omitempty"`
+	WSHost             string         `json:"ws_host,omitempty"`
+	GRPCService        string         `json:"grpc_service,omitempty"`
+	GRPCMulti          bool           `json:"grpc_multi,omitempty"`
+	HTTPPath           string         `json:"http_path,omitempty"`
+	HTTPHost           string         `json:"http_host,omitempty"`
+	HTTPMode           string         `json:"http_mode,omitempty"`
+	XHTTPExtra         map[string]any `json:"xhttp_extra,omitempty"`
+	TCPHeader          string         `json:"tcp_header,omitempty"`
+	TCPHost            string         `json:"tcp_host,omitempty"`
+	SSMethod           string         `json:"ss_method,omitempty"`
+	SSPassword         string         `json:"ss_password,omitempty"`
+	SSNetwork          string         `json:"ss_network,omitempty"`
+	UDPFragment        *bool          `json:"udp_fragment,omitempty"`
 	Accounts           []ProxyAccount `json:"accounts,omitempty"`
 	AllowTransparent   bool           `json:"allow_transparent,omitempty"`
-	Fingerprint        string `json:"fingerprint,omitempty"`
-	SpiderX            string `json:"spider_x,omitempty"`
-	Sniffing           bool   `json:"sniffing,omitempty"`
-	DestOverride       string `json:"dest_override,omitempty"`
-	RouteOnly          bool   `json:"route_only,omitempty"`
-	ExcludeFromSub     bool   `json:"exclude_from_sub,omitempty"`
-	ShareStrategy      string `json:"share_strategy,omitempty"`
+	Fingerprint        string         `json:"fingerprint,omitempty"`
+	SpiderX            string         `json:"spider_x,omitempty"`
+	Sniffing           bool           `json:"sniffing,omitempty"`
+	DestOverride       string         `json:"dest_override,omitempty"`
+	RouteOnly          bool           `json:"route_only,omitempty"`
+	ExcludeFromSub     bool           `json:"exclude_from_sub,omitempty"`
+	ShareStrategy      string         `json:"share_strategy,omitempty"`
 }
 
 type ProxyAccount struct {
@@ -341,6 +343,7 @@ func StreamJSON(s Settings, protocol string) string {
 			tls["fingerprint"] = s.Fingerprint
 		}
 		stream["tlsSettings"] = tls
+		s.ApplyXrayTLS(tls)
 	}
 	if security == "reality" {
 		dest := s.RealityDest
@@ -376,17 +379,28 @@ func StreamJSON(s Settings, protocol string) string {
 			reality["settings"] = settings
 		}
 		stream["realitySettings"] = reality
+		s.ApplyXrayReality(reality)
 	}
 	switch transport {
 	case "ws":
-		path := s.WSPath
+		path := WSPathWithEarlyData(s.WSPath, s.WSMaxEarlyData)
 		if path == "" {
 			path = "/"
 		}
 		ws := map[string]any{"path": path}
+		headers := map[string]any{}
+		for k, v := range s.WSHeaders {
+			headers[k] = v
+		}
 		if s.WSHost != "" {
 			ws["host"] = s.WSHost
-			ws["headers"] = map[string]any{"Host": s.WSHost}
+			headers["Host"] = s.WSHost
+		}
+		if len(headers) > 0 {
+			ws["headers"] = headers
+		}
+		if s.WSHeartbeatPeriod != nil {
+			ws["heartbeatPeriod"] = *s.WSHeartbeatPeriod
 		}
 		stream["wsSettings"] = ws
 	case "grpc":
@@ -407,6 +421,9 @@ func StreamJSON(s Settings, protocol string) string {
 		xhttp := map[string]any{"path": path, "mode": mode}
 		if s.HTTPHost != "" {
 			xhttp["host"] = s.HTTPHost
+		}
+		if len(s.XHTTPExtra) > 0 {
+			xhttp["extra"] = s.XHTTPExtra
 		}
 		stream["xhttpSettings"] = xhttp
 	case "httpupgrade":

@@ -105,9 +105,14 @@ func Proxies(nodes []sub.Node, extra []string) ([]substore.Proxy, []string) {
 			p["network"] = "ws"
 			p["ws-opts"] = map[string]any{"path": n.Path, "v2ray-http-upgrade": true, "headers": map[string]any{"Host": n.HostHeader}}
 		case "xhttp":
-			p["xhttp-opts"] = map[string]any{"path": n.Path, "host": n.HostHeader, "mode": n.Mode}
+			opts := map[string]any{"path": n.Path, "host": n.HostHeader, "mode": n.Mode}
+			if len(n.XHTTPExtra) > 0 {
+				opts["extra"] = n.XHTTPExtra
+			}
+			p["xhttp-opts"] = opts
 		}
 		proxies = append(proxies, p)
+		n.ApplyClashClientOptions(map[string]any(p))
 	}
 	for _, raw := range extra {
 		p, err := proxyparser.Parse(raw)
@@ -256,6 +261,11 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 	}
 	proxies, warnings := Proxies(nodes, extra)
 	doc.Warnings = append(doc.Warnings, warnings...)
+	for _, n := range nodes {
+		if n.HasClientOnlyUnsupportedOptions(client) {
+			doc.Warnings = append(doc.Warnings, fmt.Sprintf("%s: %s cannot apply every configured TLS/WS override; use a compatible native client configuration", n.Name, client))
+		}
+	}
 	prod, err := producer(client)
 	if err != nil {
 		return doc, err
@@ -309,6 +319,12 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 		}
 		maps := make([]map[string]any, 0, len(items))
 		for _, item := range items {
+			for _, n := range nodes {
+				if n.Name == substore.GetString(item, "name") {
+					n.ApplyClashClientOptions(map[string]any(item))
+					break
+				}
+			}
 			maps = append(maps, map[string]any(item))
 		}
 		body, err := substore.NewTemplateV3Processor(nil, nil).ProcessTemplate(prepared, maps)
@@ -363,6 +379,14 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 		generated, ok := value.([]map[string]any)
 		if !ok {
 			return doc, fmt.Errorf("unexpected JSON converter result")
+		}
+		for _, out := range generated {
+			for _, n := range nodes {
+				if n.Name == fmt.Sprint(out["tag"]) {
+					n.ApplySingBoxClientOptions(out)
+					break
+				}
+			}
 		}
 		var root map[string]any
 		if err := json.Unmarshal([]byte(prepared), &root); err != nil {
