@@ -1,4 +1,6 @@
 :root { --font-mono: "JetBrains Mono Variable", monospace; }
-body { margin: 0; }
+html { scrollbar-width: none; }
+body { margin: 0; position: relative; min-height: 100vh; padding-bottom: 48px; box-sizing: border-box; }
 .enb-mono { font-family: var(--font-mono); }
-.preview-badge { position: fixed; bottom: 12px; right: 16px; z-index: 99999; padding: 7px 14px; border-radius: 20px; background: #5845ff; color: white; font: 12px sans-serif; pointer-events: none; }
+.preview-badge { position: absolute; bottom: 12px; right: 16px; z-index: 99999; padding: 7px 14px; border-radius: 20px; background: #5845ff; color: white; font: 12px sans-serif; pointer-events: none; }
+body:has([role="dialog"]) .preview-badge { position: fixed; }

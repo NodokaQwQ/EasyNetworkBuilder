@@ -9,8 +9,11 @@ import EasyTierAdvanced from "@/pages/admin/EasyTierAdvanced";
 import NodePermissions from "@/pages/admin/NodePermissions";
 import ServiceManagement from "@/pages/admin/services";
 import CoreManager from "@/pages/admin/nodemgt/CoreManager";
+import VirtualNetwork from "@/pages/admin/virtualnet";
+import EasyTierTopology from "@/pages/admin/EasyTierTopology";
+import AdminChartTokens from "@/components/admin/AdminChartTokens";
 import { i18nReady, changeUiLanguage } from "@/i18n/config";
-import { installFixtures, peer } from "./fixtures";
+import { installFixtures, peer, topology } from "./fixtures";
 import "@/adminMaterial.css";
 import "./preview.css";
 
@@ -19,10 +22,11 @@ document.documentElement.dataset.adminShellActive = "true";
 const view = new URLSearchParams(location.search).get("view") || "network";
 const dark = new URLSearchParams(location.search).has("dark");
 document.documentElement.classList.toggle("dark", dark);
-const titles: Record<string, string> = { network: "Mesh 观测与 IPv4 规划", permissions: "Node 与宿主机分层授权", services: "服务发现与显式接管", cores: "代理内核独立管理" };
+const titles: Record<string, string> = { virtual: "EasyTier 虚拟内网", topology: "Mesh 直连拓扑", network: "Mesh 观测与 IPv4 规划", permissions: "Node 与宿主机分层授权", services: "卡片化容器与服务管理", cores: "代理内核独立管理" };
 
 function Preview() {
   return <MuiAppProvider appearance={dark ? "dark" : "light"}><RPC2Provider>
+    <AdminChartTokens />
     <Box sx={{ maxWidth: 1160, mx: "auto", p: 4 }}>
       <Stack direction="row" sx={{ alignItems: "center", gap: 2, mb: 3 }}>
         <Box component="svg" viewBox="0 0 32 32" aria-hidden="true" sx={{ width: 44, height: 44, display: "block", flexShrink: 0 }}>
@@ -35,6 +39,8 @@ function Preview() {
         <Chip label="源码组件 · 隔离预览" variant="outlined" />
       </Stack>
       {view === "network" && <EasyTierAdvanced network={{ revision: 1, name: "enb-demo-mesh", cidr: "10.144.144.0/24", has_secret: true }} hosts={[{ id: "demo-host-01", hostname: peer.hostname, ipv4: "10.144.144.1", state: "joined" }]} onChanged={async () => {}} />}
+      {view === "virtual" && <VirtualNetwork />}
+      {view === "topology" && <EasyTierTopology topology={topology} />}
       {view === "permissions" && <NodePermissions peer={peer} onClose={() => {}} />}
       {view === "services" && <ServiceManagement />}
       {view === "cores" && <AccountProvider><NodeDetailsProvider><CoreManager /></NodeDetailsProvider></AccountProvider>}
