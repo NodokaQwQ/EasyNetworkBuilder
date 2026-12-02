@@ -75,18 +75,24 @@ Node 容器内功能、宿主机 SSH / SFTP / 命令以及指定 Compose 项目�
 
 ![ENB Node 与宿主机分层权限：独立功能开关与 Compose 白名单（虚构数据）](docs/images/node-host-permissions.png)
 
-### 服务发现与显式接管
+### 卡片式容器管理与全页详情
 
-扫描不等于授权变更；ENB / Node 等控制资源带网页保护标记，其他服务也须明确接管后才可维护。
+按服务器切换容器卡片，查看备注、镜像/tag、状态和资源采样；点开进入全页详情，顶部可返回列表。普通容器无需扫描接管，ENB / Node 控制组件始终强制保护。此处展示当前源码，尚未发布部署。
 
-![ENB 服务管理：Docker 服务发现、状态与控制组件网页保护（虚构数据）](docs/images/service-inventory.png)
+![ENB 容器卡片：服务器侧栏、资源采样与控制组件保护（虚构数据）](docs/images/container-cards.png)
 
 <details>
-<summary>展开查看 Compose 草稿、差异与一次性确认预览</summary>
+<summary>展开查看全页详情、版本保留与 Compose 配置差异</summary>
 
-原 YAML 与差异一起核对，校验后仍需风险确认才可应用。图中仅生成虚构预览，没有执行重建；配置备份不恢复数据库或数据卷。
+每个容器可独立设置保留 0–100 个操作前版本，默认 1；设为 0 需确认关闭。版本仅保留配置与实际镜像，不备份容器可写层、数据库或数据卷，也不保证恢复成功；当前没有网页版本列表或一键回滚。
 
-![ENB Compose 配置编辑、差异预览、校验及风险确认（虚构数据）](docs/images/service-config-diff.png)
+![ENB 全页容器详情：独立版本数量、启动命令与端口映射（虚构数据）](docs/images/container-details.png)
+
+Compose 编辑读取原项目文件，核对 YAML 与差异后校验，再确认应用。通用风险在启用容器权限时集中确认，编辑页不重复要求风险勾选；图中仅校验虚构草稿，没有执行重建。
+
+![ENB Compose 配置编辑、差异预览与校验（虚构数据）](docs/images/service-config-diff.png)
+
+更多画面见[完整图片索引](docs/images/README.md)，包括关闭版本保存确认、控制组件保护、资源清单、新建 Compose 和非交互命令。
 
 </details>
 
