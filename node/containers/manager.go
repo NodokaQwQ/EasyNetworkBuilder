@@ -22,10 +22,11 @@ const limit = 1 << 20
 var identity = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:@/+-]{0,255}$`)
 
 type Manager struct {
-	Client        *http.Client
-	IgnoreID      string // Only the local short-lived Compose helper excludes itself.
-	IgnoreHelpers bool
-	SelfToken     string // In-memory only, for identifying our Docker image under host networking.
+	Client           *http.Client
+	IgnoreID         string // Only the local short-lived Compose helper excludes itself.
+	IgnoreHelpers    bool
+	SelfToken        string // In-memory only, for identifying our Docker image under host networking.
+	VersionDirectory string // Defaults to the persistent Node data directory; tests use an isolated directory.
 }
 
 func New() *Manager {
@@ -81,6 +82,13 @@ type Container struct {
 	Mounts          []Mount        `json:"mounts"`
 	Networks        map[string]any `json:"networks"`
 	Ports           map[string]any `json:"ports"`
+	Command         []string       `json:"command"`
+	Entrypoint      []string       `json:"entrypoint"`
+	WorkingDir      string         `json:"working_dir"`
+	SizeRW          *int64         `json:"size_rw"`
+	ForcedProtected bool           `json:"forced_protected"`
+	ConfigDigest    string         `json:"config_digest"`
+	Metrics         *Metrics       `json:"metrics,omitempty"`
 }
 type Mount struct {
 	Type        string
@@ -90,7 +98,10 @@ type Mount struct {
 	RW          bool
 }
 type Policy struct {
-	ProtectedIDs []string `json:"protected_ids"`
+	ProtectedIDs       []string       `json:"protected_ids"`
+	ForcedIDs          []string       `json:"forced_ids"`
+	ProtectedNames     []string       `json:"protected_names"`
+	ContainerRetention map[string]int `json:"container_retention"`
 }
 
 func (m *Manager) Inventory(ctx context.Context, policy Policy) ([]Container, error) {
@@ -109,7 +120,7 @@ func (m *Manager) Inventory(ctx context.Context, policy Policy) ([]Container, er
 		if m.IgnoreID != "" && strings.HasPrefix(item.ID, m.IgnoreID) {
 			continue
 		}
-		b, err = m.api(ctx, "GET", "/containers/"+item.ID+"/json", nil)
+		b, err = m.api(ctx, "GET", "/containers/"+item.ID+"/json?size=true", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -117,14 +128,19 @@ func (m *Manager) Inventory(ctx context.Context, policy Policy) ([]Container, er
 			ID     string `json:"Id"`
 			Name   string
 			Config struct {
-				Image  string
-				Labels map[string]string
+				Image      string
+				Labels     map[string]string
+				Cmd        []string
+				Entrypoint []string
+				WorkingDir string
+				Env        []string
 			}
 			State struct {
 				Status string
 				Health *struct{ Status string }
 			}
 			Mounts          []Mount
+			SizeRw          *int64
 			NetworkSettings struct {
 				Networks map[string]any
 				Ports    map[string]any
@@ -141,16 +157,26 @@ func (m *Manager) Inventory(ctx context.Context, policy Policy) ([]Container, er
 		if d.State.Health != nil {
 			health = d.State.Health.Status
 		}
-		c := Container{d.ID, strings.TrimPrefix(d.Name, "/"), d.Config.Image, d.State.Status, health, labels["com.docker.compose.project"], labels["com.docker.compose.service"], labels["com.docker.compose.project.working_dir"], labels["com.docker.compose.project.config_files"], labels["com.docker.compose.project.environment_file"], "", d.Mounts, d.NetworkSettings.Networks, d.NetworkSettings.Ports}
+		c := Container{ID: d.ID, Name: strings.TrimPrefix(d.Name, "/"), Image: d.Config.Image, State: d.State.Status, Health: health, Project: labels["com.docker.compose.project"], Service: labels["com.docker.compose.service"], Directory: labels["com.docker.compose.project.working_dir"], ConfigFiles: labels["com.docker.compose.project.config_files"], EnvironmentFile: labels["com.docker.compose.project.environment_file"], Mounts: d.Mounts, Networks: d.NetworkSettings.Networks, Ports: d.NetworkSettings.Ports, Command: d.Config.Cmd, Entrypoint: d.Config.Entrypoint, WorkingDir: d.Config.WorkingDir, SizeRW: d.SizeRw}
 		text := strings.ToLower(c.Name + " " + c.Image + " " + c.Project + " " + c.Directory)
+		if labels["io.enb.component"] != "" {
+			c.Protected = "registered ENB component"
+		}
+		if m.SelfToken != "" {
+			for _, env := range d.Config.Env {
+				if env == "AGENT_TOKEN="+m.SelfToken {
+					c.Protected = "local ENB Node"
+				}
+			}
+		}
 		for _, word := range []string{"enb", "easytier", "lite-plus", "komari"} {
 			if strings.Contains(text, word) {
 				c.Protected = "management component"
 			}
 		}
-		for _, id := range policy.ProtectedIDs {
+		for _, id := range policy.ForcedIDs {
 			if id == c.ID {
-				c.Protected = "explicit protection"
+				c.Protected = "registered control component"
 			}
 		}
 		for _, mount := range c.Mounts {
@@ -161,6 +187,18 @@ func (m *Manager) Inventory(ctx context.Context, policy Policy) ([]Container, er
 		if _, ok := c.Ports["25774/tcp"]; ok {
 			c.Protected = "possible panel control endpoint"
 		}
+		c.ForcedProtected = c.Protected != ""
+		for _, id := range policy.ProtectedIDs {
+			if id == c.ID && c.Protected == "" {
+				c.Protected = "explicit protection"
+			}
+		}
+		for _, name := range policy.ProtectedNames {
+			if name == c.Name && c.Protected == "" {
+				c.Protected = "explicit protection"
+			}
+		}
+		c.ConfigDigest = inspectConfigurationDigest(b, c)
 		rows = append(rows, c)
 	}
 	for changed := true; changed; {
@@ -183,6 +221,7 @@ func (m *Manager) Inventory(ctx context.Context, policy Policy) ([]Container, er
 				}
 				if shared {
 					rows[i].Protected = "shared management project/storage"
+					rows[i].ForcedProtected = true
 					changed = true
 					break
 				}
@@ -210,11 +249,15 @@ func (m *Manager) Execute(ctx context.Context, action string, payload json.RawMe
 	if json.Unmarshal(payload, &q) != nil {
 		return nil, errors.New("invalid container request")
 	}
+	if err := validateRetention(q.Policy); err != nil {
+		return nil, err
+	}
 	if action == "inventory" {
 		rows, e := m.Inventory(ctx, q.Policy)
 		if e != nil {
 			return nil, e
 		}
+		m.inventoryMetrics(ctx, rows)
 		return encode(rows)
 	}
 	if action == "compose" || action == "compose-create" {
@@ -305,13 +348,18 @@ func (m *Manager) Execute(ctx context.Context, action string, payload json.RawMe
 		if found == nil {
 			return nil, errors.New("container disappeared")
 		}
+		suffix := strings.TrimPrefix(action, "container-")
+		if suffix == "stats" {
+			return m.api(ctx, "GET", "/containers/"+q.ID+"/stats?stream=false", nil)
+		}
 		if found.Protected != "" {
 			return nil, errors.New("protected management resource")
 		}
-		suffix := strings.TrimPrefix(action, "container-")
 		switch suffix {
-		case "stats":
-			return m.api(ctx, "GET", "/containers/"+q.ID+"/stats?stream=false", nil)
+		case "configure":
+			return m.configure(ctx, *found, payload)
+		case "compose-read", "compose-validate", "compose-apply":
+			return m.containerCompose(ctx, *found, suffix, payload)
 		case "exec":
 			var request struct {
 				Command []string `json:"command"`
@@ -331,9 +379,9 @@ func (m *Manager) Execute(ctx context.Context, action string, payload json.RawMe
 			}
 			return encode(map[string]string{"output": string(b)})
 		case "start", "stop", "restart", "pause", "unpause":
-			return m.api(ctx, "POST", "/containers/"+q.ID+"/"+suffix+"?t=20", nil)
+			return m.versionedContainerAction(ctx, *found, suffix, q.Policy)
 		case "remove":
-			return m.api(ctx, "DELETE", "/containers/"+q.ID+"?force=false&v=false", nil)
+			return m.versionedContainerAction(ctx, *found, suffix, q.Policy)
 		case "logs":
 			b, e := command(ctx, "docker", "logs", "--tail", "200", q.ID)
 			if e != nil {

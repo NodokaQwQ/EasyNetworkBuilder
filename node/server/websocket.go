@@ -47,7 +47,7 @@ func currentV2PullCapabilities() ([]string, map[string]int) {
 	versions := map[string]int{}
 	if pkg_flags.PermissionAllowed("containers") {
 		caps = append(caps, "host-containers")
-		versions["host-containers"] = 1
+		versions["host-containers"] = 2
 	}
 	if pkg_flags.PermissionAllowed("mcp") {
 		caps = append(caps, v2.CapabilityMCPFull)

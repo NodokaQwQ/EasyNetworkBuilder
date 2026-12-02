@@ -76,7 +76,7 @@ func (m *Manager) runCompose(ctx context.Context, payload json.RawMessage) (json
 	}
 	// Determine our immutable image from the local Engine, never trust a Head-
 	// supplied helper image, host path mapping or executable.
-	image, err := m.selfImage(ctx)
+	image, storage, err := m.selfRuntime(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (m *Manager) runCompose(ctx context.Context, payload json.RawMessage) (json
 		return nil, err
 	}
 	name := "enb-container-helper-" + hex.EncodeToString(nonce[:])
-	args := []string{"run", "--rm", "--name", name, "-i", "--pull", "never", "--network", "host", "--label", "io.enb.component=container-helper", "--mount", "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock", "--mount", "type=bind,source=" + q.Target.Directory + ",target=" + q.Target.Directory, "--entrypoint", "/app/node", image, "host-compose-helper"}
+	args := []string{"run", "--rm", "--name", name, "-i", "--pull", "never", "--network", "host", "--label", "io.enb.component=container-helper", "--mount", "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock", "--mount", "type=bind,source=" + q.Target.Directory + ",target=" + q.Target.Directory, "--mount", storage, "--entrypoint", "/app/node", image, "host-compose-helper"}
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -106,27 +106,33 @@ func (m *Manager) runCompose(ctx context.Context, payload json.RawMessage) (json
 }
 
 func (m *Manager) selfImage(ctx context.Context) (string, error) {
+	image, _, err := m.selfRuntime(ctx)
+	return image, err
+}
+
+func (m *Manager) selfRuntime(ctx context.Context) (string, string, error) {
 	// Host network containers need not have a container-ID hostname. Match the
 	// explicit Node token locally, never return Env or send it to Docker argv.
 	if m.SelfToken == "" {
-		return "", errors.New("Node identity unavailable")
+		return "", "", errors.New("Node identity unavailable")
 	}
 	b, e := m.api(ctx, "GET", "/containers/json?all=0", nil)
 	if e != nil {
-		return "", e
+		return "", "", e
 	}
 	var list []struct {
 		ID string `json:"Id"`
 	}
 	if json.Unmarshal(b, &list) != nil {
-		return "", errors.New("invalid Node inventory")
+		return "", "", errors.New("invalid Node inventory")
 	}
 	image := ""
+	storage := ""
 	count := 0
 	for _, c := range list {
 		b, e = m.api(ctx, "GET", "/containers/"+c.ID+"/json", nil)
 		if e != nil {
-			return "", e
+			return "", "", e
 		}
 		var d struct {
 			Image  string
@@ -140,9 +146,15 @@ func (m *Manager) selfImage(ctx context.Context) (string, error) {
 			continue
 		}
 		node := false
+		mount := ""
 		for _, v := range d.Mounts {
 			if v.Destination == "/app/nodemgt" {
 				node = true
+				if v.Type == "bind" && filepath.IsAbs(v.Source) && !strings.ContainsAny(v.Source, ",\x00\r\n") && v.RW {
+					mount = "type=bind,source=" + v.Source + ",target=/app/nodemgt"
+				} else if v.Type == "volume" && identity.MatchString(v.Name) && !strings.ContainsAny(v.Name, "/:@+") && v.RW {
+					mount = "type=volume,source=" + v.Name + ",target=/app/nodemgt"
+				}
 			}
 		}
 		if !node {
@@ -151,15 +163,19 @@ func (m *Manager) selfImage(ctx context.Context) (string, error) {
 		for _, v := range d.Config.Env {
 			if v == "AGENT_TOKEN="+m.SelfToken {
 				image = d.Image
+				storage = mount
 				count++
 				break
 			}
 		}
 	}
 	if count != 1 || !strings.HasPrefix(image, "sha256:") {
-		return "", errors.New("unique Docker Node identity required (AGENT_TOKEN env and /app/nodemgt mount)")
+		return "", "", errors.New("unique Docker Node identity required (AGENT_TOKEN env and /app/nodemgt mount)")
 	}
-	return image, nil
+	if storage == "" {
+		return "", "", errors.New("writable Node data mount required for persistent container versions")
+	}
+	return image, storage, nil
 }
 
 func regular(p string) error {
@@ -409,6 +425,9 @@ func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.W
 	if json.NewDecoder(io.LimitReader(in, limit)).Decode(&q) != nil {
 		return errors.New("invalid request")
 	}
+	if err := validateRetention(q.Policy); err != nil {
+		return err
+	}
 	t := q.Target
 	if e := validTarget(t); e != nil {
 		return e
@@ -519,6 +538,21 @@ func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.W
 	version := hex.EncodeToString(sum[:])
 	result := map[string]any{"files": files, "digest": version, "warnings": []string{}}
 	if q.Action == "read" {
+		// Logical Compose network keys differ from Docker's prefixed network
+		// names. Return only safe form fields, never resolved environment/secrets.
+		forms := map[string]any{}
+		if services, ok := doc["services"].(map[string]any); ok {
+			for name, value := range services {
+				if service, ok := value.(map[string]any); ok {
+					fields := map[string]any{}
+					for _, key := range []string{"image", "command", "ports", "networks"} {
+						fields[key] = service[key]
+					}
+					forms[name] = fields
+				}
+			}
+		}
+		result["service_fields"] = forms
 		return json.NewEncoder(out).Encode(result)
 	}
 	if q.Action == "backup-read" {
@@ -587,24 +621,28 @@ func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.W
 	if q.Action != "apply" && q.Action != "start" && q.Action != "stop" && q.Action != "restart" {
 		return errors.New("unsupported Compose action")
 	}
+	// Save every affected container independently: a Compose application may
+	// recreate the entire project. Each name has its own retention count.
+	versions := []*savedVersion{}
+	for _, c := range rows {
+		if c.Project != t.Name {
+			continue
+		}
+		saved, err := manager.saveVersion(ctx, c, "compose-"+q.Action, q.Policy, files, env)
+		if err != nil {
+			return err
+		}
+		if saved != nil {
+			versions = append(versions, saved)
+		}
+	}
+	if len(versions) > 0 {
+		result["backup_id"] = versions[0].ID
+	}
 	if q.Action == "apply" {
 		if _, e = command(ctx, "docker", append(args, "pull")...); e != nil {
 			return e
 		}
-		backupdir := filepath.Join(t.Directory, ".enb-service-backups")
-		if e = os.MkdirAll(backupdir, 0700); e != nil {
-			return e
-		}
-		s, e := os.Lstat(backupdir)
-		if e != nil || s.Mode()&os.ModeSymlink != 0 || s.Mode().Perm() != 0700 {
-			return errors.New("unsafe backup directory")
-		}
-		b, _ := json.Marshal(map[string]any{"target": t.ID, "files": files})
-		bid, e := writeComposeBackup(backupdir, b)
-		if e != nil {
-			return e
-		}
-		result["backup_id"] = bid
 		for _, f := range append(append([]File{}, files...), env...) {
 			now, e := readFile(f.Path)
 			if e != nil || now.Content != f.Content {
@@ -690,6 +728,13 @@ func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.W
 		if q.Action == "start" || q.Action == "restart" {
 			if e = checkHealthURL(ctx, t.HealthURL); e != nil {
 				return e
+			}
+		}
+	}
+	if result["failed"] != true {
+		for _, saved := range versions {
+			if err := manager.rotateVersions(ctx, saved, q.Policy); err != nil {
+				result["retention_warning"] = "Operation succeeded, but version cleanup stopped; inspect retained versions on the host."
 			}
 		}
 	}

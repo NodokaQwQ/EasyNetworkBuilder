@@ -66,7 +66,7 @@ func processContainersEvent(method string, params any) bool {
 		// Durable acceptance before execution: replay after a process restart must
 		// never repeat a potentially non-idempotent Docker/Compose mutation.
 		dir := "/app/nodemgt/container-requests"
-		readonly := q.Action == "inventory" || q.Action == "resources" || q.Action == "container-stats" || q.Action == "container-logs" || q.Action == "compose" && composeReadOnly(q.Payload)
+		readonly := q.Action == "inventory" || q.Action == "resources" || q.Action == "container-stats" || q.Action == "container-logs" || q.Action == "container-compose-read" || q.Action == "container-compose-validate" || q.Action == "compose" && composeReadOnly(q.Payload)
 		if !readonly {
 			if os.MkdirAll(dir, 0700) != nil {
 				result.Error = "cannot persist operation acceptance"

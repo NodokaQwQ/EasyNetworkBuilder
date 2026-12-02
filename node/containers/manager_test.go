@@ -24,7 +24,7 @@ func fixtureManager(t *testing.T) (*Manager, *[]string) {
 		case "/containers/bbbb/json":
 			_, _ = w.Write([]byte(`{"Id":"bbbb","Name":"/database","Config":{"Image":"db:1","Env":["SECRET=do-not-leak"]},"State":{"Status":"running","Health":{"Status":"healthy"}},"Mounts":[{"Type":"volume","Name":"control"}]}`))
 		case "/containers/cccc/json":
-			_, _ = w.Write([]byte(`{"Id":"cccc","Name":"/app","Config":{"Image":"app:1"},"State":{"Status":"exited"},"Mounts":[]}`))
+			_, _ = w.Write([]byte(`{"Id":"cccc","Name":"/app","Image":"sha256:fixture","Config":{"Image":"app:1"},"State":{"Status":"exited"},"Mounts":[]}`))
 		default:
 			_, _ = w.Write([]byte(`{}`))
 		}
@@ -36,7 +36,7 @@ func fixtureManager(t *testing.T) (*Manager, *[]string) {
 		base = http.DefaultTransport
 	}
 	client.Transport = redirectTransport{base, s.URL}
-	return &Manager{Client: client}, &calls
+	return &Manager{Client: client, VersionDirectory: filepath.Join(t.TempDir(), "versions")}, &calls
 }
 
 type redirectTransport struct {
@@ -144,7 +144,7 @@ func TestSelfImageUsesUniqueLocalTokenNotHostName(t *testing.T) {
 			return
 		}
 		if r.URL.Path == "/containers/node/json" {
-			_, _ = w.Write([]byte(`{"Image":"sha256:immutable","Config":{"Env":["AGENT_TOKEN=fixture"]},"Mounts":[{"Destination":"/app/nodemgt"}]}`))
+			_, _ = w.Write([]byte(`{"Image":"sha256:immutable","Config":{"Env":["AGENT_TOKEN=fixture"]},"Mounts":[{"Type":"volume","Name":"node-data","Destination":"/app/nodemgt","RW":true}]}`))
 			return
 		}
 		_, _ = w.Write([]byte(`{"Image":"sha256:other","Config":{"Env":["AGENT_TOKEN=fixture"]}}`))
@@ -180,7 +180,7 @@ func TestUnprotectedContainerUsesEngineAPI(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if (*calls)[len(*calls)-1] != "POST /containers/cccc/start" {
+	if !strings.Contains(strings.Join(*calls, "\n"), "POST /containers/cccc/start") {
 		t.Fatal(*calls)
 	}
 }
