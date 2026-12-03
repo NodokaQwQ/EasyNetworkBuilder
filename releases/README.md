@@ -2,6 +2,19 @@
 
 Head、Node 的 ENB 正式版本分别从 **0.0.1** 起步。旧 Lite/ENB 测试镜像仍保留真实旧版本，不改标签、不冒充0.0.1。
 
+## Head / Node 0.2.0（2026-12-03）
+
+两组件统一更新至 **0.2.0**：新增 Node 显式授权的 Docker / Compose 容器管理、容器配置与版本保留，补齐 XHTTP / AnyTLS / TUIC 等高级协议参数，统一 MD3 界面，内置 ENB 主题升至 1.2.0，概览显示 Node 实际上报的核心版本。完整镜像身份、功能与限制见 [0.2.0.md](0.2.0.md)。
+
+| 组件 | 唯一升级来源 | 最低 Head | GitHub Release |
+| --- | --- | --- | --- |
+| Head 0.2.0 | 0.1.1 | — | [Head 0.2.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.2.0) |
+| Node 0.2.0 | 0.1.0 | 0.2.0 | [Node 0.2.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/node-v0.2.0) |
+
+共同干净构建提交 `86438a32d52818d78a2f7bea53ad51795bc213f0`，仅 Linux/amd64。Head index digest `sha256:4fdf744457031e5a4a62cee5edcefdb2a219c25f5e10b8d29a597238ece75e4f`，Node `sha256:6f802c927b789152d4e988a0444ca53058c27c4766a74c1af38595e498cbf6bf`。两镜像、源码标签、稳定目录与发布页分别维护，旧历史保留。
+
+源码回归、固定 digest Head 升级/健康失败完整数据回滚、Node 事务/实际回连、容器重建/保留轮换与正式 Compose helper 验证通过；不宣称完整生产、跨服务器 SSH 或所有代理组合验收。**先升级 Head 并确认就绪，再单独升级 Node**；容器权限默认关闭，升级不会自动启用。未移动 Docker latest，未升级线上实例。
+
 ## Head 0.1.1（2026-11-29）
 
 本次只更新 Head，Node 保持 0.1.0。修复首次服务授权，并支持复用已发现网络配置、补全缺失信息后登记托管。镜像 `docker.io/nodokaqwq/enb:head-v0.1.1`，Linux/amd64，干净构建源码 `3833f66604238886f882f4f8b1309288954040cc`，远端 index digest `sha256:19a35b5707ab9ecd10e38c8ec319f0562dc696dd8d3768d2ce13352edbbd0d3b`。
@@ -29,7 +42,7 @@ GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetw
 
 ## 文件与发现
 
-- 当前版本为 Head `0.1.1` / Node `0.1.0`。历史 Head `0.0.5` 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。其镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以已发布的 stable 清单为准。
+- 当前版本为 Head / Node `0.2.0`。历史 Head `0.0.5` 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。其镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以已发布的 stable 清单为准。
 
 - `versions.json`：下一次构建的 Head/Node 版本，各自递增。
 - `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，最新版本优先。
@@ -45,7 +58,7 @@ GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetw
 
 当前源码目录为 `head/`、`head-web/`、`node/`，正式镜像的新主程序路径为 `/app/head`、`/app/node`；旧路径仅作为兼容链接保留，不改历史镜像。Go linker 参数须使用当前 ENB 模块路径。许可范围见根 [LICENSE](../LICENSE)：Head 后端 MIT、Node GPLv3，前端导入授权待确认，不能宣称完整 Head 镜像全部 MIT。发布 Node 时，应按精确构建提交提供完整对应源码及所需依赖源码、构建/安装材料和许可证；仅附本仓库许可证不代表完成第三方发行合规审查。
 
-1. 开发、测试、审阅并提交源代码；修改 `versions.json`，本轮目标为 Head/Node 0.1.0，后续组件仍可独立递增。已发布版本/digest不可覆盖。源码默认值也应与正在开发的版本同步，正式镜像通过构建参数强制写入版本。本轮文档不代替版本文件和构建元数据的实际更新。
+1. 开发、测试、审阅并提交源代码；修改 `versions.json`，本轮目标为 Head/Node 0.2.0，后续组件仍可独立递增。已发布版本/digest不可覆盖。源码默认值也应与正在开发的版本同步，正式镜像通过构建参数强制写入版本。本轮文档不代替版本文件和构建元数据的实际更新。
 2. `python3 scripts/release.py validate` 检查目录。GitHub Actions 在清单/脚本变动时执行同一检查，不保存Docker凭据、不自动推送。
 3. 构建对应镜像，默认要求干净Git，hash为完整提交ID：
 
@@ -54,7 +67,7 @@ python3 scripts/release.py build head
 python3 scripts/release.py build node
 ```
 
-本轮标签为 `docker.io/nodokaqwq/enb:head-v0.1.0` / `node-v0.1.0`，具体推送状态见上文。仅linux/amd64；Head包含固定EasyTier CLI。不要把新镜像digest反填成旧镜像版本。测试脏构建必须显式 `--allow-dirty --hash <带dirty的构建标识>`，不应用作正式发布。
+本轮标签为 `docker.io/nodokaqwq/enb:head-v0.2.0` / `node-v0.2.0`，具体推送状态见上文。仅linux/amd64；Head包含固定EasyTier CLI。不要把新镜像digest反填成旧镜像版本。测试脏构建必须显式 `--allow-dirty --hash <带dirty的构建标识>`，不应用作正式发布。
 
 4. 运行隔离启动、版本、权限、代理配置、升级迁移和回滚验收。核对Head兼容、所有允许来源版本；不只是help成功。参照 `deploy/easytier/smoke-images.py` 和 `deploy/updater/` 文档。**发版脚本不代替验收。**
 5. 单独显式推送版本镜像并取得远端digest：
@@ -64,13 +77,13 @@ python3 scripts/release.py push head
 python3 scripts/release.py push node
 ```
 
-6. 验收并核对远端身份后生成记录。以下是限定兼容范围的通用命令模板，占位参数须替换为对应镜像的真实 hash/digest；0.1.0 的记录已生成，**不要重复记录或覆盖已发布身份**。后续发版逐项核实来源、平台和验收，未通过的来源不得记录：
+6. 验收并核对远端身份后生成记录。以下是限定兼容范围的通用命令模板，占位参数须替换为对应镜像的真实 hash/digest；0.2.0 的记录已生成，**不要重复记录或覆盖已发布身份**。后续发版逐项核实来源、平台和验收，未通过的来源不得记录：
 
 ```sh
 python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEAD_64_HEX_DIGEST \
-  --from-version 0.0.5 --notes releases/0.1.0.md --verified
+  --from-version 0.1.1 --notes releases/0.2.0.md --verified
 python3 scripts/release.py record node --hash NODE_COMMIT_ID --digest sha256:NODE_64_HEX_DIGEST \
-  --from-version 0.0.1 --min-head 0.1.0 --notes releases/0.1.0.md --verified
+  --from-version 0.1.0 --min-head 0.2.0 --notes releases/0.2.0.md --verified
 ```
 
 脚本核对远端不可变版本tag的manifest digest，不能覆盖旧清单版本。`--verified`是操作人的验收声明，不是自动完成业务测试。尚无发布来源时先人工首次部署0.0.1；清单只列审核过的升级路径，不能用通配符。
