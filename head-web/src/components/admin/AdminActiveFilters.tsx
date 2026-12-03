@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Filter, FilterOff, X } from "@/components/admin/muiIcons";
+import { useReduceMotionPreference } from "@/lib/api";
 
 export type AdminActiveFilterChip = {
   key: string;
@@ -27,31 +28,36 @@ export function AdminActiveFilters({
   onClearAll: () => void;
 }) {
   const { t } = useTranslation();
+  const reduceMotion = useReduceMotionPreference();
   const hasActive = chips.length > 0;
 
   return (
     <Collapse
       in={hasActive}
-      timeout={{ enter: 260, exit: 180 }}
+      timeout={reduceMotion ? 0 : { enter: 260, exit: 180 }}
       easing={{
         enter: "cubic-bezier(0.2, 0, 0, 1)",
         exit: "cubic-bezier(0.3, 0, 1, 1)",
       }}
       unmountOnExit
-      sx={{
-        "& .km-admin-active-filters": {
-          opacity: 0,
-          transform: "translateY(-6px)",
-          transformOrigin: "top left",
-          transition:
-            "opacity 150ms ease, transform 180ms cubic-bezier(0.2, 0, 0, 1)",
-        },
-        "&.MuiCollapse-entered .km-admin-active-filters": {
-          opacity: 1,
-          transform: "translateY(0)",
-          transitionDelay: "20ms",
-        },
-      }}
+      sx={
+        reduceMotion
+          ? undefined
+          : {
+              "& .km-admin-active-filters": {
+                opacity: 0,
+                transform: "translateY(-6px)",
+                transformOrigin: "top left",
+                transition:
+                  "opacity 150ms cubic-bezier(0.2, 0, 0, 1), transform 180ms cubic-bezier(0.2, 0, 0, 1)",
+              },
+              "&.MuiCollapse-entered .km-admin-active-filters": {
+                opacity: 1,
+                transform: "translateY(0)",
+                transitionDelay: "20ms",
+              },
+            }
+      }
     >
       <Stack className="km-admin-active-filters" spacing={1.1} sx={{ pt: 1.75 }}>
         <Stack
@@ -97,13 +103,17 @@ export function AdminActiveFilters({
           sx={{
             flexWrap: "wrap",
             alignItems: "center",
-            "& .km-admin-filter-chip": {
-              animation: "adminFilterChipIn 180ms cubic-bezier(0.2, 0, 0, 1)",
-            },
-            "@keyframes adminFilterChipIn": {
-              from: { opacity: 0, transform: "translateY(-3px) scale(0.96)" },
-              to: { opacity: 1, transform: "translateY(0) scale(1)" },
-            },
+            ...(reduceMotion
+              ? {}
+              : {
+                  "& .km-admin-filter-chip": {
+                    animation: "adminFilterChipIn 180ms cubic-bezier(0.2, 0, 0, 1)",
+                  },
+                  "@keyframes adminFilterChipIn": {
+                    from: { opacity: 0, transform: "translateY(-3px) scale(0.96)" },
+                    to: { opacity: 1, transform: "translateY(0) scale(1)" },
+                  },
+                }),
           }}
         >
           {chips.map((chip) => (

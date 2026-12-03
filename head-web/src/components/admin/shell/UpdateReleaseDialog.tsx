@@ -184,7 +184,7 @@ const markdownComponents: Components = {
       component="code"
       sx={{
         px: 0.6,
-        borderRadius: "6px",
+        borderRadius: "4px",
         fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
         fontSize: "0.85em",
         bgcolor: "var(--md-sys-color-surface-container-high)",

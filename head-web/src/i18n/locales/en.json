@@ -2017,7 +2017,7 @@
     "delivery_sent": "Sent",
     "delivery_sent_hint": "Waiting for the node to report the result.",
     "description": "Assign node users, plans, certificates, and subscriptions.",
-    "diag_core_help": "Bundled in Lite-Plus-agent",
+    "diag_core_help": "Last reported by ENB Node",
     "diag_failed": "Failed",
     "diag_failed_help": "Commands the node could not apply.",
     "diag_pending": "Queued",

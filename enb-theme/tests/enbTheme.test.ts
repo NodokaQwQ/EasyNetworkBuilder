@@ -62,16 +62,27 @@ test("enb-theme manifest and MD3 design tokens match the Material You specificat
     "--md-sys-color-surface: #F9F8FC;",
     "--md-sys-color-primary: #ACA3FF;",
     "--md-sys-color-surface: #111118;",
-    "--md-sys-shape-card: 20px;",
+    "--md-sys-shape-lg: 16px;",
+    "--md-sys-shape-card: var(--md-sys-shape-lg);",
     "--md-sys-shape-xl: 28px;",
     "--ops-color-healthy: #10B981;",
     "--ops-color-warning: #F59E0B;",
     "--chart-grid-line: rgba(115, 112, 143, 0.18);",
     "--chart-grid-line: rgba(186, 184, 204, 0.14);",
+    "background: var(--md-sys-color-surface-container);",
+    "background: var(--md-sys-color-primary-container);",
     "background: var(--md-sys-color-surface-container-highest);",
   ]) {
     assert.ok(css.includes(expectedToken), `missing expected MD3 token: ${expectedToken}`);
   }
+
+  const icons = fs.readFileSync(path.join(themeRoot, "src/components/Icons.tsx"), "utf8");
+  assert.ok(icons.includes('viewBox="0 -960 960 960"'), "enb-theme icons must use Material Symbols Rounded");
+  assert.ok(icons.includes("filled?: boolean"), "enb-theme icons must support FILL 0/1 active states");
+
+  const hero = fs.readFileSync(path.join(themeRoot, "src/components/OverviewHero.tsx"), "utf8");
+  assert.ok(hero.includes("downloadColor = chartSeriesColor(0, resolved)"), "inbound traffic must use Series 1");
+  assert.ok(hero.includes("uploadColor = chartSeriesColor(1, resolved)"), "outbound traffic must use Series 2");
 });
 
 test("24-color MD3 chart palettes cover light and dark modes with deterministic wraparound", () => {
@@ -260,4 +271,117 @@ test("multi-node ping dataset projects latency, packet loss, probe filters, and 
   );
   assert.equal(taskOneOnly.points[0]["node-a"], 40);
   assert.equal(taskOneOnly.points[0]["node-b"], null);
+});
+
+test("enb-theme interaction states, reduced-motion, focus-visible rings, and keyboard a11y rules hold", () => {
+  const css = fs.readFileSync(path.join(themeRoot, "src/styles/md3.css"), "utf8");
+
+  for (const expectedCss of [
+    "--md-state-focus: rgba(88, 69, 255, 0.10);",
+    "--md-state-focus: rgba(172, 163, 255, 0.10);",
+    "@media (prefers-reduced-motion: reduce)",
+    ".enb-brand:focus-visible",
+    ".enb-icon-btn:focus-visible",
+    ".enb-btn:focus-visible",
+    ".enb-avatar-btn:focus-visible",
+    ".enb-menu-item:focus-visible",
+    ".enb-filter-chip:focus-visible",
+    ".enb-segmented button:focus-visible",
+    ".enb-server-card:focus-visible",
+    ".enb-probe-row:focus-visible",
+    ".enb-table tbody tr:focus-visible",
+    ".enb-tab:focus-visible",
+    ".enb-switch:focus-visible",
+    ".enb-mini-segmented button:focus-visible",
+    ".enb-probe-select:focus-visible",
+    ".enb-mini-chip-btn:focus-visible",
+    ".enb-series-chip:focus-visible",
+    ".enb-footer a:focus-visible",
+    ".enb-btn-primary-tonal:hover",
+    ".enb-switch:hover .enb-switch-thumb",
+    ".enb-probe-select:hover",
+    ".enb-menu-item.is-active:hover",
+    ".enb-filter-chip.is-selected:hover",
+    ".enb-segmented button.is-active:hover",
+    ".enb-mini-segmented button.is-active:hover",
+    ".enb-mini-chip-btn.is-active:hover",
+    ".enb-btn:disabled",
+    ".enb-switch:disabled",
+    ".enb-probe-select:disabled",
+    ".enb-table tbody tr.is-selected",
+    ".enb-chart-loading-bar",
+    "@keyframes enb-tab-indicator-in",
+    "opacity: 0.38;",
+  ]) {
+    assert.ok(css.includes(expectedCss), `missing expected interaction/a11y CSS rule: ${expectedCss}`);
+  }
+
+  assert.ok(!css.includes("transition: all 160ms"), ".enb-filter-chip must not use transition: all");
+  assert.ok(!css.includes("outline: none;"), ".enb-probe-select must not suppress focus outline without :focus-visible");
+
+  const topBar = fs.readFileSync(path.join(themeRoot, "src/components/TopBar.tsx"), "utf8");
+  for (const snippet of [
+    'e.key !== "Escape"',
+    'aria-haspopup="menu"',
+    "aria-expanded={langOpen}",
+    "aria-expanded={themeOpen}",
+    'role="menuitemradio"',
+    "aria-checked={locale === code}",
+    "aria-checked={preference === mode}",
+    "langBtnRef.current?.focus()",
+    "themeBtnRef.current?.focus()",
+  ]) {
+    assert.ok(topBar.includes(snippet), `TopBar.tsx missing expected a11y pattern: ${snippet}`);
+  }
+
+  const homePage = fs.readFileSync(path.join(themeRoot, "src/pages/HomePage.tsx"), "utf8");
+  for (const snippet of [
+    'e.key === "Escape"',
+    "sortBtnRef.current?.focus()",
+    'aria-haspopup="menu"',
+    "aria-expanded={sortOpen}",
+    'role="menuitemradio"',
+    "aria-checked={sortBy === key}",
+    'aria-pressed={viewMode === "grid"}',
+    'aria-pressed={viewMode === "table"}',
+    'role="link"',
+    "tabIndex={0}",
+  ]) {
+    assert.ok(homePage.includes(snippet), `HomePage.tsx missing expected a11y pattern: ${snippet}`);
+  }
+
+  const serverCard = fs.readFileSync(path.join(themeRoot, "src/components/ServerCard.tsx"), "utf8");
+  for (const snippet of ['role="button"', "tabIndex={0}", "e.stopPropagation();"]) {
+    assert.ok(serverCard.includes(snippet), `ServerCard.tsx missing expected keyboard a11y pattern: ${snippet}`);
+  }
+
+  const trendsRow = fs.readFileSync(path.join(themeRoot, "src/components/OverviewTrendsRow.tsx"), "utf8");
+  for (const snippet of [
+    "aria-busy={trafficLoading}",
+    "aria-busy={pingLoading}",
+    "enb-chart-loading-bar",
+    "aria-pressed={!muted}",
+    "onFocus={() => !muted && setHoveredTrafficKey(seriesKey)}",
+    "onBlur={() => setHoveredTrafficKey(null)}",
+    "onFocus={() => !muted && setHoveredPingKey(uid)}",
+    "onBlur={() => setHoveredPingKey(null)}",
+  ]) {
+    assert.ok(trendsRow.includes(snippet), `OverviewTrendsRow.tsx missing expected a11y/loading pattern: ${snippet}`);
+  }
+
+  const detailPage = fs.readFileSync(path.join(themeRoot, "src/pages/ServerDetailPage.tsx"), "utf8");
+  for (const snippet of [
+    "aria-busy={resLoading}",
+    "aria-busy={loadingChart}",
+    "enb-chart-loading-bar",
+    "aria-pressed={resHours === h}",
+    "aria-pressed={netHours === h}",
+    "aria-pressed={selectedTasks.length === 0}",
+    "aria-pressed={active}",
+    "aria-selected={isSelected}",
+    'className={isSelected ? "is-selected" : undefined}',
+    'loadingChart ? t("loading") : t("noPingTasks")',
+  ]) {
+    assert.ok(detailPage.includes(snippet), `ServerDetailPage.tsx missing expected a11y/loading pattern: ${snippet}`);
+  }
 });

@@ -4,12 +4,14 @@ import { Terminal } from '@xterm/xterm';
 // TerminalContext provides terminal instance and a sendCommand function to children components
 export interface TerminalContextType {
   terminal: Terminal | null;
-  sendCommand: (cmd: string) => void;
+  sendCommand: (cmd: string) => boolean;
+  connected?: boolean;
 }
 
 export const TerminalContext = createContext<TerminalContextType>({
   terminal: null,
-  sendCommand: () => {},
+  sendCommand: () => false,
+  connected: false,
 });
 
 export const useTerminal = (): TerminalContextType => {

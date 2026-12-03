@@ -149,8 +149,9 @@ test("mobile terminal input avoids iOS zoom and refits around the keyboard", () 
   assert.match(terminalCss, /\.remote-metric\.has-usage \.remote-metric-bar \{[\s\S]*margin-top: auto/);
   assert.doesNotMatch(terminalCss, /\.remote-metric\.has-usage \.remote-metric-row \{[\s\S]*flex-direction: column/);
   assert.match(terminalCss, /\.remote-metric-detail/);
-  assert.match(terminalCss, /\.remote-reconnect \{[\s\S]*color: #d6dfe7/);
-  assert.match(terminalCss, /\.remote-reconnect > span \{[\s\S]*color: #d6dfe7/);
+  assert.match(terminalCss, /--remote-reconnect-fg: #E4E3ED;/);
+  assert.match(terminalCss, /\.remote-reconnect \{[\s\S]*color: var\(--remote-reconnect-fg\)/);
+  assert.match(terminalCss, /\.remote-reconnect > span \{[\s\S]*color: var\(--remote-reconnect-fg\)/);
   assert.match(terminalCss, /\.remote-metric \{[\s\S]*background-image: none !important/);
   assert.match(terminalCss, /\.remote-metric\.is-up \.remote-metric-row,[\s\S]*margin-top: auto/);
   assert.match(terminalCss, /\.remote-metric\.is-up strong \{[\s\S]*font-size: 24px/);
@@ -158,7 +159,7 @@ test("mobile terminal input avoids iOS zoom and refits around the keyboard", () 
   assert.match(terminalCss, /\.remote-terminal-pane \{[\s\S]*border-radius: 12px/);
   assert.match(terminalSource, /if \(percent >= 90\) return "coral"/);
   assert.match(terminalSource, /if \(percent >= 70\) return "amber"/);
-  assert.match(terminalCss, /\.remote-metric-bar\.is-coral > i \{[\s\S]*background: #ff6b5e/);
+  assert.match(terminalCss, /\.remote-metric-bar\.is-coral > i \{[\s\S]*background: var\(--md-sys-color-error\)/);
   assert.match(terminalSource, /terminal\.session\.net_up_short/);
   assert.match(terminalSource, /terminal\.session\.net_down_short/);
   assert.match(terminalCss, /\.remote-identity-meta \{[\s\S]*flex-wrap: nowrap/);
@@ -172,7 +173,7 @@ test("mobile terminal input avoids iOS zoom and refits around the keyboard", () 
   assert.match(terminalSource, /allowProposedApi: true/);
   assert.match(terminalSource, /attachRemoteTerminalHighlight\(instance\)/);
   assert.match(terminalSource, /remote-identity-address\$\{address === UNREPORTED_ADDRESS \? "" : " is-ip"\}/);
-  assert.match(terminalCss, /\.remote-identity-address\.is-ip \{[\s\S]*color: #ff9f43/);
+  assert.match(terminalCss, /\.remote-identity-address\.is-ip \{[\s\S]*color: var\(--ops-color-warning\)/);
   assert.match(terminalCss, /@media \(max-width: 900px\) \{[\s\S]*\.remote-terminal-head \{[\s\S]*display: none/);
   assert.match(terminalCss, /@media \(max-width: 900px\) \{[\s\S]*--xterm-padding: 6px/);
 });

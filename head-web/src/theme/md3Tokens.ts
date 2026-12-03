@@ -7,7 +7,7 @@
 export type Md3Mode = "light" | "dark";
 
 export const MD3_FONT_SANS =
-  '"Inter Variable", "Inter", "Public Sans Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+  '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
 
 export const MD3_FONT_MONO =
   '"JetBrains Mono Variable", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';

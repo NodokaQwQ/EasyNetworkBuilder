@@ -41,11 +41,8 @@ test("admin login is a standalone MUI page, not a dialog overlay", () => {
 
 test("auth card keeps a visible edge in dark mode", () => {
   assert.match(authPageSource, /palette\.mode === "dark"/);
-  assert.match(authPageSource, /1px solid #434059/);
-  assert.match(
-    authPageSource,
-    /0 4px 8px 3px rgba\(0, 0, 0, 0\.28\), 0 1px 3px rgba\(0, 0, 0, 0\.36\)/,
-  );
+  assert.match(authPageSource, /border: "1px solid var\(--md-sys-color-outline-variant\)"/);
+  assert.match(authPageSource, /boxShadow: "var\(--md-sys-elevation-3\)"/);
 });
 
 test("login card does not use the framed favicon as a hero icon", () => {

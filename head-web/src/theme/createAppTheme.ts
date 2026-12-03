@@ -114,12 +114,16 @@ export function createAppTheme(mode: "light" | "dark") {
             borderRadius: MD3_SHAPE.full,
             fontWeight: 600,
             minWidth: 0,
-            transition: `transform 120ms ${MD3_MOTION.easingStandard}, background-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, border-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, box-shadow ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, opacity ${MD3_MOTION.durationShort} ease`,
+            transition: `transform 120ms ${MD3_MOTION.easingStandard}, background-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, border-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, box-shadow ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, opacity ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}`,
             "&:active": {
               transform: "scale(0.97)",
             },
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
+            },
             "&.Mui-disabled": {
-              opacity: 0.38,
+              color: alpha(tokens.onSurface, 0.38),
               boxShadow: "none",
               transform: "none",
             },
@@ -143,14 +147,23 @@ export function createAppTheme(mode: "light" | "dark") {
             paddingRight: 22,
           },
           contained: {
+            "&.Mui-disabled": {
+              backgroundColor: alpha(tokens.onSurface, 0.12),
+              color: alpha(tokens.onSurface, 0.38),
+              backgroundImage: "none",
+              boxShadow: "none",
+            },
             "&.MuiButton-colorInherit": {
               backgroundColor: tokens.secondaryContainer,
               color: tokens.onSecondaryContainer,
               "&:hover": {
-                backgroundColor: isLight
-                  ? alpha(tokens.onSecondaryContainer, 0.12)
-                  : alpha(tokens.onSecondaryContainer, 0.16),
-                backgroundImage: `linear-gradient(${tokens.secondaryContainer}, ${tokens.secondaryContainer})`,
+                backgroundColor: tokens.secondaryContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onSecondaryContainer, 0.08)}, ${alpha(tokens.onSecondaryContainer, 0.08)})`,
+              },
+              "&.Mui-disabled": {
+                backgroundColor: alpha(tokens.onSurface, 0.12),
+                color: alpha(tokens.onSurface, 0.38),
+                backgroundImage: "none",
               },
             },
           },
@@ -160,12 +173,20 @@ export function createAppTheme(mode: "light" | "dark") {
               borderColor: tokens.primary,
               backgroundColor: alpha(tokens.primary, 0.08),
             },
+            "&.Mui-disabled": {
+              borderColor: alpha(tokens.onSurface, 0.12),
+              color: alpha(tokens.onSurface, 0.38),
+            },
             "&.MuiButton-colorInherit": {
               borderColor: tokens.outlineVariant,
               color: tokens.onSurface,
               "&:hover": {
                 borderColor: tokens.outline,
                 backgroundColor: alpha(tokens.onSurface, 0.08),
+              },
+              "&.Mui-disabled": {
+                borderColor: alpha(tokens.onSurface, 0.12),
+                color: alpha(tokens.onSurface, 0.38),
               },
             },
           },
@@ -175,6 +196,9 @@ export function createAppTheme(mode: "light" | "dark") {
             },
             "&.MuiButton-colorInherit:hover": {
               backgroundColor: alpha(tokens.onSurface, 0.08),
+            },
+            "&.Mui-disabled": {
+              color: alpha(tokens.onSurface, 0.38),
             },
           },
         },
@@ -209,11 +233,16 @@ export function createAppTheme(mode: "light" | "dark") {
             "&:hover": {
               backgroundColor: alpha(tokens.onSurface, 0.08),
             },
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: -2,
+            },
             "&.Mui-selected": {
               backgroundColor: tokens.secondaryContainer,
               color: tokens.onSecondaryContainer,
               "&:hover": {
                 backgroundColor: tokens.secondaryContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onSecondaryContainer, 0.08)}, ${alpha(tokens.onSecondaryContainer, 0.08)})`,
               },
             },
           },
@@ -228,9 +257,15 @@ export function createAppTheme(mode: "light" | "dark") {
             boxShadow: MD3_ELEVATION[3],
             textTransform: "none",
             fontWeight: 600,
+            transition: `background-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, box-shadow ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, transform 120ms ${MD3_MOTION.easingStandard}`,
             "&:hover": {
               backgroundColor: tokens.primaryContainer,
+              backgroundImage: `linear-gradient(${alpha(tokens.onPrimaryContainer, 0.08)}, ${alpha(tokens.onPrimaryContainer, 0.08)})`,
               boxShadow: MD3_ELEVATION[4],
+            },
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
             },
           },
         },
@@ -342,6 +377,10 @@ export function createAppTheme(mode: "light" | "dark") {
             "&:hover": {
               backgroundColor: alpha(tokens.onSurface, 0.08),
             },
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
+            },
             "&.Mui-selected": {
               backgroundColor: tokens.secondaryContainer,
               color: tokens.onSecondaryContainer,
@@ -389,6 +428,14 @@ export function createAppTheme(mode: "light" | "dark") {
             "&:active": {
               transform: "scale(0.95)",
             },
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
+            },
+            "&.Mui-disabled": {
+              opacity: 0.38,
+              transform: "none",
+            },
             "& svg": {
               width: 20,
               height: 20,
@@ -399,6 +446,10 @@ export function createAppTheme(mode: "light" | "dark") {
               "&:hover": {
                 color: tokens.onErrorContainer,
                 backgroundColor: tokens.errorContainer,
+              },
+              "&.Mui-disabled": {
+                color: tokens.onSurfaceVariant,
+                opacity: 0.38,
               },
             },
           },
@@ -442,9 +493,13 @@ export function createAppTheme(mode: "light" | "dark") {
             margin: 0,
             paddingLeft: 14,
             paddingRight: 14,
-            transition: `color ${MD3_MOTION.durationShort} ease, background-color ${MD3_MOTION.durationShort} ease`,
+            transition: `color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, background-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}`,
             "&:hover": {
               backgroundColor: alpha(tokens.onSurface, 0.08),
+            },
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: -2,
             },
             "&.Mui-selected": {
               backgroundColor: tokens.secondaryContainer,
@@ -487,7 +542,7 @@ export function createAppTheme(mode: "light" | "dark") {
           paper: {
             borderRadius: MD3_SHAPE.md,
             border: `1px solid ${tokens.outlineVariant}`,
-            backgroundColor: isLight ? tokens.surfaceContainerLowest : tokens.surfaceContainerHigh,
+            backgroundColor: tokens.surfaceContainer,
             backgroundImage: "none",
             boxShadow: MD3_ELEVATION[2],
           },
@@ -538,6 +593,10 @@ export function createAppTheme(mode: "light" | "dark") {
             fontWeight: 500,
             color: tokens.onSurfaceVariant,
             transition: `color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}`,
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: -2,
+            },
             "&.Mui-selected": { color: tokens.primary, fontWeight: 600 },
           },
         },
@@ -556,10 +615,94 @@ export function createAppTheme(mode: "light" | "dark") {
           root: {
             borderRadius: MD3_SHAPE.full,
             fontWeight: 600,
-            transition: `background-color ${MD3_MOTION.durationShort} ease, border-color ${MD3_MOTION.durationShort} ease`,
+            transition: `background-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, border-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}`,
+            "&.MuiChip-clickable:focus-visible, &.MuiChip-clickable.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
+            },
+          },
+          filled: {
+            "&.MuiChip-colorDefault": {
+              backgroundColor: tokens.surfaceContainerHigh,
+              color: tokens.onSurfaceVariant,
+              "&.MuiChip-clickable:hover": {
+                backgroundColor: tokens.surfaceContainerHigh,
+                backgroundImage: `linear-gradient(${alpha(tokens.onSurfaceVariant, 0.08)}, ${alpha(tokens.onSurfaceVariant, 0.08)})`,
+              },
+              "&.MuiChip-clickable.Mui-focusVisible": {
+                backgroundColor: tokens.surfaceContainerHigh,
+                backgroundImage: `linear-gradient(${alpha(tokens.onSurfaceVariant, 0.1)}, ${alpha(tokens.onSurfaceVariant, 0.1)})`,
+              },
+            },
+            "&.MuiChip-colorPrimary": {
+              backgroundColor: tokens.primaryContainer,
+              color: tokens.onPrimaryContainer,
+              "&.MuiChip-clickable:hover": {
+                backgroundColor: tokens.primaryContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onPrimaryContainer, 0.08)}, ${alpha(tokens.onPrimaryContainer, 0.08)})`,
+              },
+              "&.MuiChip-clickable.Mui-focusVisible": {
+                backgroundColor: tokens.primaryContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onPrimaryContainer, 0.1)}, ${alpha(tokens.onPrimaryContainer, 0.1)})`,
+              },
+            },
+            "&.MuiChip-colorSecondary": {
+              backgroundColor: tokens.secondaryContainer,
+              color: tokens.onSecondaryContainer,
+              "&.MuiChip-clickable:hover": {
+                backgroundColor: tokens.secondaryContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onSecondaryContainer, 0.08)}, ${alpha(tokens.onSecondaryContainer, 0.08)})`,
+              },
+              "&.MuiChip-clickable.Mui-focusVisible": {
+                backgroundColor: tokens.secondaryContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onSecondaryContainer, 0.1)}, ${alpha(tokens.onSecondaryContainer, 0.1)})`,
+              },
+            },
+            "&.MuiChip-colorSuccess": {
+              backgroundColor: tokens.opsHealthyContainer,
+              color: tokens.opsOnHealthyContainer,
+              "&.MuiChip-clickable:hover": {
+                backgroundColor: tokens.opsHealthyContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.opsOnHealthyContainer, 0.08)}, ${alpha(tokens.opsOnHealthyContainer, 0.08)})`,
+              },
+              "&.MuiChip-clickable.Mui-focusVisible": {
+                backgroundColor: tokens.opsHealthyContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.opsOnHealthyContainer, 0.1)}, ${alpha(tokens.opsOnHealthyContainer, 0.1)})`,
+              },
+            },
+            "&.MuiChip-colorWarning": {
+              backgroundColor: tokens.opsWarningContainer,
+              color: tokens.opsOnWarningContainer,
+              "&.MuiChip-clickable:hover": {
+                backgroundColor: tokens.opsWarningContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.opsOnWarningContainer, 0.08)}, ${alpha(tokens.opsOnWarningContainer, 0.08)})`,
+              },
+              "&.MuiChip-clickable.Mui-focusVisible": {
+                backgroundColor: tokens.opsWarningContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.opsOnWarningContainer, 0.1)}, ${alpha(tokens.opsOnWarningContainer, 0.1)})`,
+              },
+            },
+            "&.MuiChip-colorError": {
+              backgroundColor: tokens.errorContainer,
+              color: tokens.onErrorContainer,
+              "&.MuiChip-clickable:hover": {
+                backgroundColor: tokens.errorContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onErrorContainer, 0.08)}, ${alpha(tokens.onErrorContainer, 0.08)})`,
+              },
+              "&.MuiChip-clickable.Mui-focusVisible": {
+                backgroundColor: tokens.errorContainer,
+                backgroundImage: `linear-gradient(${alpha(tokens.onErrorContainer, 0.1)}, ${alpha(tokens.onErrorContainer, 0.1)})`,
+              },
+            },
           },
           outlined: {
             borderColor: tokens.outlineVariant,
+            "&.MuiChip-clickable:hover": {
+              backgroundColor: alpha(tokens.onSurface, 0.08),
+            },
+            "&.MuiChip-clickable.Mui-focusVisible": {
+              backgroundColor: alpha(tokens.onSurface, 0.1),
+            },
           },
         },
       },
@@ -667,7 +810,7 @@ export function createAppTheme(mode: "light" | "dark") {
           root: {
             height: 6,
             borderRadius: MD3_SHAPE.full,
-            backgroundColor: tokens.secondaryContainer,
+            backgroundColor: tokens.primaryContainer,
             overflow: "hidden",
           },
           bar: {
@@ -682,6 +825,10 @@ export function createAppTheme(mode: "light" | "dark") {
           root: {
             color: tokens.outline,
             borderRadius: MD3_SHAPE.sm,
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
+            },
             "&.Mui-checked, &.MuiCheckbox-indeterminate": {
               color: tokens.primary,
             },
@@ -724,7 +871,11 @@ export function createAppTheme(mode: "light" | "dark") {
             top: "50%",
             left: 6,
             transform: "translateY(-50%)",
-            transition: `left 200ms ${MD3_MOTION.easingEmphasized}, transform 200ms ${MD3_MOTION.easingEmphasized}, color 200ms ease`,
+            transition: `left 200ms ${MD3_MOTION.easingEmphasized}, transform 200ms ${MD3_MOTION.easingEmphasized}, color 200ms ${MD3_MOTION.easingStandard}`,
+            "&.Mui-focusVisible + .MuiSwitch-track, &:focus-visible + .MuiSwitch-track, &:has(:focus-visible) + .MuiSwitch-track": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
+            },
             "&.Mui-checked": {
               left: 24,
               transform: "translateY(-50%)",
@@ -753,7 +904,7 @@ export function createAppTheme(mode: "light" | "dark") {
             borderRadius: "50%",
             backgroundColor: tokens.outline,
             boxShadow: "none",
-            transition: `width 200ms ${MD3_MOTION.easingEmphasized}, height 200ms ${MD3_MOTION.easingEmphasized}, background-color 200ms ease`,
+            transition: `width 200ms ${MD3_MOTION.easingEmphasized}, height 200ms ${MD3_MOTION.easingEmphasized}, background-color 200ms ${MD3_MOTION.easingStandard}`,
           },
           track: {
             borderRadius: MD3_SHAPE.full,
@@ -765,11 +916,28 @@ export function createAppTheme(mode: "light" | "dark") {
           },
         },
       },
+      MuiFormControlLabel: {
+        styleOverrides: {
+          root: {
+            "& .MuiSwitch-root": {
+              marginRight: 10,
+            },
+            "&.MuiFormControlLabel-labelPlacementStart .MuiSwitch-root": {
+              marginRight: 0,
+              marginLeft: 10,
+            },
+          },
+        },
+      },
       MuiRadio: {
         defaultProps: { color: "primary" },
         styleOverrides: {
           root: {
             color: tokens.outline,
+            "&:focus-visible, &.Mui-focusVisible": {
+              outline: `2px solid ${tokens.primary}`,
+              outlineOffset: 2,
+            },
             "&.Mui-checked": {
               color: tokens.primary,
             },
@@ -783,7 +951,7 @@ export function createAppTheme(mode: "light" | "dark") {
             height: 6,
           },
           rail: {
-            backgroundColor: tokens.secondaryContainer,
+            backgroundColor: tokens.primaryContainer,
             opacity: 1,
             borderRadius: MD3_SHAPE.full,
           },
@@ -852,7 +1020,7 @@ export function createAppTheme(mode: "light" | "dark") {
               padding: "9px 14px",
               borderRadius: 0,
               fontSize: 14,
-              transition: `color ${MD3_MOTION.durationShort} ease, background-color ${MD3_MOTION.durationShort} ease`,
+              transition: `color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}, background-color ${MD3_MOTION.durationShort} ${MD3_MOTION.easingStandard}`,
               "&[aria-selected='true']": {
                 backgroundColor: tokens.secondaryContainer,
                 color: tokens.onSecondaryContainer,

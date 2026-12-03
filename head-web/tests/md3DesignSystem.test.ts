@@ -84,6 +84,8 @@ test("system UI components apply MD3 capsule buttons, 28px dialogs, mobile drag 
   assert.match(sheetDialog, /28px 28px 0 0/);
   assert.match(topbar, /backdropFilter:\s*"blur\(12px\)"/);
   assert.match(sidebar, /borderRadius:\s*"9999px"/);
+  assert.match(sidebar, /enb-rail-indicator/);
+  assert.match(sidebar, /width:\s*56,\s*height:\s*32,\s*borderRadius:\s*"9999px"/);
 });
 
 test("status marks and app chrome no longer use the previous blue/green palette", () => {
@@ -177,4 +179,95 @@ test("menus, snackbars, dialogs, switches, chips and easing follow the MD3 compo
   for (const file of sourceFiles("src")) {
     assert.doesNotMatch(readFileSync(file, "utf8"), /cubic-bezier\(0\.22, 1, 0\.36, 1\)|cubic-bezier\(0\.4, 0, 1, 1\)/, file);
   }
+});
+
+test("newly added feature pages follow ENB MD3 tonal surfaces, radii, monospace and semantic chips", () => {
+  const theme = readFileSync("src/theme/createAppTheme.ts", "utf8");
+  assert.match(theme, /MuiChip:[\s\S]*?opsHealthyContainer[\s\S]*?opsWarningContainer[\s\S]*?errorContainer/);
+  assert.match(theme, /MuiFormControlLabel:[\s\S]*?"& \.MuiSwitch-root": \{\s*marginRight: 10,/);
+
+  const pageFeatureFiles = [
+    "src/pages/admin/services/index.tsx",
+    "src/pages/admin/services/ContainerManager.tsx",
+    "src/pages/admin/nodemgt/CoreManager.tsx",
+    "src/pages/admin/EasyTierNetwork.tsx",
+    "src/pages/admin/EasyTierAdvanced.tsx",
+  ];
+  for (const file of pageFeatureFiles) {
+    const content = readFileSync(file, "utf8");
+    assert.match(content, /bgcolor:\s*"background\.paper"/, file);
+    assert.match(content, /var\(--md-sys-color-surface-container-low\)/, file);
+    assert.doesNotMatch(content, /var\(--md-sys-color-surface-container-high(est)?\)/, file);
+    assert.doesNotMatch(content, /borderRadius:\s*[2-9]\b/, file);
+  }
+  const dialogFeatureFiles = [
+    "src/pages/admin/NodePermissions.tsx",
+    "src/pages/admin/NodeUpgrade.tsx",
+    "src/pages/admin/nodemgt/ProtocolOptionFields.tsx",
+    "src/pages/admin/nodemgt/XHTTPFields.tsx",
+    "src/pages/admin/nodemgt/subPreview.tsx",
+  ];
+  for (const file of dialogFeatureFiles) {
+    const content = readFileSync(file, "utf8");
+    assert.match(content, /bgcolor:\s*"background\.paper"/, file);
+    assert.doesNotMatch(content, /var\(--md-sys-color-surface-container-high(est)?\)/, file);
+    assert.doesNotMatch(content, /borderRadius:\s*[2-9]\b/, file);
+  }
+  for (const file of [
+    "src/pages/admin/services/index.tsx",
+    "src/pages/admin/services/ContainerManager.tsx",
+    "src/pages/admin/NodePermissions.tsx",
+    "src/pages/admin/NodeUpgrade.tsx",
+  ]) {
+    assert.match(readFileSync(file, "utf8"), /className="enb-mono"/, file);
+  }
+});
+
+test("console top-left ENB brand mark locks strict 1:1 square dimensions", () => {
+  const sidebarBrand = readFileSync("src/components/admin/shell/SidebarBrand.tsx", "utf8");
+  assert.match(sidebarBrand, /width=\{iconSize\}/);
+  assert.match(sidebarBrand, /height=\{iconSize\}/);
+  assert.match(sidebarBrand, /preserveAspectRatio="xMidYMid meet"/);
+  assert.match(sidebarBrand, /minWidth:\s*iconSize/);
+  assert.match(sidebarBrand, /minHeight:\s*iconSize/);
+  assert.match(sidebarBrand, /aspectRatio:\s*"1 \/ 1"/);
+
+  for (const file of [
+    "src/components/admin/shell/AuthStandAlonePage.tsx",
+    "src/components/install/InstallGuideShell.tsx",
+    "src/components/install/MigrationGuideShell.tsx",
+  ]) {
+    const content = readFileSync(file, "utf8");
+    assert.match(content, /aspectRatio:\s*"1 \/ 1"/, file);
+    assert.match(content, /flexShrink:\s*0/, file);
+  }
+});
+
+test("terminal contrast, dark-mode tokens, and shape/elevation rules match the MD3 manual", () => {
+  const terminalCss = readFileSync("src/pages/terminal/Terminal.css", "utf8");
+  assert.match(terminalCss, /\.remote-mobile-send\s*\{[\s\S]*?color:\s*var\(--md-sys-color-on-primary\);/);
+  assert.doesNotMatch(terminalCss, /#ff9f43|#ff6b5e|#d6dfe7/i);
+  assert.doesNotMatch(terminalCss, /font-family:\s*Consolas/);
+
+  for (const file of [
+    "src/components/LiteBrand.tsx",
+    "src/components/admin/AdminNodeStatusSummary.tsx",
+    "src/components/admin/AdminNodeListFilters.tsx",
+    "src/components/remote/RemoteNodePicker.tsx",
+    "src/pages/admin/index.tsx",
+    "src/pages/admin/remote-management/firewall.tsx",
+    "src/pages/admin/remote-management/mcp.tsx",
+    "src/pages/terminal/remoteChrome.tsx",
+  ]) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /\b(LITE_BLUE|NODE_ONLINE|NODE_OFFLINE)\b/, file);
+  }
+
+  const provider = readFileSync("src/theme/MuiAppProvider.tsx", "utf8");
+  assert.doesNotMatch(provider, /public-sans/);
+  assert.doesNotMatch(MD3_FONT_SANS, /Public Sans/);
+
+  const theme = readFileSync("src/theme/createAppTheme.ts", "utf8");
+  assert.match(theme, /MuiLinearProgress:[\s\S]*?backgroundColor:\s*tokens\.primaryContainer,/);
+  assert.match(theme, /MuiSlider:[\s\S]*?rail:\s*\{\s*backgroundColor:\s*tokens\.primaryContainer,/);
+  assert.match(theme, /MuiPopover:[\s\S]*?backgroundColor:\s*tokens\.surfaceContainer,/);
 });

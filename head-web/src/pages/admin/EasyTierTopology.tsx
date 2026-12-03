@@ -49,7 +49,7 @@ export default function EasyTierTopology({ topology }: { topology: MeshTopology 
     </Stack>
 
     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 248px" }, border: "1px solid", borderColor: "divider", borderRadius: "16px", overflow: "hidden", bgcolor: surface }}>
-      <Box sx={{ minWidth: 0, fontFamily: "var(--font-sans)", "& .mesh-mark": { transition: "stroke 150ms cubic-bezier(0.2, 0, 0, 1), fill 150ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms cubic-bezier(0.2, 0, 0, 1)" }, "@media (prefers-reduced-motion: reduce)": { "& .mesh-mark": { transition: "none" } } }}>
+      <Box sx={{ minWidth: 0, fontFamily: "var(--font-sans)", "& .mesh-mark": { transition: "stroke 150ms cubic-bezier(0.2, 0, 0, 1), fill 150ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms cubic-bezier(0.2, 0, 0, 1)" }, "& .mesh-focus-ring": { transition: "opacity 150ms cubic-bezier(0.2, 0, 0, 1)" }, "& .mesh-node:focus": { outline: "none" }, "& .mesh-node:focus-visible .mesh-focus-ring": { opacity: 1 }, "@media (prefers-reduced-motion: reduce)": { "& .mesh-mark, & .mesh-focus-ring": { transition: "none" } } }}>
         <Stack direction="row" sx={{ px: 2, pt: 1.5, gap: 1, alignItems: "center", flexWrap: "wrap" }}>
           <Box sx={{ width: 18, borderTop: `2px solid ${directColor}` }} />
           <Typography variant="caption" color="text.secondary">P2P 直连 · {focus?.hostname || focus?.id}</Typography>
@@ -76,13 +76,14 @@ export default function EasyTierTopology({ topology }: { topology: MeshTopology 
               const p = positions.get(node.id)!;
               const isFocus = node.id === focus?.id;
               const name = node.hostname || node.id;
-              return <g key={node.id} role="button" tabIndex={0} aria-label={`${name} ${node.ipv4}${node.local ? " 本机" : ""}，查看直连`} aria-pressed={node.id === selected?.id}
+              return <g key={node.id} className="mesh-node" role="button" tabIndex={0} aria-label={`${name} ${node.ipv4}${node.local ? " 本机" : ""}，查看直连`} aria-pressed={node.id === selected?.id}
                 onClick={() => setSelectedID(node.id)} onMouseEnter={() => { setHoveredID(node.id); setHoveredLink(""); }} onMouseLeave={() => setHoveredID("")}
                 onFocus={() => setHoveredID(node.id)} onBlur={() => setHoveredID("")}
                 onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedID(node.id); } }}
                 style={{ cursor: "pointer" }} transform={`translate(${p.x}, ${p.y})`}>
                 <title>{`${name} · Peer ${node.id} · ${node.ipv4 || "无 IPv4"}${node.local ? " · 本机" : ""}`}</title>
                 <defs><clipPath id={`${patternID}-${node.id}`}><rect x="-61" y="-22" width={node.local ? 102 : 140} height="25" /></clipPath></defs>
+                <rect className="mesh-focus-ring" x={-CARD_WIDTH / 2 - 5} y={-CARD_HEIGHT / 2 - 5} width={CARD_WIDTH + 10} height={CARD_HEIGHT + 10} rx="20" fill="none" stroke={primary} strokeWidth="2.5" opacity="0" pointerEvents="none" />
                 <rect className="mesh-mark" x={-CARD_WIDTH / 2} y={-CARD_HEIGHT / 2} width={CARD_WIDTH} height={CARD_HEIGHT} rx="16" fill={isFocus ? "var(--md-sys-color-primary-container)" : surface} stroke={isFocus ? primary : outline} strokeWidth={isFocus ? 2 : 1} />
                 <circle cx="-73" cy="-9" r="4" fill={node.local || isFocus ? primary : neighbors.has(node.id) ? "var(--md-sys-color-secondary)" : outline} />
                 <text x="-61" y="-5" clipPath={`url(#${patternID}-${node.id})`} fill={isFocus ? "var(--md-sys-color-on-primary-container)" : text} fontSize="13" fontWeight="600">{name.length > (node.local ? 12 : 18) ? `${name.slice(0, node.local ? 11 : 17)}…` : name}</text>

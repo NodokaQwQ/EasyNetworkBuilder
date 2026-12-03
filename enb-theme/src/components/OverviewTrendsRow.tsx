@@ -309,6 +309,7 @@ export const OverviewTrendsRow: React.FC = () => {
             <div className="enb-mini-segmented" role="group">
               <button
                 type="button"
+                aria-pressed={trafficMode === "bytes"}
                 className={trafficMode === "bytes" ? "is-active" : ""}
                 onClick={() => setTrafficMode("bytes")}
               >
@@ -316,6 +317,7 @@ export const OverviewTrendsRow: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={trafficMode === "rate"}
                 className={trafficMode === "rate" ? "is-active" : ""}
                 onClick={() => setTrafficMode("rate")}
               >
@@ -326,6 +328,7 @@ export const OverviewTrendsRow: React.FC = () => {
             <div className="enb-mini-segmented" role="group">
               <button
                 type="button"
+                aria-pressed={trafficDir === "both"}
                 className={trafficDir === "both" ? "is-active" : ""}
                 onClick={() => setTrafficDir("both")}
               >
@@ -333,6 +336,7 @@ export const OverviewTrendsRow: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={trafficDir === "up"}
                 className={trafficDir === "up" ? "is-active" : ""}
                 onClick={() => setTrafficDir("up")}
               >
@@ -340,6 +344,7 @@ export const OverviewTrendsRow: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={trafficDir === "down"}
                 className={trafficDir === "down" ? "is-active" : ""}
                 onClick={() => setTrafficDir("down")}
               >
@@ -351,6 +356,7 @@ export const OverviewTrendsRow: React.FC = () => {
           {uuids.length > 1 ? (
             <button
               type="button"
+              aria-pressed={onlyTotalSelected}
               className={`enb-mini-chip-btn ${onlyTotalSelected ? "is-active" : ""}`}
               onClick={toggleOnlyTotalTraffic}
             >
@@ -359,7 +365,13 @@ export const OverviewTrendsRow: React.FC = () => {
           ) : null}
         </div>
 
-        <div className="enb-trend-chart-box">
+        <div
+          className={`enb-trend-chart-box ${trafficLoading ? "is-loading" : ""}`}
+          aria-busy={trafficLoading}
+        >
+          {trafficLoading ? (
+            <div className="enb-chart-loading-bar" role="progressbar" aria-label={t("loading")} />
+          ) : null}
           {projectedTraffic.points.length === 0 ? (
             <div className="enb-trend-empty">
               {trafficLoading ? t("loading") : t("noTrafficSeriesData")}
@@ -498,10 +510,13 @@ export const OverviewTrendsRow: React.FC = () => {
               <button
                 key={seriesKey}
                 type="button"
+                aria-pressed={!muted}
                 className={`enb-series-chip ${muted ? "is-muted" : ""}`}
                 onClick={() => toggleTrafficSeries(seriesKey)}
                 onMouseEnter={() => !muted && setHoveredTrafficKey(seriesKey)}
                 onMouseLeave={() => setHoveredTrafficKey(null)}
+                onFocus={() => !muted && setHoveredTrafficKey(seriesKey)}
+                onBlur={() => setHoveredTrafficKey(null)}
               >
                 <span
                   className="enb-series-dot"
@@ -552,6 +567,7 @@ export const OverviewTrendsRow: React.FC = () => {
             <div className="enb-mini-segmented" role="group">
               <button
                 type="button"
+                aria-pressed={pingMode === "latency"}
                 className={pingMode === "latency" ? "is-active" : ""}
                 onClick={() => setPingMode("latency")}
               >
@@ -559,6 +575,7 @@ export const OverviewTrendsRow: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={pingMode === "loss"}
                 className={pingMode === "loss" ? "is-active" : ""}
                 onClick={() => setPingMode("loss")}
               >
@@ -587,6 +604,7 @@ export const OverviewTrendsRow: React.FC = () => {
             {pingMode === "latency" ? (
               <button
                 type="button"
+                aria-pressed={peakCut}
                 className={`enb-mini-chip-btn ${peakCut ? "is-active" : ""}`}
                 onClick={() => setPeakCut((v) => !v)}
               >
@@ -606,7 +624,13 @@ export const OverviewTrendsRow: React.FC = () => {
           </div>
         </div>
 
-        <div className="enb-trend-chart-box">
+        <div
+          className={`enb-trend-chart-box ${pingLoading ? "is-loading" : ""}`}
+          aria-busy={pingLoading}
+        >
+          {pingLoading ? (
+            <div className="enb-chart-loading-bar" role="progressbar" aria-label={t("loading")} />
+          ) : null}
           {projectedPing.points.length === 0 ? (
             <div className="enb-trend-empty">
               {pingLoading ? t("loading") : t("noPingSeriesData")}
@@ -741,10 +765,13 @@ export const OverviewTrendsRow: React.FC = () => {
               <button
                 key={uid}
                 type="button"
+                aria-pressed={!muted}
                 className={`enb-series-chip ${muted ? "is-muted" : ""}`}
                 onClick={() => togglePingSeries(uid)}
                 onMouseEnter={() => !muted && setHoveredPingKey(uid)}
                 onMouseLeave={() => setHoveredPingKey(null)}
+                onFocus={() => !muted && setHoveredPingKey(uid)}
+                onBlur={() => setHoveredPingKey(null)}
               >
                 <span
                   className="enb-series-dot"

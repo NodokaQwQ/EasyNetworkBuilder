@@ -22,6 +22,8 @@ export const TopBar: React.FC = () => {
 
   const langRef = useRef<HTMLDivElement>(null);
   const themeRef = useRef<HTMLDivElement>(null);
+  const langBtnRef = useRef<HTMLButtonElement>(null);
+  const themeBtnRef = useRef<HTMLButtonElement>(null);
 
   const customLogo = publicSettings.theme_settings?.CustomLogo?.trim() || "/favicon.ico";
   const siteName = publicSettings.sitename?.trim() || "EasyNetworkBuilder";
@@ -41,9 +43,25 @@ export const TopBar: React.FC = () => {
         setThemeOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (langOpen) {
+        e.preventDefault();
+        setLangOpen(false);
+        langBtnRef.current?.focus();
+      } else if (themeOpen) {
+        e.preventDefault();
+        setThemeOpen(false);
+        themeBtnRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [langOpen, themeOpen]);
 
   const initial = (me.username?.trim()?.[0] || "A").toUpperCase();
 
@@ -85,9 +103,12 @@ export const TopBar: React.FC = () => {
           {/* Language Menu */}
           <div className="enb-menu-wrap" ref={langRef}>
             <button
+              ref={langBtnRef}
               type="button"
               className="enb-icon-btn"
               aria-label="Language"
+              aria-haspopup="menu"
+              aria-expanded={langOpen}
               onClick={() => {
                 setLangOpen((v) => !v);
                 setThemeOpen(false);
@@ -101,11 +122,13 @@ export const TopBar: React.FC = () => {
                   <button
                     key={code}
                     type="button"
-                    role="menuitem"
+                    role="menuitemradio"
+                    aria-checked={locale === code}
                     className={`enb-menu-item ${locale === code ? "is-active" : ""}`}
                     onClick={() => {
                       setLocale(code);
                       setLangOpen(false);
+                      langBtnRef.current?.focus();
                     }}
                   >
                     <span>{LOCALE_LABELS[code]}</span>
@@ -120,9 +143,12 @@ export const TopBar: React.FC = () => {
           {!forced ? (
             <div className="enb-menu-wrap" ref={themeRef}>
               <button
+                ref={themeBtnRef}
                 type="button"
                 className="enb-icon-btn"
                 aria-label="Theme"
+                aria-haspopup="menu"
+                aria-expanded={themeOpen}
                 onClick={() => {
                   setThemeOpen((v) => !v);
                   setLangOpen(false);
@@ -142,11 +168,13 @@ export const TopBar: React.FC = () => {
                     <button
                       key={mode}
                       type="button"
-                      role="menuitem"
+                      role="menuitemradio"
+                      aria-checked={preference === mode}
                       className={`enb-menu-item ${preference === mode ? "is-active" : ""}`}
                       onClick={() => {
                         setPreference(mode);
                         setThemeOpen(false);
+                        themeBtnRef.current?.focus();
                       }}
                     >
                       <span>{label}</span>

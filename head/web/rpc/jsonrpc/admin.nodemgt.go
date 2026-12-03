@@ -2276,12 +2276,16 @@ func nodemgtDiagStatus(_ context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Js
 	for _, cmd := range pending {
 		pendingViews = append(pendingViews, nodemgtCommandView(cmd))
 	}
+	profiles, err := st.CoreProfiles(p.NodeUUID)
+	if err != nil {
+		return nil, nodemgtErr(err)
+	}
 	return map[string]any{
 		"pending_commands": pendingViews,
 		"commands":         commands,
 		"cores":            []string{models.CoreXray, models.CoreSingBox},
-		"xray_version":     "v26.6.27",
-		"singbox_version":  "v1.14.3",
+		"xray_version":     nodemgtReportedCoreVersions(profiles, models.CoreXray),
+		"singbox_version":  nodemgtReportedCoreVersions(profiles, models.CoreSingBox),
 	}, nil
 }
 

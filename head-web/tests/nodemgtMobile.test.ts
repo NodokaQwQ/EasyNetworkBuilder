@@ -56,3 +56,11 @@ test("overview keeps core version cards and inbound delivery table", () => {
   assert.doesNotMatch(source, /tab === "diag"/);
   assert.doesNotMatch(source, /col_cores\}: \{\(diag\.cores/);
 });
+
+test("overview core version captions identify ENB Node reports in every locale", () => {
+  for (const locale of ["zh_CN", "zh_TW", "en", "ja_JP"]) {
+    const messages = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url), "utf8"));
+    assert.match(messages.nodemgt.diag_core_help, /ENB Node/);
+    assert.doesNotMatch(messages.nodemgt.diag_core_help, /Lite-Plus/);
+  }
+});

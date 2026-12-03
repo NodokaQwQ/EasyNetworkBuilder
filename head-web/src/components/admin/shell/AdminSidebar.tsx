@@ -25,6 +25,7 @@ import {
   guardRemoteManagementNav,
   useOptionalRemoteManagementGate,
 } from "@/components/admin/RemoteManagementGate";
+import { useReduceMotionPreference } from "@/lib/api";
 import type { MenuItem as AdminMenuItem } from "@/types/menu";
 import { ADMIN_HOVER_PRELOAD_DELAY_MS } from "@/utils/adminPreload";
 import { iconMap } from "@/utils/iconHelper";
@@ -63,7 +64,7 @@ function renderIcon(icon: string, label: string, active?: boolean) {
       sx={{
         width: 18,
         height: 18,
-        borderRadius: 0.75,
+        borderRadius: "4px",
         bgcolor: "action.selected",
       }}
     />
@@ -78,20 +79,63 @@ function navActive(pathname: string, to: string) {
 }
 
 const miniItemSx = {
-  mx: "auto",
-  mb: 0.75,
-  width: 52,
-  height: 36,
-  minHeight: 36,
-  p: 0,
-  borderRadius: "9999px",
+  mx: 0.75,
+  mb: 0.5,
+  px: 0.5,
+  py: 0.5,
+  minHeight: 56,
+  borderRadius: "12px",
+  flexDirection: "column",
+  alignItems: "center",
   justifyContent: "center",
+  gap: "4px",
+  color: "var(--md-sys-color-on-surface-variant)",
+  "&:hover": {
+    bgcolor: "transparent",
+    "& .enb-rail-indicator": {
+      bgcolor: "action.hover",
+    },
+  },
+  "&.Mui-selected": {
+    bgcolor: "transparent",
+    color: "var(--md-sys-color-on-surface)",
+    "& .enb-rail-indicator": {
+      bgcolor: "var(--md-sys-color-secondary-container)",
+      color: "var(--md-sys-color-on-secondary-container)",
+    },
+    "&:hover": {
+      bgcolor: "transparent",
+      "& .enb-rail-indicator": {
+        bgcolor: "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container))",
+      },
+    },
+  },
   "& .MuiListItemIcon-root": {
     minWidth: 0,
     mr: 0,
     justifyContent: "center",
   },
-  "& .MuiListItemText-root": { display: "none" },
+} as const;
+
+const railIndicatorSx = {
+  width: 56,
+  height: 32,
+  borderRadius: "9999px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  transition:
+    "background-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1)",
+} as const;
+
+const railLabelSx = {
+  fontSize: 11.5,
+  lineHeight: "15px",
+  textAlign: "center",
+  maxWidth: 72,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
 } as const;
 
 const navIconSx = {
@@ -182,7 +226,33 @@ function NavLinkItem({
 
   const itemSx = mini ? miniItemSx : nested ? nestedNavRowSx : navRowSx;
 
-  const content = (
+  const content = mini ? (
+    <>
+      <Box className="enb-rail-indicator" sx={railIndicatorSx}>
+        <ListItemIcon
+          sx={{
+            minWidth: 0,
+            color: active ? "var(--md-sys-color-on-secondary-container)" : "text.secondary",
+          }}
+        >
+          {renderIcon(item.icon, label, active)}
+        </ListItemIcon>
+      </Box>
+      <ListItemText
+        sx={{ my: 0, flex: "none", maxWidth: "100%" }}
+        primary={label}
+        slotProps={{
+          primary: {
+            sx: {
+              ...railLabelSx,
+              fontWeight: active ? 600 : 500,
+              color: active ? "var(--md-sys-color-on-surface)" : "var(--md-sys-color-on-surface-variant)",
+            },
+          },
+        }}
+      />
+    </>
+  ) : (
     <>
       <ListItemIcon
         sx={{
@@ -275,14 +345,29 @@ const MiniGroupButton = memo(function MiniGroupButton({
       sx={miniItemSx}
       aria-haspopup="menu"
     >
-      <ListItemIcon
-        sx={{
-          minWidth: 0,
-          color: childActive ? "text.primary" : "text.secondary",
+      <Box className="enb-rail-indicator" sx={railIndicatorSx}>
+        <ListItemIcon
+          sx={{
+            minWidth: 0,
+            color: childActive ? "var(--md-sys-color-on-secondary-container)" : "text.secondary",
+          }}
+        >
+          {renderIcon(icon, label, childActive)}
+        </ListItemIcon>
+      </Box>
+      <ListItemText
+        sx={{ my: 0, flex: "none", maxWidth: "100%" }}
+        primary={label}
+        slotProps={{
+          primary: {
+            sx: {
+              ...railLabelSx,
+              fontWeight: childActive ? 600 : 500,
+              color: childActive ? "var(--md-sys-color-on-surface)" : "var(--md-sys-color-on-surface-variant)",
+            },
+          },
         }}
-      >
-        {renderIcon(icon, label, childActive)}
-      </ListItemIcon>
+      />
     </ListItemButton>
   );
 });
@@ -323,10 +408,11 @@ function MiniGroup({
 
   const onButtonClick = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
+      const isKeyboardClick = event.detail === 0;
       const hoverMenu = window.matchMedia(
         "(hover: hover) and (pointer: fine)",
       ).matches;
-      if (hoverMenu) {
+      if (hoverMenu && !isKeyboardClick) {
         onOpen(event.currentTarget);
         return;
       }
@@ -375,6 +461,7 @@ function MiniFlyoutMenu({
   const { t } = useTranslation();
   const location = useLocation();
   const remoteGate = useOptionalRemoteManagementGate();
+  const reduceMotion = useReduceMotionPreference();
   const open = Boolean(flyout);
   const item = flyout?.item ?? null;
   const [slide, setSlide] = useState(false);
@@ -388,33 +475,17 @@ function MiniFlyoutMenu({
   useEffect(() => () => cancelFlyoutHoverPreload(), [cancelFlyoutHoverPreload]);
 
   useEffect(() => {
-    if (!open) {
+    if (!open || reduceMotion) {
       setSlide(false);
       return;
     }
     const timer = window.setTimeout(() => setSlide(true), 40);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, reduceMotion]);
 
   useEffect(() => {
     if (!open) return;
-    const apply = () => {
-      const paper = document.querySelector(".admin-mini-nav-menu");
-      if (!(paper instanceof HTMLElement)) return;
-      paper.style.setProperty(
-        "transition",
-        slide
-          ? "top 180ms cubic-bezier(0.2, 0, 0, 1), left 180ms cubic-bezier(0.2, 0, 0, 1)"
-          : "none",
-      );
-    };
-    apply();
-    const id = requestAnimationFrame(apply);
-    return () => cancelAnimationFrame(id);
-  }, [open, slide]);
-
-  useEffect(() => {
-    if (!open) return;
+    const anchorGroup = flyout?.anchorEl?.closest("[data-admin-mini-group]") ?? null;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -422,9 +493,28 @@ function MiniFlyoutMenu({
       if (target.closest(".admin-mini-nav-menu")) return;
       onClose();
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+      flyout?.anchorEl?.focus();
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (anchorGroup?.contains(target)) return;
+      if (target.closest(".admin-mini-nav-menu")) return;
+      onClose();
+    };
     document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [open, onClose]);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("focusin", onFocusIn, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("focusin", onFocusIn, true);
+    };
+  }, [open, onClose, flyout]);
 
   const label = item ? item.rawLabel || t(item.labelKey) : "";
 
@@ -450,7 +540,7 @@ function MiniFlyoutMenu({
           elevation: 0,
           onMouseEnter: onKeep,
           onMouseLeave: onCloseSoon,
-          className: `admin-mini-nav-menu${slide ? " admin-mini-nav-slide" : ""}`,
+          className: `admin-mini-nav-menu${slide && !reduceMotion ? " admin-mini-nav-slide" : ""}`,
           sx: {
             ml: 1,
             minWidth: 248,
@@ -462,11 +552,6 @@ function MiniFlyoutMenu({
             borderColor: "divider",
             bgcolor: "background.paper",
             boxShadow: "var(--md-sys-elevation-2)",
-            "&&": {
-              transition: slide
-                ? "top 200ms cubic-bezier(0.2, 0, 0, 1), left 200ms cubic-bezier(0.2, 0, 0, 1)"
-                : "none",
-            },
           },
         },
       }}
@@ -474,13 +559,17 @@ function MiniFlyoutMenu({
       {item ? (
         <Box
           key={item.path}
-          sx={{
-            animation: "adminMiniFlySwap 160ms cubic-bezier(0.2, 0, 0, 1)",
-            "@keyframes adminMiniFlySwap": {
-              from: { opacity: 0, transform: "translateY(6px)" },
-              to: { opacity: 1, transform: "translateY(0)" },
-            },
-          }}
+          sx={
+            reduceMotion
+              ? undefined
+              : {
+                  animation: "adminMiniFlySwap 160ms cubic-bezier(0.2, 0, 0, 1)",
+                  "@keyframes adminMiniFlySwap": {
+                    from: { opacity: 0, transform: "translateY(6px)" },
+                    to: { opacity: 1, transform: "translateY(0)" },
+                  },
+                }
+          }
         >
           <Typography
             variant="subtitle2"
@@ -666,6 +755,7 @@ export default function AdminSidebar({
 }: AdminSidebarProps) {
   const { t } = useTranslation();
   const location = useLocation();
+  const reduceMotion = useReduceMotionPreference();
   const [miniFlyout, setMiniFlyout] = useState<MiniFlyout | null>(null);
   const miniCloseTimer = useRef<number | null>(null);
 
@@ -776,11 +866,13 @@ export default function AdminSidebar({
               fontSize: 18,
               flexShrink: 0,
               transform: open ? "rotate(0deg)" : "rotate(-90deg)",
-              transition: "transform 0.2s",
+              transition: reduceMotion
+                ? "none"
+                : "transform 200ms cubic-bezier(0.2, 0, 0, 1)",
             }}
           />
         </ListItemButton>
-        <Collapse in={open} timeout={140} unmountOnExit={false}>
+        <Collapse in={open} timeout={reduceMotion ? 0 : 140} unmountOnExit={false}>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25, pt: 0.5, pb: 0.75 }}>
             {item.children.map((child) => (
               <NavLinkItem
@@ -809,6 +901,7 @@ export default function AdminSidebar({
           px: mini ? 1 : { xs: 1.25, sm: 2 },
           py: { xs: 1.5, sm: 2 },
           minHeight: { xs: 56, sm: 72 },
+          flexShrink: 0,
           alignItems: "center",
           justifyContent: mini ? "center" : "flex-start",
         }}
@@ -852,7 +945,12 @@ export default function AdminSidebar({
           ))}
           {currentVersion && currentReleaseURL ? (
             mini ? (
-              <Tooltip title={versionLabel} placement="right" arrow>
+              <Tooltip
+                title={versionLabel}
+                placement="right"
+                arrow
+                slotProps={{ transition: { timeout: 0 } }}
+              >
                 <ListItemButton
                   data-testid="sidebar-version"
                   component="a"
@@ -861,9 +959,25 @@ export default function AdminSidebar({
                   rel="noopener noreferrer"
                   sx={miniItemSx}
                 >
-                  <ListItemIcon sx={{ minWidth: 0, color: "text.secondary" }}>
-                    <Github size={18} strokeWidth={1.5} />
-                  </ListItemIcon>
+                  <Box className="enb-rail-indicator" sx={railIndicatorSx}>
+                    <ListItemIcon sx={{ minWidth: 0, color: "text.secondary" }}>
+                      <Github size={18} strokeWidth={1.5} />
+                    </ListItemIcon>
+                  </Box>
+                  <ListItemText
+                    sx={{ my: 0, flex: "none", maxWidth: "100%" }}
+                    primary={currentVersion}
+                    slotProps={{
+                      primary: {
+                        className: "enb-mono",
+                        sx: {
+                          ...railLabelSx,
+                          fontWeight: 500,
+                          color: "var(--md-sys-color-on-surface-variant)",
+                        },
+                      },
+                    }}
+                  />
                 </ListItemButton>
               </Tooltip>
             ) : (

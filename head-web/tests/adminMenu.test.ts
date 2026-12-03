@@ -308,7 +308,7 @@ test("uses a flex shell with a grouped MUI drawer instead of a second grid colum
 test("mobile and desktop submenus share the collapse animation", () => {
   assert.doesNotMatch(adminPanelSource, /km-admin-mobile-submenu/);
   assert.doesNotMatch(globalCssSource, /\.km-admin-mobile-submenu/);
-  assert.match(adminPanelSource, /<Collapse in=\{open\} timeout=\{140\}/);
+  assert.match(adminPanelSource, /<Collapse in=\{open\} timeout=\{reduceMotion \? 0 : 140\}/);
 });
 
 test("system UI routes do not embed the legacy public dashboard", () => {
@@ -461,11 +461,11 @@ test("admin floating controls and switches animate consistently", () => {
 test("admin command buttons use motion instead of abrupt active flashes", () => {
   assert.match(
     globalCssSource,
-    /\[data-admin-shell\] button\[aria-pressed\],[\s\S]*\[data-admin-mini-group\] \.MuiListItemButton-root[\s\S]*background-color 160ms/,
+    /\[data-admin-shell\] button\[aria-pressed\]:not\(\[data-motion-tap="true"\]\),[\s\S]*\[data-admin-mini-group\] \.MuiListItemButton-root[\s\S]*background-color 160ms/,
   );
   assert.match(
     globalCssSource,
-    /\[data-admin-shell\] button\[aria-pressed\]:active[\s\S]*\[data-admin-mini-group\] \.MuiListItemButton-root:active[\s\S]*scale\(0\.99\)/,
+    /\[data-admin-shell\] button\[aria-pressed\]:not\(\[data-motion-tap="true"\]\):active[\s\S]*\[data-admin-mini-group\] \.MuiListItemButton-root:active[\s\S]*scale\(0\.99\)/,
   );
   assert.match(globalCssSource, /data-reduce-motion="true"[\s\S]*button\[aria-pressed\]/);
 });

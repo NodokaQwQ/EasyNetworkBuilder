@@ -1,8 +1,6 @@
 import Box from "@mui/material/Box";
 import { useState } from "react";
 
-import { LITE_BLUE } from "@/theme/brand";
-
 export const REMOTE_COMPACT_QUERY = "(max-width: 900px)";
 export const UNREPORTED_ADDRESS = "—";
 export const remoteConfirmDialogProps = {
@@ -69,8 +67,8 @@ export function SiteFavicon({
           width: size,
           height: size,
           flexShrink: 0,
-          borderRadius: "7px",
-          bgcolor: LITE_BLUE,
+          borderRadius: "8px",
+          bgcolor: "primary.main",
         }}
       />
     );
@@ -87,7 +85,7 @@ export function SiteFavicon({
         width: size,
         height: size,
         flexShrink: 0,
-        borderRadius: "7px",
+        borderRadius: "8px",
         objectFit: "cover",
         bgcolor: "background.paper",
       }}

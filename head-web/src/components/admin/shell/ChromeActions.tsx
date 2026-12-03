@@ -11,6 +11,7 @@ import { useOptionalAccount } from "@/contexts/AccountContext";
 import { ThemeContext } from "@/contexts/ThemeContext";
 import { useSystemTheme } from "@/hooks/useSystemTheme";
 import { changeUiLanguage, preloadUiLocales } from "@/i18n/config";
+import { useReduceMotionPreference } from "@/lib/api";
 import { ADMIN_UI_LANGUAGES } from "@/utils/language";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 
@@ -76,12 +77,14 @@ function ChromeMenu({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const reduceMotion = useReduceMotionPreference();
   return (
     <Menu
       anchorEl={anchor}
       open={Boolean(anchor)}
       onClose={onClose}
       disableAutoFocusItem
+      transitionDuration={reduceMotion ? 0 : undefined}
       marginThreshold={12}
       slotProps={{ paper: menuPaper }}
       transformOrigin={{ horizontal: "right", vertical: "top" }}
@@ -218,6 +221,7 @@ export function ThemeMenu({
 } = {}) {
   const { t } = useTranslation();
   const { appearance, setAppearance } = useContext(ThemeContext);
+  const reduceMotion = useReduceMotionPreference();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const options: Array<{
     value: "light" | "dark" | "system";
@@ -247,8 +251,16 @@ export function ThemeMenu({
           label={t("changeTheme", "切换外观")}
           onClick={openMenu}
         >
-          <Sun className="size-[18px] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute size-[18px] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+          <Sun
+            className={`size-[18px] rotate-0 scale-100 dark:-rotate-90 dark:scale-0 ${
+              reduceMotion ? "transition-none" : "transition-transform"
+            }`}
+          />
+          <Moon
+            className={`absolute size-[18px] rotate-90 scale-0 dark:rotate-0 dark:scale-100 ${
+              reduceMotion ? "transition-none" : "transition-transform"
+            }`}
+          />
         </ChromeIconButton>
       )}
       <ChromeMenu anchor={anchor} onClose={() => setAnchor(null)}>

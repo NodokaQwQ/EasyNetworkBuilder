@@ -12,6 +12,7 @@ import Typography from "@mui/material/Typography";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { adminMenuProps } from "@/components/admin/adminMenu";
+import { useReduceMotionPreference } from "@/lib/api";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 
 const ExpandMore = materialSymbol("ExpandMore");
@@ -793,6 +794,7 @@ export function SettingCardCollapse({
   bordless?: boolean;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
+  const reduceMotion = useReduceMotionPreference();
 
   return (
     <SettingCard
@@ -810,12 +812,14 @@ export function SettingCardCollapse({
           <ExpandMore
             sx={{
               transform: open ? "rotate(180deg)" : "rotate(0deg)",
-              transition: "transform 0.2s",
+              transition: reduceMotion
+                ? "none"
+                : "transform 200ms cubic-bezier(0.2, 0, 0, 1)",
             }}
           />
         </IconButton>
       </SettingCard.Action>
-      <Collapse in={open} timeout={200} sx={{ width: "100%" }}>
+      <Collapse in={open} timeout={reduceMotion ? 0 : 200} sx={{ width: "100%" }}>
         <Box id="collapsible-content" sx={{ width: "100%", pt: 1 }}>
           <Box sx={{ borderTop: 1, borderColor: "divider", my: 1 }} />
           {children}

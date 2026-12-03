@@ -123,13 +123,23 @@ const commonTonalButtonSx = {
   "&:hover": {
     boxShadow: "none",
     bgcolor:
-      "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 10%, var(--md-sys-color-secondary-container))",
+      "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container))",
+    backgroundImage: "none",
+  },
+  "&.Mui-disabled": {
+    bgcolor: "color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent)",
+    color: "color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent)",
+    backgroundImage: "none",
   },
 } as const;
 
 const commonOutlineButtonSx = {
   ...ADMIN_LIST_OUTLINE_SX,
   ...commonActionButtonSx,
+  "&.Mui-disabled": {
+    borderColor: "color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent)",
+    color: "color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent)",
+  },
 } as const;
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -252,7 +262,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps>(
                 color: "var(--md-sys-color-on-secondary-container)",
                 "&:hover": {
                   bgcolor:
-                    "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 10%, var(--md-sys-color-secondary-container))",
+                    "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container))",
                 },
               }
             : {}),
@@ -261,6 +271,19 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps>(
                 border: "1px solid var(--md-sys-color-outline)",
               }
             : {}),
+          "&.Mui-disabled": {
+            color: "color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent)",
+            ...(variant === "soft" || variant === "tonal"
+              ? {
+                  bgcolor: "color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent)",
+                }
+              : {}),
+            ...(variant === "outline" || variant === "outlined"
+              ? {
+                  borderColor: "color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent)",
+                }
+              : {}),
+          },
           ...layoutSx(rest),
         }}
       >

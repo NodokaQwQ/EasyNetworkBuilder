@@ -461,6 +461,10 @@ html[data-admin-shell-active="true"] .km-dashboard-chip--muted {
   max-height: 52px;
 }
 
+.admin-mini-nav-menu {
+  transition: none;
+}
+
 .admin-mini-nav-menu.admin-mini-nav-slide {
   transition:
     top 180ms cubic-bezier(0.2, 0, 0, 1),
@@ -1536,7 +1540,7 @@ html.dark .km-node-deploy-dialog .km-admin-sheet-tabs {
   pointer-events: none;
   content: "";
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .km-theme-config-tabs-viewport::before {
@@ -2240,7 +2244,9 @@ html[data-admin-shell-active="true"] .km-settings-alert .MuiAlert-icon {
   border-radius: 4px;
   color: inherit;
   cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease;
+  transition:
+    color 150ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .admin-pagination-btn:not(:disabled):hover {
@@ -2668,16 +2674,20 @@ html.dark [data-admin-shell] .km-admin-detail-card .km-admin-detail-card {
   box-shadow: 0 0 2px 0 rgba(0, 0, 0, 0.28);
 }
 
-[data-admin-shell] [data-admin-tab-motion-ready="true"] {
+[data-admin-shell] [data-admin-tab-motion-ready="true"],
+html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"] {
   position: relative;
 }
 
 [data-admin-shell] [data-admin-tab-motion-ready="true"] [role="tab"][aria-selected="true"]::after,
-[data-admin-shell] [data-admin-tab-motion-ready="true"] .MuiTab-root.Mui-selected::after {
+[data-admin-shell] [data-admin-tab-motion-ready="true"] .MuiTab-root.Mui-selected::after,
+html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"] [role="tab"][aria-selected="true"]::after,
+html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"] .MuiTab-root.Mui-selected::after {
   content: none;
 }
 
-[data-admin-shell] [data-admin-tab-motion-ready="true"]::after {
+[data-admin-shell] [data-admin-tab-motion-ready="true"]::after,
+html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"]::after {
   position: absolute;
   z-index: 2;
   bottom: 0;
@@ -2695,11 +2705,13 @@ html.dark [data-admin-shell] .km-admin-detail-card .km-admin-detail-card {
   will-change: width, transform;
 }
 
-[data-admin-shell] [data-admin-tab-motion-ready="true"][data-admin-tab-indicator-instant]::after {
+[data-admin-shell] [data-admin-tab-motion-ready="true"][data-admin-tab-indicator-instant]::after,
+html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"][data-admin-tab-indicator-instant]::after {
   transition: none;
 }
 
-html.dark [data-admin-shell] [data-admin-tab-motion-ready="true"]::after {
+html.dark [data-admin-shell] [data-admin-tab-motion-ready="true"]::after,
+html.dark[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"]::after {
   background: #48a9ee;
 }
 
@@ -2723,10 +2735,10 @@ html.dark [data-admin-shell] [data-admin-tab-motion-ready="true"]::after {
 
 [data-admin-shell] [data-slot="checkbox"] {
   transition:
-    color 150ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
+    color 150ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 html[data-admin-shell-active="true"] .admin-select-or-input-content {
@@ -2747,10 +2759,10 @@ html[data-admin-shell-active="true"] .admin-select-or-input-content {
 
 html[data-admin-shell-active="true"] .admin-select-or-input-content:not([data-state]) {
   transform-origin: top center;
-  animation: admin-floating-content-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: admin-floating-content-enter 180ms cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 
-[data-admin-shell] button[aria-pressed],
+[data-admin-shell] button[aria-pressed]:not([data-motion-tap="true"]),
 [data-admin-shell] a[href^="/admin"],
 [data-admin-shell] [data-admin-mini-group] .MuiListItemButton-root {
   transition:
@@ -2758,10 +2770,10 @@ html[data-admin-shell-active="true"] .admin-select-or-input-content:not([data-st
     background-color 160ms cubic-bezier(0.2, 0, 0, 1),
     border-color 160ms cubic-bezier(0.2, 0, 0, 1),
     box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
-    transform 120ms ease-out;
+    transform 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-[data-admin-shell] button[aria-pressed]:active,
+[data-admin-shell] button[aria-pressed]:not([data-motion-tap="true"]):active,
 [data-admin-shell] a[href^="/admin"]:active,
 [data-admin-shell] [data-admin-mini-group] .MuiListItemButton-root:active {
   transform: translateY(1px) scale(0.99);
@@ -2885,7 +2897,8 @@ html.dark .km-admin-sheet-tabs.firewall-protection-tabs .MuiTab-root:not(.Mui-se
   }
 }
 
-html[data-reduce-motion="true"] [data-admin-shell] [data-admin-tab-motion-ready="true"]::after {
+html[data-reduce-motion="true"] [data-admin-shell] [data-admin-tab-motion-ready="true"]::after,
+html[data-reduce-motion="true"][data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"]::after {
   transition: none !important;
 }
 
@@ -2896,8 +2909,14 @@ html[data-reduce-motion="true"] [data-admin-shell] button[aria-pressed],
 html[data-reduce-motion="true"] [data-admin-shell] a[href^="/admin"],
 html[data-reduce-motion="true"] [data-admin-shell] [data-admin-mini-group] .MuiListItemButton-root,
 html[data-reduce-motion="true"] [data-admin-shell] [data-slot="checkbox"],
+html[data-reduce-motion="true"] .admin-mini-nav-menu,
+html[data-reduce-motion="true"] .admin-mini-nav-menu.admin-mini-nav-slide,
 html[data-reduce-motion="true"] .km-theme-config-tabs-list,
-html[data-reduce-motion="true"] .admin-select-or-input-content {
+html[data-reduce-motion="true"] .admin-select-or-input-content,
+html[data-reduce-motion="true"] [data-sonner-toast],
+html[data-reduce-motion="true"] [data-sonner-toast] > *,
+html[data-reduce-motion="true"] .animate-bounce,
+html[data-reduce-motion="true"] .animate-pulse {
   animation: none !important;
   scroll-behavior: auto;
   transition: none !important;
@@ -2957,7 +2976,7 @@ html[data-reduce-motion="true"] .admin-select-or-input-content {
   pointer-events: none;
   background: var(--accent-a3);
   opacity: 0;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .admin-route-progress-track[data-progress-state="visible"] {
@@ -2974,7 +2993,7 @@ html[data-reduce-motion="true"] .admin-select-or-input-content {
   height: 100%;
   background: var(--accent-9);
   animation: admin-route-progress 1s ease-in-out infinite;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 [data-reduce-motion="true"] .admin-route-progress-indicator {
@@ -3015,7 +3034,7 @@ html[data-reduce-motion="true"] .admin-select-or-input-content {
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 80ms ease;
+  transition: opacity 80ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .km-theme-preview-image[data-loaded="true"] {
@@ -3036,7 +3055,7 @@ html[data-reduce-motion="true"] .admin-select-or-input-content {
   background-size: 220% 100%;
   animation: km-theme-preview-skeleton 1.4s ease-in-out infinite;
   opacity: 1;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .km-upload-indeterminate-bar {
@@ -3081,7 +3100,7 @@ html[data-reduce-motion="true"] .admin-select-or-input-content {
   text-align: center;
   background: color-mix(in srgb, var(--gray-2) 88%, transparent);
   opacity: 0;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .km-theme-preview-fallback[data-visible="true"] {
@@ -3122,15 +3141,20 @@ html [data-sonner-toaster] {
 }
 
 html [data-sonner-toast] {
-  transition: transform 320ms ease-in-out, opacity 280ms ease-in-out, box-shadow 280ms ease;
+  transition:
+    transform 250ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 html [data-sonner-toast] > * {
-  transition: opacity 280ms ease-in-out;
+  transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 html [data-sonner-toast][data-removed="true"][data-front="true"][data-swipe-out="false"] {
-  transition: transform 320ms ease-in-out, opacity 300ms ease-in-out;
+  transition:
+    transform 250ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 html[data-admin-shell-active="true"] [data-sonner-toaster][data-y-position="top"] {
@@ -3201,8 +3225,50 @@ html.remote-terminal-open [data-sonner-toaster][data-y-position="top"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-admin-shell-active="true"] [data-sonner-toaster][data-x-position="center"] {
-    transition: none;
+  html[data-admin-shell-active="true"] [data-sonner-toaster][data-x-position="center"],
+  html [data-sonner-toast],
+  html [data-sonner-toast] > *,
+  html [data-sonner-toast][data-removed="true"][data-front="true"][data-swipe-out="false"],
+  [data-admin-shell] [data-admin-tab-motion-ready="true"]::after,
+  html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"]::after,
+  .admin-mini-nav-menu,
+  .admin-mini-nav-menu.admin-mini-nav-slide,
+  .admin-route-progress-track,
+  .admin-route-progress-indicator,
+  .km-upload-indeterminate-bar,
+  .km-theme-preview-image,
+  .km-theme-preview-skeleton,
+  .km-theme-preview-fallback,
+  .km-theme-config-tabs-list,
+  .admin-select-or-input-content,
+  .animate-bounce,
+  .animate-pulse,
+  [data-admin-shell] [class*="km-admin-"],
+  [data-admin-shell] .admin-tab-panel,
+  [data-admin-shell] [role="tabpanel"],
+  [data-admin-shell] button,
+  [data-admin-shell] a[href^="/admin"],
+  [data-admin-shell] [data-slot="checkbox"],
+  [data-admin-shell] .MuiButtonBase-root,
+  [data-admin-shell] .MuiSwitch-switchBase,
+  [data-admin-shell] .MuiSwitch-thumb,
+  [data-admin-shell] .MuiSwitch-track,
+  [data-admin-shell] .MuiSelect-icon,
+  [data-admin-shell] .MuiCollapse-root {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto;
+  }
+
+  .admin-route-progress-indicator {
+    width: 100%;
+    opacity: 0.72;
+  }
+
+  .km-upload-indeterminate-bar {
+    transform: translateX(0);
+    width: 100%;
+    opacity: 0.72;
   }
 }
 

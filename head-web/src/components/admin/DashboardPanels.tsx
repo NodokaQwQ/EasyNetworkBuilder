@@ -130,7 +130,7 @@ export function SummaryPanel({
           sx={(theme) => ({
             width: 32,
             height: 32,
-             borderRadius: 2,
+            borderRadius: "8px",
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
@@ -337,7 +337,7 @@ function DashboardRankingDialog({
               type="button"
               onClick={onClose}
               aria-label={t("common.close")}
-              className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--gray-a3)]"
+              className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--gray-a3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
             >
               <X size={16} />
             </button>
@@ -1248,10 +1248,11 @@ export function TrafficTrendPanel({
                 <button
                   key={tab.id}
                   type="button"
+                  aria-pressed={active}
                   onMouseEnter={() => prefetchDashboardTrafficSeries(tab.id, accountKey)}
                   onFocus={() => prefetchDashboardTrafficSeries(tab.id, accountKey)}
                   onClick={() => setGranularity(tab.id)}
-                  className={`h-6 rounded-full px-2.5 text-xs font-medium transition-colors ${
+                  className={`h-6 rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] ${
                     active
                       ? "bg-[var(--accent-a3)] font-semibold text-[var(--accent-11)]"
                       : "text-muted-foreground hover:text-foreground"
@@ -1277,8 +1278,9 @@ export function TrafficTrendPanel({
             <button
               key={key}
               type="button"
+              aria-pressed={direction === key}
               onClick={() => setDirection(key)}
-              className={`h-6 rounded-full px-2.5 text-[11px] font-medium transition-colors ${
+              className={`h-6 rounded-full px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] ${
                 direction === key
                   ? "bg-[var(--accent-a3)] font-semibold text-[var(--accent-11)]"
                   : "text-muted-foreground hover:text-foreground"
@@ -1291,8 +1293,9 @@ export function TrafficTrendPanel({
 
         <button
           type="button"
+          aria-pressed={showFleetTotal}
           onClick={() => setShowFleetTotal((v) => !v)}
-          className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] ${
             showFleetTotal
               ? "border-[var(--accent-a7)] bg-[var(--accent-a3)] text-[var(--accent-11)]"
               : "border-[var(--gray-a5)] bg-[var(--gray-a2)] text-muted-foreground hover:text-foreground"
@@ -1413,10 +1416,11 @@ export function TrafficTrendPanel({
                   <button
                     key={srv.uuid}
                     type="button"
+                    aria-pressed={!muted}
                     onClick={() => toggleServer(srv.uuid)}
                     onMouseEnter={() => !muted && setHoveredKey(srv.uuid)}
                     onMouseLeave={() => setHoveredKey(null)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--gray-a5)] px-2.5 py-0.5 text-[11px] transition-opacity ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--gray-a5)] px-2.5 py-0.5 text-[11px] transition-[opacity,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] ${
                       muted ? "opacity-40" : "bg-[var(--gray-a2)] hover:bg-[var(--gray-a3)]"
                     }`}
                   >

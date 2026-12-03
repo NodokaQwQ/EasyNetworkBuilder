@@ -3,6 +3,7 @@ package jsonrpc
 import (
 	"context"
 	"encoding/json"
+	"sort"
 	"strings"
 	"time"
 
@@ -12,6 +13,32 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/pkg/rpc"
 	agent_runtime "github.com/NodokaQwQ/EasyNetworkBuilder/head/web/agent"
 )
+
+// Summarize the last actual versions reported by Nodes, not saved upgrade
+// targets or Head build constants. Different Nodes may use different versions.
+func nodemgtReportedCoreVersions(profiles []models.CoreProfile, core string) string {
+	versions := map[string]bool{}
+	for _, profile := range profiles {
+		if profile.Core != core || profile.ReportedAt == nil {
+			continue
+		}
+		var report struct {
+			Version string `json:"version"`
+		}
+		if json.Unmarshal([]byte(profile.StatusJSON), &report) != nil {
+			continue
+		}
+		if version := strings.TrimSpace(report.Version); version != "" {
+			versions[version] = true
+		}
+	}
+	values := make([]string, 0, len(versions))
+	for version := range versions {
+		values = append(values, version)
+	}
+	sort.Strings(values)
+	return strings.Join(values, " / ")
+}
 
 func init() {
 	reg("nodemgt.core.list", nodemgtCoreList, "Read saved and reported proxy core modes")

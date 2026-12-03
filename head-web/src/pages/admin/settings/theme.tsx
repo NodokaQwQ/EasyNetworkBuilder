@@ -743,65 +743,70 @@ const ThemePage = () => {
           {themes.map((theme, index) => (
             <Card
               key={theme.short}
-              className="relative group hover:shadow-lg transition-all duration-200"
+              className="relative group hover:shadow-lg transition-[box-shadow,border-color] duration-200"
             >
-              <Box
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label={displayText(theme.name)}
                 onClick={() => {
                   setPreviewDialogOpen(true);
                   setSelectedTheme(theme);
                 }}
-                className="aspect-video bg-gradient-to-br rounded-t-lg overflow-hidden relative "
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setPreviewDialogOpen(true);
+                    setSelectedTheme(theme);
+                  }
+                }}
+                className="cursor-pointer rounded-t-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
               >
-                <ThemePreviewImage
-                  src={themePreviewSrc(installedThemePreviewPath(theme), {
-                    card: true,
-                    version: theme.version,
-                  })}
-                  alt={displayText(theme.name)}
-                  loading="eager"
-                  fetchPriority={index < 8 ? "high" : "low"}
-                  containerClassName="w-full h-full"
-                  imageClassName="w-full h-full"
-                  fit="cover"
-                  fallbackLabel={t("theme.preview_unavailable", "Preview unavailable")}
-                  iconSize={48}
-                />
-                {/* 覆盖层 */}
-                <Box className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
-                  <Flex gap="2">{/* 预留操作位 */}</Flex>
+                <Box className="aspect-video bg-gradient-to-br rounded-t-lg overflow-hidden relative">
+                  <ThemePreviewImage
+                    src={themePreviewSrc(installedThemePreviewPath(theme), {
+                      card: true,
+                      version: theme.version,
+                    })}
+                    alt={displayText(theme.name)}
+                    loading="eager"
+                    fetchPriority={index < 8 ? "high" : "low"}
+                    containerClassName="w-full h-full"
+                    imageClassName="w-full h-full"
+                    fit="cover"
+                    fallbackLabel={t("theme.preview_unavailable", "Preview unavailable")}
+                    iconSize={48}
+                  />
+                  {/* 覆盖层 */}
+                  <Box className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+                    <Flex gap="2">{/* 预留操作位 */}</Flex>
+                  </Box>
+
+                  {/* 活跃状态指示器 */}
+                  {theme.active && (
+                    <Badge
+                      color="green"
+                      className="absolute top-2 right-2 px-2 py-1 text-xs"
+                    >
+                      {t("theme.active")}
+                    </Badge>
+                  )}
                 </Box>
 
-                {/* 活跃状态指示器 */}
-                {theme.active && (
-                  <Badge
-                    color="green"
-                    className="absolute top-2 right-2 px-2 py-1 text-xs"
-                  >
-                    {t("theme.active")}
-                  </Badge>
-                )}
-              </Box>
-
-              <Flex
-                onClick={() => {
-                  setPreviewDialogOpen(true);
-                  setSelectedTheme(theme);
-                }}
-                direction="column"
-                className="p-4 space-y-2"
-              >
-                <Text weight="bold" size="3">
-                  {displayText(theme.name)}
-                </Text>
-                <Flex justify="between" align="center">
-                  <Text size="1" color="gray">
-                    by {displayText(theme.author)}
+                <Flex direction="column" className="p-4 space-y-2">
+                  <Text weight="bold" size="3">
+                    {displayText(theme.name)}
                   </Text>
-                  <Text size="1" color="gray">
-                    v{theme.version}
-                  </Text>
+                  <Flex justify="between" align="center">
+                    <Text size="1" color="gray">
+                      by {displayText(theme.author)}
+                    </Text>
+                    <Text size="1" color="gray">
+                      v{theme.version}
+                    </Text>
+                  </Flex>
                 </Flex>
-              </Flex>
+              </div>
               <Flex justify="end" align="center">
                 {!theme.active && (
                   <IconButton

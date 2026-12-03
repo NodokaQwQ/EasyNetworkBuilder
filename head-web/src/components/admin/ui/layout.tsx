@@ -278,7 +278,7 @@ export const Code = ({
       display: "inline-block",
       px: 0.75,
       py: 0.25,
-      borderRadius: "6px",
+      borderRadius: "4px",
       bgcolor: "var(--md-sys-color-surface-container-high)",
       fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
       fontSize: 12.5,

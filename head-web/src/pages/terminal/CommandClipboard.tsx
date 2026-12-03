@@ -75,6 +75,7 @@ const AddButton = () => {
   const { addCommand } = useCommandClipboard();
   const handleAddCommand = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (adding) return;
     const form = event.currentTarget as HTMLFormElement;
     const formData = new FormData(form);
     const name = formData.get("name") as string;
@@ -127,6 +128,7 @@ const DeleteButton = ({ id }: { id: number }) => {
   const [isOpen, setOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const handleDelete = async () => {
+    if (deleting) return;
     try {
       setDeleting(true);
       await deleteCommand(id);
@@ -166,6 +168,7 @@ const EditButton = ({ id, name, text, remark, weight }: CommandClipboard) => {
   const [updating, setUpdating] = React.useState(false);
   const handleUpdate = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (updating) return;
     const form = event.currentTarget as HTMLFormElement;
     const formData = new FormData(form);
     const newName = formData.get("name") as string;
@@ -202,8 +205,8 @@ const EditButton = ({ id, name, text, remark, weight }: CommandClipboard) => {
         >
           <DialogTitle>{t("common.edit")}</DialogTitle>
           <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "12px !important" }}>
-            <TextField size="small" id="edit-command-name" name="name" label={t("common.name")} defaultValue={name} fullWidth />
-            <TextField size="small" id="edit-command-text" name="text" label={t("common.content")} defaultValue={text} fullWidth multiline minRows={3} />
+            <TextField size="small" autoFocus required id="edit-command-name" name="name" label={t("common.name")} defaultValue={name} fullWidth />
+            <TextField size="small" required id="edit-command-text" name="text" label={t("common.content")} defaultValue={text} fullWidth multiline minRows={3} />
             <TextField size="small" id="edit-command-remark" name="remark" label={t("common.remark")} defaultValue={remark} fullWidth />
             <TextField size="small" type="number" id="edit-command-weight" name="weight" label={t("common.weight")} defaultValue={weight} fullWidth />
           </DialogContent>
@@ -219,8 +222,13 @@ const EditButton = ({ id, name, text, remark, weight }: CommandClipboard) => {
 
 const CommandCard = (item: CommandClipboard) => {
   const { t } = useTranslation();
-  const { sendCommand } = useTerminal();
+  const { sendCommand, connected } = useTerminal();
   const remark = item.remark?.trim();
+  const handleExecute = () => {
+    if (connected === false || !sendCommand(item.text)) {
+      toast.error(t("terminal.files.not_ready"));
+    }
+  };
   return (
     <Card className="remote-command-card" variant="outlined">
       <CardContent sx={{ p: "12px 14px !important" }}>
@@ -230,7 +238,8 @@ const CommandCard = (item: CommandClipboard) => {
             <Button
               size="small"
               variant="contained"
-              onClick={() => sendCommand(item.text)}
+              disabled={connected === false}
+              onClick={handleExecute}
               sx={{ minHeight: 26, px: 1, fontSize: 12 }}
             >
               {t("common.execute")}

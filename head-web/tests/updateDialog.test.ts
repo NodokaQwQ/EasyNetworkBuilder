@@ -56,7 +56,7 @@ const globalStyles = readFileSync("src/global.css", "utf8");
 const appSource = readFileSync("src/main.tsx", "utf8");
 
 test("shared Lite wordmark keeps its accent treatment outside the sidebar", () => {
-  assert.match(brandSource, /color: LITE_BLUE/);
+  assert.match(brandSource, /var\(--md-sys-color-primary/);
   assert.match(brandSource, /LITE_NAME/);
   assert.match(brandSource, /LITE_NAME_MOBILE/);
   assert.match(brandSource, /hidden lg:inline/);

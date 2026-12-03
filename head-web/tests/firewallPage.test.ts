@@ -109,7 +109,7 @@ test("firewall list identity matches the node list", () => {
   assert.match(identity, /text-\[15px\] font-semibold leading-6/);
   assert.match(identity, /text-\[13\.5px\]/);
   assert.match(identity, /h-\[18px\]/);
-  assert.match(identity, /NODE_ONLINE/);
+  assert.match(identity, /var\(--ops-color-healthy\)/);
   assert.doesNotMatch(identity, /remote-exec-node-identity/);
   assert.doesNotMatch(identity, /remote-exec-node-flag/);
   const addresses = source.slice(source.indexOf("function FirewallNodeAddresses"));

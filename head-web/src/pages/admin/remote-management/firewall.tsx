@@ -80,7 +80,6 @@ import {
 import { createRandomId } from "@/utils/randomId";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAdminTabParam } from "@/hooks/useAdminTabParam";
-import { NODE_OFFLINE, NODE_ONLINE } from "@/theme/brand";
 import { servicePorts, type ServicePort } from "./firewall/protection/model";
 import { prefetchProtectionView } from "./firewall/protection/prefetch";
 import { materialSymbol } from "@/theme/MaterialSymbol";
@@ -1978,7 +1977,7 @@ function FirewallNodeIdentity({
         >
           <span
             className="size-1.5 shrink-0 rounded-full"
-            style={{ backgroundColor: online ? NODE_ONLINE : NODE_OFFLINE }}
+            style={{ backgroundColor: online ? "var(--ops-color-healthy)" : "var(--md-sys-color-error)" }}
           />
           {statusLabel}
         </span>

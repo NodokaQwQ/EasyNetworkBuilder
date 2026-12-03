@@ -9,6 +9,7 @@ export default function SidebarBrand({
   mini: boolean;
   compact: boolean;
 }) {
+  const iconSize = mini || compact ? 32 : 36;
   return (
     <Box
       component="a"
@@ -37,20 +38,41 @@ export default function SidebarBrand({
     >
       <Box
         component="svg"
+        width={iconSize}
+        height={iconSize}
         viewBox="0 0 32 32"
+        preserveAspectRatio="xMidYMid meet"
         aria-hidden="true"
         focusable="false"
         sx={{
-          width: mini || compact ? 32 : 36,
-          height: mini || compact ? 32 : 36,
+          width: iconSize,
+          height: iconSize,
+          minWidth: iconSize,
+          minHeight: iconSize,
+          maxWidth: iconSize,
+          maxHeight: iconSize,
+          aspectRatio: "1 / 1",
           display: "block",
+          flex: "0 0 auto",
           flexShrink: 0,
         }}
       >
-        <rect x="0" y="0" width="32" height="32" rx="7" fill="#5845FF" />
-        <path d="M16 7 25 12.2v7.6L16 25l-9-5.2v-7.6L16 7Z" fill="none" stroke="white" strokeWidth="1.6" strokeLinejoin="round" />
-        <path d="M16 16V7m0 9 8 4.6M16 16 8 20.6" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="16" cy="16" r="3.4" fill="white" />
+        <rect x="0" y="0" width="32" height="32" rx="7" ry="7" fill="#5845FF" />
+        <path
+          d="M16.87 7.25 23.14 10.88Q24.01 11.38 24.01 12.38v7.24q0 1-.87 1.5l-6.27 3.63q-.87.5-1.74 0l-6.27-3.63q-.87-.5-.87-1.5v-7.24q0-1 .87-1.5l6.27-3.63q.87-.5 1.74 0Z"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M16 16V7.06M16 16l7.74 4.47M16 16l-7.74 4.47"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.375"
+          strokeLinecap="round"
+        />
+        <circle cx="16" cy="16" r="3.25" fill="#FFFFFF" />
       </Box>
       {mini ? null : (
         <Box

@@ -84,12 +84,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAdminTabParam } from "@/hooks/useAdminTabParam";
 import { startVisibleInterval, useVisibleInterval } from "@/hooks/useVisibleInterval";
-import {
-  LITE_BLUE,
-  LITE_BLUE_SOFT,
-  NODE_OFFLINE,
-  NODE_ONLINE,
-} from "@/theme/brand";
+import { LITE_BLUE_SOFT } from "@/theme/brand";
 import { sameOriginFetchInit } from "@/utils/security";
 import { mcpAuthorizationPolicy } from "@/utils/mcpAuthorization";
 import i18n from "@/i18n/config";
@@ -392,9 +387,9 @@ function MCPPageBody() {
                       px: 0.75,
                       lineHeight: "19px",
                       fontSize: 11,
-                      borderRadius: "5px",
-                      bgcolor: tab === "leases" ? LITE_BLUE_SOFT : "action.hover",
-                      color: tab === "leases" ? "primary.main" : "text.secondary",
+                      borderRadius: "9999px",
+                      bgcolor: tab === "leases" ? "var(--md-sys-color-secondary-container)" : "action.hover",
+                      color: tab === "leases" ? "var(--md-sys-color-on-secondary-container)" : "text.secondary",
                     }}
                   >
                     {activeLeases.length}
@@ -2348,8 +2343,8 @@ function MCPAuthorizedDialog({
               display: "grid",
               placeItems: "center",
               borderRadius: "8px",
-              bgcolor: LITE_BLUE_SOFT,
-              color: LITE_BLUE,
+              bgcolor: "var(--md-sys-color-primary-container)",
+              color: "var(--md-sys-color-on-primary-container)",
             }}
           >
             <CheckCircle2 size={20} />
@@ -3004,7 +2999,7 @@ function MCPAuthorizeDialog({
                       height: 18,
                       fontSize: 11,
                       lineHeight: "18px",
-                      color: online ? NODE_ONLINE : NODE_OFFLINE,
+                      color: online ? "success.main" : "error.main",
                     }}
                   >
                     <Box
@@ -3106,9 +3101,10 @@ function MCPAuthorizeDialog({
                 disabled={disabled}
                 onClick={() => setPreset(item)}
                 sx={{
-                  borderColor: selected ? LITE_BLUE : "divider",
-                  color: selected ? LITE_BLUE : "text.primary",
-                  bgcolor: selected ? LITE_BLUE_SOFT : "background.paper",
+                  borderColor: selected ? "transparent" : "divider",
+                  color: selected ? "var(--md-sys-color-on-secondary-container)" : "text.primary",
+                  bgcolor: selected ? "var(--md-sys-color-secondary-container)" : "background.paper",
+                  fontWeight: selected ? 600 : 400,
                 }}
               >
                 {item >= 60 && item % 60 === 0
@@ -3121,9 +3117,10 @@ function MCPAuthorizeDialog({
             variant="outlined"
             onClick={() => setPreset("custom")}
             sx={{
-              borderColor: preset === "custom" ? LITE_BLUE : "divider",
-              color: preset === "custom" ? LITE_BLUE : "text.primary",
-              bgcolor: preset === "custom" ? LITE_BLUE_SOFT : "background.paper",
+              borderColor: preset === "custom" ? "transparent" : "divider",
+              color: preset === "custom" ? "var(--md-sys-color-on-secondary-container)" : "text.primary",
+              bgcolor: preset === "custom" ? "var(--md-sys-color-secondary-container)" : "background.paper",
+              fontWeight: preset === "custom" ? 600 : 400,
             }}
           >
             {t("mcp.custom")}

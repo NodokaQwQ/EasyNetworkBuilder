@@ -120,7 +120,8 @@ function QrPanel({
       sx={{
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: 1,
+        borderRadius: "12px",
+        bgcolor: "background.paper",
         p: 1.25,
       }}
     >
@@ -128,9 +129,9 @@ function QrPanel({
         {chip ? (
           <Box
             sx={{
-              px: 1,
+              px: 1.25,
               py: 0.25,
-              borderRadius: 1,
+              borderRadius: "9999px",
               bgcolor: "var(--ops-color-healthy-container)",
               color: "var(--ops-color-on-healthy-container)",
               fontSize: 12,
@@ -275,7 +276,7 @@ export function SubPreviewBody({ preview }: { preview: SubPreview }) {
     <Stack spacing={1.5}>
       {preview.warnings?.map((warning, index) => <Alert key={index} severity="warning">{nodemgtWarningMessage(warning, t)}</Alert>)}
       {items.length > 0 ? (
-        <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
+        <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: "12px", overflow: "hidden", bgcolor: "background.paper" }}>
           {items.map((item, index) => (
             <Accordion
               key={item.key}
@@ -320,8 +321,9 @@ export function SubPreviewBody({ preview }: { preview: SubPreview }) {
           sx={{
             border: "1px solid",
             borderColor: "divider",
-            borderRadius: 1,
+            borderRadius: "12px",
             overflow: "hidden",
+            bgcolor: "background.paper",
           }}
         >
           <Stack

@@ -65,11 +65,12 @@ export const ServerCard: React.FC<{
   const { resolved } = useThemeMode();
 
   const online = Boolean(status?.online);
-  const upColor = chartSeriesColor(0, resolved);
-  const downColor = chartSeriesColor(3, resolved);
-  const memColor = chartSeriesColor(4, resolved);
-  const diskColor = chartSeriesColor(6, resolved);
-  const loadColor = chartSeriesColor(2, resolved);
+  const cpuColor = chartSeriesColor(0, resolved);
+  const downColor = chartSeriesColor(0, resolved);
+  const upColor = chartSeriesColor(1, resolved);
+  const memColor = chartSeriesColor(2, resolved);
+  const diskColor = chartSeriesColor(3, resolved);
+  const loadColor = chartSeriesColor(4, resolved);
 
   const upSpeed = formatSpeedParts(online ? status?.net_out : 0);
   const downSpeed = formatSpeedParts(online ? status?.net_in : 0);
@@ -321,7 +322,7 @@ export const ServerCard: React.FC<{
             <i
               style={{
                 width: `${cpuPct}%`,
-                background: barColorByUsage(cpuPct, upColor),
+                background: barColorByUsage(cpuPct, cpuColor),
               }}
             />
           </div>
@@ -445,11 +446,22 @@ export const ServerCard: React.FC<{
                 <div
                   key={taskId}
                   className="enb-probe-row"
+                  role="button"
+                  tabIndex={0}
                   onClick={(e) => {
                     e.stopPropagation();
                     navigate(
                       `/server/${encodeURIComponent(node.uuid)}?view=network&ping_task=${encodeURIComponent(taskId)}`,
                     );
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      navigate(
+                        `/server/${encodeURIComponent(node.uuid)}?view=network&ping_task=${encodeURIComponent(taskId)}`,
+                      );
+                    }
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>

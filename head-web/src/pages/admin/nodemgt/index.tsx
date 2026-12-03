@@ -2065,7 +2065,15 @@ function SheetTabs({
       onChange={(_, next) => onChange(String(next))}
       variant="scrollable"
       scrollButtons={false}
-      slotProps={{ indicator: { sx: { transition: "none", boxShadow: "none" } } }}
+      slotProps={{
+        indicator: {
+          sx: {
+            transition: "left 250ms cubic-bezier(0.2, 0, 0, 1), width 250ms cubic-bezier(0.2, 0, 0, 1)",
+            boxShadow: "none",
+            "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+          },
+        },
+      }}
       sx={{
         minHeight: 40,
         flex: "0 0 auto",
@@ -2075,7 +2083,11 @@ function SheetTabs({
         borderBottom: 1,
         borderColor: "divider",
         "& .MuiTabs-flexContainer": { minHeight: 40, gap: 1 },
-        "& .MuiTabs-indicator": { transition: "none", boxShadow: "none" },
+        "& .MuiTabs-indicator": {
+          transition: "left 250ms cubic-bezier(0.2, 0, 0, 1), width 250ms cubic-bezier(0.2, 0, 0, 1)",
+          boxShadow: "none",
+          "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+        },
         "& .MuiTab-root": {
           minHeight: 40,
           minWidth: 0,
@@ -2083,7 +2095,13 @@ function SheetTabs({
           textTransform: "none",
           fontWeight: 600,
           fontSize: 13,
-          transition: "none",
+          borderRadius: "8px",
+          transition: "color 150ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms cubic-bezier(0.2, 0, 0, 1)",
+          "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+          "&:focus-visible": {
+            outline: "2px solid var(--md-sys-color-primary)",
+            outlineOffset: "-2px",
+          },
         },
         "& .MuiTouchRipple-root": { display: "none" },
         "& .MuiTabs-scrollButtons": { display: "none" },
@@ -2429,7 +2447,7 @@ function InboundOverflow({ names }: { names: string[] }) {
               onClose={() => setAnchor(null)}
               anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
               transformOrigin={{ vertical: "top", horizontal: "left" }}
-              slotProps={{ paper: { sx: { p: 1, mt: 0.5, minWidth: 140, maxWidth: 280, boxShadow: "0 8px 24px rgba(15,23,42,0.12)" } } }}
+              slotProps={{ paper: { sx: { p: 1, mt: 0.5, minWidth: 140, maxWidth: 280 } } }}
             >
               <Stack spacing={0.75}>
                 {names.map((name, index) => (

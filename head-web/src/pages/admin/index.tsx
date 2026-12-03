@@ -108,7 +108,6 @@ import {
 import { localizeTokenRotationError } from "@/utils/tokenRotation";
 import { confirmAdminPasskey, passkeyUnavailableMessage } from "@/utils/webauthn";
 import Flag from "@/components/Flag";
-import { NODE_OFFLINE, NODE_ONLINE } from "@/theme/brand";
 import {
   Table,
   TableBody,
@@ -4097,7 +4096,7 @@ function NodeNameLink({ node, online }: { node: NodeDetail; online: boolean | nu
         >
           <span
             className="size-1.5 shrink-0 rounded-full"
-            style={{ backgroundColor: online ? NODE_ONLINE : NODE_OFFLINE }}
+            style={{ backgroundColor: online ? "var(--ops-color-healthy)" : "var(--md-sys-color-error)" }}
           />
           {statusLabel}
         </span>

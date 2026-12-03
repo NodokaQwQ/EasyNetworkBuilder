@@ -794,7 +794,7 @@ export default function Install() {
                       key={segment}
                       sx={{
                         height: 3,
-                        borderRadius: 2,
+                        borderRadius: "9999px",
                         bgcolor:
                           segment < passwordScore
                             ? strengthColor

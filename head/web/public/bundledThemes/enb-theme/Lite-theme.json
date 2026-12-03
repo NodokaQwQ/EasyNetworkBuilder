@@ -2,7 +2,7 @@
   "name": "ENB Material You",
   "short": "enb-theme",
   "description": "EasyNetworkBuilder 官方 Material Design 3 公共监控大屏主题（Seed #5845FF），内置明暗动态色板、实时流量趋势、1 小时网络质量矩阵与节点详情页。",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": "EasyNetworkBuilder",
   "url": "https://github.com/NodokaQwQ/EasyNetworkBuilder",
   "preview": "preview.png",

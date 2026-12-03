@@ -223,8 +223,11 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
   const [manualPasteOpen, setManualPasteOpen] = useState(false);
   const [manualPasteText, setManualPasteText] = useState("");
   const [mobileCommand, setMobileCommand] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
   const remoteReadyRef = useRef(false);
-  const dragging = useRef(false);
+  const dividerRef = useRef<HTMLDivElement>(null);
+  const sidePanelRef = useRef<HTMLElement>(null);
+  const dragState = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const fitTimer = useRef(0);
 
   activeRef.current = active;
@@ -452,8 +455,8 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
     const contextMenu = (event: MouseEvent) => {
       event.preventDefault();
       setContextMenu({
-        x: Math.min(event.clientX, window.innerWidth - 176),
-        y: Math.min(event.clientY, window.innerHeight - 132),
+        x: Math.max(4, Math.min(event.clientX, window.innerWidth - 176)),
+        y: Math.max(4, Math.min(event.clientY, window.innerHeight - 132)),
       });
     };
     const touchStart = (event: TouchEvent) => {
@@ -731,21 +734,59 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
       if (!isEditableElement(document.activeElement)) terminal.current?.focus();
     }, 50);
     return () => window.clearTimeout(timer);
-  }, [active, sidePanel, sideWidth, resizeTerminal]);
+  }, [active, sidePanel, resizeTerminal]);
 
   useEffect(() => {
+    if (!isDragging) return;
+    const divider = dividerRef.current;
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
     const move = (event: PointerEvent) => {
-      if (!dragging.current) return;
-      setSideWidth(Math.min(620, Math.max(320, window.innerWidth - event.clientX)));
+      const state = dragState.current;
+      if (!state || event.pointerId !== state.pointerId) return;
+      const maxWidth = Math.min(620, Math.max(320, Math.floor(window.innerWidth * 0.55)));
+      const next = Math.min(maxWidth, Math.max(320, Math.round(state.startWidth + (state.startX - event.clientX))));
+      setSideWidth(next);
     };
-    const stop = () => { dragging.current = false; };
+
+    const stop = () => {
+      const state = dragState.current;
+      if (state && divider?.hasPointerCapture(state.pointerId)) {
+        try {
+          divider.releasePointerCapture(state.pointerId);
+        } catch {
+          // Ignore if pointer capture was already released.
+        }
+      }
+      dragState.current = null;
+      setIsDragging(false);
+      resizeTerminal();
+    };
+
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("blur", stop);
     return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("blur", stop);
+      if (dragState.current && divider?.hasPointerCapture(dragState.current.pointerId)) {
+        try {
+          divider.releasePointerCapture(dragState.current.pointerId);
+        } catch {
+          // Ignore if pointer capture was already released.
+        }
+      }
+      dragState.current = null;
     };
-  }, []);
+  }, [isDragging, resizeTerminal]);
 
   const send = useCallback((message: Record<string, unknown>) => {
     const ws = socket.current;
@@ -765,12 +806,14 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
     const ws = socket.current;
     if (ws?.readyState === WebSocket.OPEN && featurePermissionsRef.current.terminal) {
       ws.send(new TextEncoder().encode(`${command}\r`));
+      return true;
     }
+    return false;
   }, []);
 
   const contextValue = useMemo(
-    () => ({ terminal: terminalReady ? terminal.current : null, sendCommand }),
-    [sendCommand, terminalReady],
+    () => ({ terminal: terminalReady ? terminal.current : null, sendCommand, connected: remoteReady }),
+    [remoteReady, sendCommand, terminalReady],
   );
   const reconnect = () => {
     terminal.current?.reset();
@@ -1019,8 +1062,45 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
               </div>
             )}
           </div>
-          {sidePanel && !compact ? <div className="remote-divider" onPointerDown={() => { dragging.current = true; }} /> : null}
-          <aside className="remote-side-panel" style={{ width: sidePanel ? (compact ? undefined : sideWidth) : 0, display: sidePanel ? "flex" : "none", flexDirection: "column" }}>
+          {sidePanel && !compact ? (
+            <div
+              ref={dividerRef}
+              className={`remote-divider${isDragging ? " is-dragging" : ""}`}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={t("terminal.session.resize_sidebar", "Resize side panel")}
+              aria-valuemin={320}
+              aria-valuemax={620}
+              aria-valuenow={sideWidth}
+              tabIndex={0}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                try {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                } catch {
+                  // Ignore if pointer capture is unsupported for synthetic events.
+                }
+                const currentWidth = sidePanelRef.current?.getBoundingClientRect().width || sideWidth;
+                dragState.current = {
+                  pointerId: event.pointerId,
+                  startX: event.clientX,
+                  startWidth: currentWidth,
+                };
+                setIsDragging(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                const step = event.shiftKey ? 48 : 24;
+                const delta = event.key === "ArrowLeft" ? step : -step;
+                const maxWidth = Math.min(620, Math.max(320, Math.floor(window.innerWidth * 0.55)));
+                setSideWidth((current) => Math.min(maxWidth, Math.max(320, current + delta)));
+                resizeTerminal();
+              }}
+            />
+          ) : null}
+          <aside ref={sidePanelRef} className="remote-side-panel" style={{ width: sidePanel ? (compact ? undefined : sideWidth) : 0, display: sidePanel ? "flex" : "none", flexDirection: "column" }}>
             <Box className="remote-side-tabs">
               <Tabs
                 value={sidePanel || "files"}
@@ -1054,11 +1134,12 @@ export default function RemoteSession({ tabId, node, live, online, active, compa
             showLabels
             value={sidePanel || "terminal"}
             onChange={(_event, value) => {
+              if (value === "files" && !filesEnabled) return;
               setSidePanel(value === "terminal" ? null : value);
             }}
           >
             <BottomNavigationAction value="terminal" label={t("terminal.session.terminal")} icon={<TerminalIcon size={20} filled={!sidePanel} />} />
-            <BottomNavigationAction value="files" label={t("terminal.session.files")} icon={<Files size={20} filled={sidePanel === "files"} />} />
+            <BottomNavigationAction value="files" disabled={!filesEnabled} label={t("terminal.session.files")} icon={<Files size={20} filled={sidePanel === "files"} />} />
             <BottomNavigationAction value="commands" label={t("terminal.session.commands")} icon={<ClipboardList size={20} filled={sidePanel === "commands"} />} />
           </BottomNavigation>
         ) : null}

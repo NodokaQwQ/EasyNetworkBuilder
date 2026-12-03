@@ -20,6 +20,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useReduceMotionPreference } from "@/lib/api";
 import { dialogContainerNoFadeSx, dialogPaperVisibility } from "@/theme/dialogCloseMotion";
 import { isComponentType, spaceToPx } from "./shared";
 import { materialSymbol } from "@/theme/MaterialSymbol";
@@ -195,6 +196,7 @@ function DialogRoot({
   mobileSheet = false,
   children,
 }: DialogRootProps) {
+  const reduceMotion = useReduceMotionPreference();
   const [uncontrolled, setUncontrolled] = useState(Boolean(defaultOpen));
   const isOpen = open ?? uncontrolled;
   const setOpen = (next: boolean) => {
@@ -229,6 +231,7 @@ function DialogRoot({
         scroll="paper"
         disableScrollLock
         disableEnforceFocus={disableEnforceFocus}
+        transitionDuration={reduceMotion ? 0 : undefined}
         aria-describedby={undefined}
         sx={{
           ...(zIndex ? { zIndex } : {}),

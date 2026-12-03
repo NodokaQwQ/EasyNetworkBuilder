@@ -1,4 +1,4 @@
-import { LITE_BLUE, LITE_NAME, LITE_NAME_MOBILE } from "@/theme/brand";
+import { LITE_NAME, LITE_NAME_MOBILE } from "@/theme/brand";
 
 type LiteBrandProps = {
   size?: "sm" | "md";
@@ -21,7 +21,7 @@ export default function LiteBrand({
     >
       <span
         className={`${sizeClasses[size]} font-bold leading-none`}
-        style={{ color: LITE_BLUE }}
+        style={{ color: "var(--md-sys-color-primary, #5845FF)" }}
       >
         <span className="hidden lg:inline">{LITE_NAME}</span>
         <span className="lg:hidden">{LITE_NAME_MOBILE}</span>

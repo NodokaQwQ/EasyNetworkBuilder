@@ -89,6 +89,7 @@ export function SettingsTextButton({
         transition: (theme) =>
           theme.transitions.create(["color", "background-color", "transform"], {
             duration: 160,
+            easing: "cubic-bezier(0.2, 0, 0, 1)",
           }),
       }}
     >
@@ -123,6 +124,7 @@ export function SettingsArrowButton({
         transition: (theme) =>
           theme.transitions.create(["color", "background-color", "transform"], {
             duration: 160,
+            easing: "cubic-bezier(0.2, 0, 0, 1)",
           }),
       }}
     >
@@ -176,8 +178,28 @@ export function SettingsDetailRow({
         borderBottom: border ? "1px solid" : "none",
         borderColor: "divider",
         borderRadius: 0,
+        transition: interactive
+          ? "background-color 150ms cubic-bezier(0.2, 0, 0, 1)"
+          : undefined,
         "&:hover": interactive
-          ? { bgcolor: selected ? settingsSoftBg(theme) : theme.palette.action.hover }
+          ? {
+              bgcolor: selected
+                ? "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container))"
+                : theme.palette.action.hover,
+            }
+          : undefined,
+        "&:active": interactive
+          ? {
+              bgcolor: selected
+                ? "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 12%, var(--md-sys-color-secondary-container))"
+                : "color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent)",
+            }
+          : undefined,
+        "&:focus-visible": interactive
+          ? {
+              outline: "2px solid var(--md-sys-color-primary)",
+              outlineOffset: -2,
+            }
           : undefined,
       })}
     >

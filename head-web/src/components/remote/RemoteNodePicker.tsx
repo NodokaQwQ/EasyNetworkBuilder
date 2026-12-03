@@ -23,7 +23,6 @@ import {
   SearchX,
   X,
 } from "@/components/admin/muiIcons";
-import { NODE_OFFLINE, NODE_ONLINE } from "@/theme/brand";
 import {
   displayRemoteAddress,
   filterRemoteNodes,
@@ -326,7 +325,7 @@ export default function RemoteNodePicker<T extends RemoteNodePickerItem>({
                       </Box>
                     </Box>
                     {selected ? (
-                      <Box sx={{ color: NODE_ONLINE, display: "flex", flexShrink: 0 }}>
+                      <Box sx={{ color: "success.main", display: "flex", flexShrink: 0 }}>
                         <Check size={16} />
                       </Box>
                     ) : null}
@@ -354,7 +353,7 @@ export default function RemoteNodePicker<T extends RemoteNodePickerItem>({
                         alignItems: "center",
                         gap: 0.75,
                         fontSize: 11,
-                        color: online ? NODE_ONLINE : NODE_OFFLINE,
+                        color: online ? "success.main" : "error.main",
                         visibility: available ? "visible" : "hidden",
                       }}
                     >

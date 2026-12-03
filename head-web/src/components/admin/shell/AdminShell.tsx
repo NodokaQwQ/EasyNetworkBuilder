@@ -112,6 +112,7 @@ export default function AdminShell({ content }: AdminShellProps) {
       if (!activeTab) return;
       const listRect = list.getBoundingClientRect();
       const tabRect = activeTab.getBoundingClientRect();
+      if (tabRect.width <= 0) return;
       list.style.setProperty(
         "--admin-tab-highlight-x",
         `${tabRect.left - listRect.left + list.scrollLeft}px`,
@@ -173,7 +174,46 @@ export default function AdminShell({ content }: AdminShellProps) {
         .forEach(registerTabList);
     };
 
+    const portalSubtreeObservers = new Map<Element, MutationObserver>();
+
+    const pruneDisconnectedTabLists = () => {
+      for (const list of Array.from(tabLists)) {
+        if (list.isConnected) continue;
+        tabLists.delete(list);
+        resizeObserver.unobserve(list);
+        list.removeEventListener("scroll", handleTabListScroll);
+        const frame = scheduledFrames.get(list);
+        if (frame) {
+          window.cancelAnimationFrame(frame);
+          scheduledFrames.delete(list);
+        }
+      }
+    };
+
+    const watchPortalNode = (node: Element) => {
+      if (node === root || node.contains(root) || portalSubtreeObservers.has(node)) {
+        return;
+      }
+      if (!node.matches(".MuiDialog-root, .MuiModal-root")) return;
+      registerTabListsWithin(node);
+      const observer = new MutationObserver(() => {
+        registerTabListsWithin(node);
+      });
+      observer.observe(node, { childList: true, subtree: true });
+      portalSubtreeObservers.set(node, observer);
+    };
+
+    const unwatchPortalNode = (node: Element) => {
+      const observer = portalSubtreeObservers.get(node);
+      if (observer) {
+        observer.disconnect();
+        portalSubtreeObservers.delete(node);
+      }
+      pruneDisconnectedTabLists();
+    };
+
     registerTabListsWithin(root);
+    Array.from(document.body.children).forEach(watchPortalNode);
     const page = root.querySelector("[data-admin-page-content]") ?? root;
     let pageScanAt = 0;
     const pageResizeObserver = new ResizeObserver(() => {
@@ -181,15 +221,32 @@ export default function AdminShell({ content }: AdminShellProps) {
       if (now - pageScanAt < 200) return;
       pageScanAt = now;
       registerTabListsWithin(root);
+      portalSubtreeObservers.forEach((_, portalNode) => {
+        registerTabListsWithin(portalNode);
+      });
     });
     pageResizeObserver.observe(page);
     const tabListObserver = new MutationObserver(() => {
       registerTabListsWithin(root);
     });
     tabListObserver.observe(page, { childList: true, subtree: true });
+    const bodyPortalObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach((node) => {
+          if (node instanceof Element) watchPortalNode(node);
+        });
+        record.removedNodes.forEach((node) => {
+          if (node instanceof Element) unwatchPortalNode(node);
+        });
+      }
+    });
+    bodyPortalObserver.observe(document.body, { childList: true });
     const handleResize = () => tabLists.forEach(scheduleIndicator);
     window.addEventListener("resize", handleResize, { passive: true });
     return () => {
+      bodyPortalObserver.disconnect();
+      portalSubtreeObservers.forEach((observer) => observer.disconnect());
+      portalSubtreeObservers.clear();
       tabListObserver.disconnect();
       tabAttrObserver.disconnect();
       pageResizeObserver.disconnect();
@@ -266,6 +323,7 @@ export default function AdminShell({ content }: AdminShellProps) {
         variant={isMobile ? "temporary" : "permanent"}
         open={isMobile ? sidebarOpen : true}
         onClose={() => setSidebarOpen(false)}
+        transitionDuration={shell.reduceMotion ? 0 : undefined}
         ModalProps={{
           keepMounted: false,
           disableScrollLock: true,
@@ -337,6 +395,10 @@ export default function AdminShell({ content }: AdminShellProps) {
             "&:hover": {
               color: "var(--md-sys-color-on-secondary-container)",
               bgcolor: "var(--md-sys-color-secondary-container)",
+            },
+            "&:focus-visible": {
+              outline: "2px solid var(--md-sys-color-primary)",
+              outlineOffset: 2,
             },
           }}
         >

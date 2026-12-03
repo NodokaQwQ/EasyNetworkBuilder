@@ -407,8 +407,9 @@ export function BillingTrendPanel({
                   <button
                     key={srv.uuid}
                     type="button"
+                    aria-pressed={!muted}
                     onClick={() => toggleServer(srv.uuid)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--gray-a5)] px-2.5 py-0.5 text-[11px] transition-opacity ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--gray-a5)] px-2.5 py-0.5 text-[11px] transition-[opacity,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] ${
                       muted ? "opacity-40" : "bg-[var(--gray-a2)] hover:bg-[var(--gray-a3)]"
                     }`}
                   >
@@ -543,25 +544,25 @@ export function BillingTrendPanel({
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-[34%]" aria-sort={sortKey === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-                          <button type="button" className="inline-flex items-center gap-1" title={t("common.sort")} onClick={() => toggleSort("name")}>
+                          <button type="button" className="inline-flex items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]" title={t("common.sort")} onClick={() => toggleSort("name")}>
                             {t("admin.nodeTable.name")}
                             {sortIcon("name")}
                           </button>
                         </TableHead>
                         <TableHead className="w-[22%] text-center" aria-sort={sortKey === "up" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-                          <button type="button" className="mx-auto inline-flex items-center justify-center gap-1" title={t("common.sort")} onClick={() => toggleSort("up")}>
+                          <button type="button" className="mx-auto inline-flex items-center justify-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]" title={t("common.sort")} onClick={() => toggleSort("up")}>
                             {t("admin_dashboard.upload")}
                             {sortIcon("up")}
                           </button>
                         </TableHead>
                         <TableHead className="w-[22%] text-center" aria-sort={sortKey === "down" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-                          <button type="button" className="mx-auto inline-flex items-center justify-center gap-1" title={t("common.sort")} onClick={() => toggleSort("down")}>
+                          <button type="button" className="mx-auto inline-flex items-center justify-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]" title={t("common.sort")} onClick={() => toggleSort("down")}>
                             {t("admin_dashboard.download")}
                             {sortIcon("down")}
                           </button>
                         </TableHead>
                         <TableHead className="w-[22%] text-center" aria-sort={sortKey === "billable" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-                          <button type="button" className="mx-auto inline-flex items-center justify-center gap-1" title={t("common.sort")} onClick={() => toggleSort("billable")}>
+                          <button type="button" className="mx-auto inline-flex items-center justify-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]" title={t("common.sort")} onClick={() => toggleSort("billable")}>
                             {t("admin_dashboard.billable")}
                             {sortIcon("billable")}
                           </button>

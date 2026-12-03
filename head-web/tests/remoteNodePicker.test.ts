@@ -148,8 +148,8 @@ test("keeps the terminal portal aligned with the dashboard visual language", () 
   assert.doesNotMatch(pickerSource, /minHeight: \{ xs: 0, sm: 204 \}/);
   assert.match(pickerSource, /bgcolor: "background.paper"/);
   assert.doesNotMatch(pickerSource, /bgcolor: selected \? "action.hover"/);
-  assert.match(pickerSource, /NODE_ONLINE/);
-  assert.match(pickerSource, /NODE_OFFLINE/);
+  assert.match(pickerSource, /"success\.main"/);
+  assert.match(pickerSource, /"error\.main"/);
   assert.doesNotMatch(pickerSource, /RemoteNodePicker\.css/);
   assert.match(pickerSource, /common\.tags/);
   assert.match(pickerSource, /<CustomTags tags=\{tag \|\| node\.tags/);

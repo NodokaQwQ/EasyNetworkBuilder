@@ -31,11 +31,11 @@ test("admin appearance chrome matches the header, not the brand accent", () => {
   assert.doesNotMatch(css, /lite-appearance-instant/);
   assert.match(
     chrome,
-    /Sun className="size-\[18px\] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0"/,
+    /<Sun[\s\S]*size-\[18px\] rotate-0 scale-100 dark:-rotate-90 dark:scale-0[\s\S]*reduceMotion \? "transition-none" : "transition-transform"/,
   );
   assert.match(
     chrome,
-    /Moon className="absolute size-\[18px\] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100"/,
+    /<Moon[\s\S]*absolute size-\[18px\] rotate-90 scale-0 dark:rotate-0 dark:scale-100[\s\S]*reduceMotion \? "transition-none" : "transition-transform"/,
   );
   assert.match(cards, /transition-\[border-color\]/);
   assert.doesNotMatch(cards, /km-admin-surface p-3 transition-colors/);

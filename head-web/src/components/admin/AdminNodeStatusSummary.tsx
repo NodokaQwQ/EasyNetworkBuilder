@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { useReduceMotionPreference } from "@/lib/api";
-import { LITE_BLUE, NODE_OFFLINE, NODE_ONLINE } from "@/theme/brand";
 
 export type AdminNodeStatusFilter = "all" | "online" | "offline";
 
@@ -27,19 +26,19 @@ export default function AdminNodeStatusSummary({
     {
       label: t("admin.nodeTable.allNodes", "全部节点"),
       count: total,
-      color: LITE_BLUE,
+      color: "var(--md-sys-color-primary)",
       filter: "all" as const,
     },
     {
       label: t("nodeCard.online", "在线"),
       count: available ? online : "--",
-      color: NODE_ONLINE,
+      color: "var(--ops-color-healthy)",
       filter: "online" as const,
     },
     {
       label: t("nodeCard.offline", "离线"),
       count: available ? offline : "--",
-      color: NODE_OFFLINE,
+      color: "var(--md-sys-color-error)",
       filter: "offline" as const,
     },
   ];
@@ -53,7 +52,8 @@ export default function AdminNodeStatusSummary({
         <motion.button
           key={filter}
           type="button"
-          className="relative isolate flex h-12 items-center justify-center gap-2 px-3 text-left transition-colors duration-150 hover:text-[var(--gray-12)] disabled:cursor-not-allowed disabled:opacity-60 md:min-w-24 md:px-3.5"
+          data-motion-tap="true"
+          className="relative isolate flex h-12 items-center justify-center gap-2 px-3 text-left transition-colors duration-150 hover:text-[var(--gray-12)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--md-sys-color-primary)] disabled:cursor-not-allowed disabled:opacity-60 md:min-w-24 md:px-3.5"
           aria-pressed={value === filter}
           disabled={filter !== "all" && !available}
           onClick={() => onValueChange(filter)}

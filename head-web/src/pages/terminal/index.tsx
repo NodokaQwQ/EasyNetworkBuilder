@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
 import Drawer from "@mui/material/Drawer";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
@@ -107,13 +108,24 @@ function SortableRemoteTab({
   return (
     <Box
       ref={setNodeRef}
-      component="button"
-      type="button"
+      component="div"
       className={`remote-rail-session${active ? " is-active" : ""}${isDragging ? " is-dragging" : ""}`}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       onClick={onActivate}
       {...attributes}
       {...listeners}
+      role="tab"
+      tabIndex={0}
+      aria-selected={active}
+      onKeyDown={(event) => {
+        if ((event.target as HTMLElement).closest("button")) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onActivate();
+          return;
+        }
+        listeners?.onKeyDown?.(event);
+      }}
     >
       <Box className="admin-node-country-flag" sx={{ flexShrink: 0, lineHeight: 0 }}>
         <Flag flag={flag || "UN"} width={28} height={21} />
@@ -130,6 +142,7 @@ function SortableRemoteTab({
         title={t("terminal.session.close_tab")}
         aria-label={t("terminal.session.close_tab")}
         onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation();
           onClose();
@@ -145,6 +158,7 @@ type RemoteAuthFieldsProps = {
   twoFaEnabled: boolean;
   passkeyAvailable?: boolean;
   authFailed: boolean;
+  submitting?: boolean;
   otpInput: string;
   passwordInput: string;
   otpError: string;
@@ -163,6 +177,7 @@ function RemoteAuthFields({
   twoFaEnabled,
   passkeyAvailable = false,
   authFailed,
+  submitting = false,
   otpInput,
   passwordInput,
   otpError,
@@ -177,6 +192,7 @@ function RemoteAuthFields({
   cancelAsText = false,
 }: RemoteAuthFieldsProps) {
   const { t } = useTranslation();
+  const submitDisabled = submitting || (twoFaEnabled ? !otpInput : !passwordInput);
   if (authFailed) {
     return (
       <Button variant="contained" fullWidth onClick={onRetry} sx={authPrimaryButtonSx}>
@@ -189,6 +205,7 @@ function RemoteAuthFields({
       component="form"
       onSubmit={(event) => {
         event.preventDefault();
+        if (submitDisabled) return;
         onSubmit();
       }}
     >
@@ -200,6 +217,7 @@ function RemoteAuthFields({
             inputMode="numeric"
             autoFocus
             autoComplete="one-time-code"
+            disabled={submitting}
             label={t("login.two_factor")}
             value={otpInput}
             error={Boolean(otpError)}
@@ -214,6 +232,7 @@ function RemoteAuthFields({
             type="password"
             autoFocus
             autoComplete="current-password"
+            disabled={submitting}
             label={t("login.password")}
             value={passwordInput}
             error={Boolean(otpError)}
@@ -227,19 +246,22 @@ function RemoteAuthFields({
           type="submit"
           variant="contained"
           fullWidth
-          disabled={twoFaEnabled ? !otpInput : !passwordInput}
-          sx={authPrimaryButtonSx}
+          disabled={submitDisabled}
+          sx={{ ...authPrimaryButtonSx, gap: 1 }}
         >
-          {submitLabel}
+          {submitting ? <CircularProgress size={16} color="inherit" /> : null}
+          {submitting ? t("common.loading") : submitLabel}
         </Button>
         {passkeyAvailable && onPasskey ? (
           <Button
             type="button"
             variant="outlined"
             fullWidth
+            disabled={submitting}
             onClick={onPasskey}
-            sx={{ minHeight: 52, color: "text.primary", borderColor: "divider" }}
+            sx={{ minHeight: 52, color: "text.primary", borderColor: "divider", gap: 1 }}
           >
+            {submitting ? <CircularProgress size={16} color="inherit" /> : null}
             {t("login.passkey", "使用通行密钥")}
           </Button>
         ) : null}
@@ -329,7 +351,9 @@ function TerminalWorkspaceInner() {
   const [otpInput, setOtpInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [otpError, setOtpError] = useState("");
+  const [authorizing, setAuthorizing] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
+  const authorizingRef = useRef(false);
   const initialized = useRef(false);
   const authorizationStarted = useRef(false);
   const grantRef = useRef("");
@@ -415,6 +439,9 @@ function TerminalWorkspaceInner() {
   }, []);
 
   const authorizeRemote = useCallback(async (credentials?: { password?: string; otp?: string; passkey?: boolean }) => {
+    if (authorizingRef.current) return;
+    authorizingRef.current = true;
+    setAuthorizing(true);
     setOtpError("");
     const password = credentials?.password || passwordInput;
     const otp = credentials?.otp || otpInput;
@@ -488,6 +515,8 @@ function TerminalWorkspaceInner() {
         setReauthOpen(true);
       }
     } finally {
+      authorizingRef.current = false;
+      setAuthorizing(false);
       setPasswordInput("");
       setOtpInput("");
     }
@@ -823,6 +852,7 @@ function TerminalWorkspaceInner() {
       twoFaEnabled={twoFaEnabled}
       passkeyAvailable={passkeyAvailable}
       authFailed={authFailed}
+      submitting={authorizing}
       otpInput={otpInput}
       passwordInput={passwordInput}
       otpError={otpError}
@@ -880,7 +910,7 @@ function TerminalWorkspaceInner() {
 
   const sessionList = (
     <DndContext sensors={tabSensors} collisionDetection={closestCenter} onDragEnd={reorderTabs}>
-      <Box className="remote-rail-sessions" aria-label={t("terminal.session.tabbar")}>
+      <Box className="remote-rail-sessions" role="tablist" aria-label={t("terminal.session.tabbar")}>
         <SortableContext items={tabs.map((tab) => tab.id)} strategy={verticalListSortingStrategy}>
           {tabs.map((tab, index) => {
             const node = nodeMap.get(tab.uuid);
@@ -1158,8 +1188,6 @@ function TerminalWorkspaceInner() {
                     height: "auto",
                     maxHeight: "calc(100dvh - var(--remote-header-h) - var(--remote-status-h))",
                     width: "min(864px, calc(100vw - 48px))",
-                    borderTopRightRadius: "12px",
-                    borderBottomRightRadius: "12px",
                   }
                 : {
                     top: "var(--remote-header-h)",
@@ -1167,8 +1195,6 @@ function TerminalWorkspaceInner() {
                     height: "auto",
                     maxHeight: "calc(100dvh - var(--remote-header-h) - var(--remote-status-h))",
                     width: "min(864px, calc(100vw - 48px))",
-                    borderTopLeftRadius: "12px",
-                    borderBottomLeftRadius: "12px",
                   },
           },
         }}

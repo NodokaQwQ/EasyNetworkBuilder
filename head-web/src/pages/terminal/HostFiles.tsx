@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Stack, TextField, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import type { HostCall } from "./workspaceTarget";
@@ -34,7 +34,19 @@ export default function HostFiles({ uuid, callHost, enabled }: { uuid: string; c
     <Alert severity="info">{t("hostctl.files_notice")}</Alert>
     {!enabled && <Alert severity="warning">{t("workspace_target.files_unavailable")}</Alert>}
     {error && <Alert severity="error">{error}</Alert>}{notice && <Alert severity="info">{notice}</Alert>}
-    <TextField size="small" label={t("hostctl.path")} value={path} onChange={e => setPath(e.target.value)} />
+    <TextField
+      size="small"
+      label={t("hostctl.path")}
+      value={path}
+      disabled={busy || !enabled}
+      onChange={e => setPath(e.target.value)}
+      onKeyDown={e => {
+        if (e.key === "Enter" && !busy && enabled) {
+          e.preventDefault();
+          void run(() => list(path));
+        }
+      }}
+    />
     <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
       <Button size="small" variant="contained" disabled={busy || !enabled} onClick={() => void run(() => list(path))}>{t("hostctl.list")}</Button>
       <Button size="small" variant="outlined" disabled={busy || !enabled} onClick={() => void run(async () => {
@@ -44,7 +56,7 @@ export default function HostFiles({ uuid, callHost, enabled }: { uuid: string; c
         const a = document.createElement("a"); a.href = url; a.download = result.name; a.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       })}>{t("hostctl.download")}</Button>
-      <Button size="small" variant="outlined" component="label" disabled={busy || !enabled}>{t("hostctl.upload")}<input hidden type="file" onChange={e => {
+      <Button size="small" variant="outlined" component="label" disabled={busy || !enabled}>{t("hostctl.upload")}<input hidden type="file" disabled={busy || !enabled} onChange={e => {
         const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
         void run(async () => {
           if (file.size > 8 * 1024 * 1024) throw Error(t("hostctl.files_notice"));
@@ -56,6 +68,7 @@ export default function HostFiles({ uuid, callHost, enabled }: { uuid: string; c
         });
       }} /></Button>
     </Stack>
+    {busy && <LinearProgress sx={{ borderRadius: 9999 }} />}
     <Typography variant="caption" color="text.secondary">{t("workspace_target.upload_path")}</Typography>
     <Box sx={{ borderRadius: "12px", border: entries.length ? "1px solid" : 0, borderColor: "divider", bgcolor: entries.length ? "var(--md-sys-color-surface-container-low)" : "transparent", p: entries.length ? 0.5 : 0 }}>{entries.map(entry => <Button key={entry.name} fullWidth disabled={busy || !enabled} startIcon={entry.directory ? <FolderIcon fontSize="small" /> : entry.symlink ? <LinkIcon fontSize="small" /> : <FileIcon fontSize="small" />} sx={{ justifyContent: "flex-start", textTransform: "none", borderRadius: "8px", overflowWrap: "anywhere" }} onClick={() => {
       const next = `${directory.replace(/\/$/, "")}/${entry.name}`;

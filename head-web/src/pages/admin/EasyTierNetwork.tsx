@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import { createRandomId } from "@/utils/randomId";
@@ -52,6 +52,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
   const grant = useRef("");
   const pageID = useRef(createRandomId());
   const [reauthorized, setReauthorized] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -62,7 +63,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
   useEffect(() => {
     let active = true;
     let refreshing = false;
-    const run = async () => { if (refreshing) return; refreshing = true; try { await refresh(); } catch (e) { if (active) setError(String(e)); } finally { refreshing = false; } };
+    const run = async () => { if (refreshing) return; refreshing = true; try { await refresh(); } catch (e) { if (active) setError(String(e)); } finally { refreshing = false; if (active) setLoading(false); } };
     void run();
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void run(); }, 5000);
     return () => { active = false; window.clearInterval(timer); const token = grant.current; if (token) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: token }), keepalive: true }); };
@@ -101,7 +102,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
   const running = jobs.some(j => j.status === "running");
   const blocked = busy || running;
   const dialogStyles = { pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { minHeight: 40 }, "& .MuiFormControlLabel-root": { mx: 0 } };
-  return <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderRadius: "16px", bgcolor: "var(--md-sys-color-surface-container-low)" }}><Stack spacing={2}>
+  return <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={2}>
     <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
       <HubIcon />
       <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700 }}>EasyTier 网络</Typography>
@@ -109,8 +110,14 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
       <Button variant="outlined" startIcon={<SettingsIcon />} disabled={blocked || !network} onClick={editNetwork}>{network?.name ? "网络配置 / 连接入口" : "手动创建 / 导入其他配置"}</Button>
       <Button variant="contained" startIcon={<AddIcon />} disabled={blocked || !network?.has_secret} onClick={() => editHost()}>添加服务器</Button>
     </Stack>
+    {blocked && <LinearProgress sx={{ borderRadius: "9999px" }} />}
     <Alert severity="info">仅管理一个网络。创建、导入不会修改已有 EasyTier；新服务器使用独立 SSH 管理地址。部署 EasyTier 与部署 ENB Node 分开进行。Docker 安装、防火墙放行、已有实例接管和 TOML 更新需在高级维护中单独预检确认。</Alert>
-    {network?.name ? <>
+    {loading && !network ? (
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", py: 0.5 }}>
+        <CircularProgress size={16} />
+        <Typography variant="body2" color="text.secondary">正在加载 EasyTier 网络配置…</Typography>
+      </Stack>
+    ) : network?.name ? <>
       <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
         <Typography sx={{ fontWeight: 600 }}>{network.name}</Typography>
         <Chip size="small" variant="outlined" className="enb-mono" label={network.cidr} />
@@ -125,7 +132,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
       {network.template_review_required && <Alert severity="warning">发现配置包含不支持的字段；请先在高级维护中核对并保存受支持模板，再补充密钥以启用部署。</Alert>}
     </> : <Typography color="text.secondary">{hasDiscoveredNetwork ? "已发现现有网络，尚未托管组网配置。无需重新导入即可使用下方设备与 Node 管理；托管时优先复用已发现配置，仅补全缺失项。" : "尚未托管组网配置；原有设备发现和 Node 功能不要求导入网络。"}</Typography>}
     {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
-    {hosts.map(h => <Paper key={h.id} variant="outlined" sx={{ p: 2, borderRadius: "12px", bgcolor: "background.paper" }}><Stack spacing={1.25}>
+    {hosts.map(h => <Paper key={h.id} variant="outlined" sx={{ p: 2, borderRadius: "12px", bgcolor: "var(--md-sys-color-surface-container-low)" }}><Stack spacing={1.25}>
       <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
         <Typography sx={{ fontWeight: 600 }}>{h.hostname}</Typography>
         <Chip size="small" variant="outlined" className="enb-mono" label={h.ipv4} />
@@ -139,13 +146,13 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
       <Typography variant="body2" color="text.secondary" className="enb-mono">可选监听：WS {h.ws_port || "关闭"} · WSS {h.wss_port || "关闭"} · QUIC {h.quic_port || "关闭"} · FakeTCP {h.faketcp_port || "关闭"}</Typography>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
         {h.state !== "configured" && <Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>更新 SSH 凭据（不修改实例）</Button>}
-        {h.state === "configured" ? <><Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>编辑 SSH / 实例配置</Button><Button size="small" variant="contained" disabled={blocked || !h.ssh.has_credentials} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>检查并部署 EasyTier</Button></> : <Button size="small" variant="outlined" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.verify", { host_id: h.id }); await refresh(); })}>重新验证（不重装）</Button>}
-        {h.state === "attempted" && <Button size="small" variant="contained" disabled={blocked} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>安全重试（仅目标无安装时）</Button>}
+        {h.state === "configured" ? <><Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>编辑 SSH / 实例配置</Button><Button size="small" variant="contained" color="inherit" disabled={blocked || !h.ssh.has_credentials} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>检查并部署 EasyTier</Button></> : <Button size="small" variant="outlined" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.verify", { host_id: h.id }); await refresh(); })}>重新验证（不重装）</Button>}
+        {h.state === "attempted" && <Button size="small" variant="contained" color="inherit" disabled={blocked} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>安全重试（仅目标无安装时）</Button>}
         {(h.state === "joined" || h.state === "seed_ready") && <>
           <Button size="small" variant="outlined" disabled={blocked || network?.observer_host_id === h.id} onClick={() => setSelection(h)}>用此服务器发现设备</Button>
-          <Button size="small" variant="contained" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.link", { host_id: h.id }); await onChanged(); setMessage("已关联原 SSH 管理地址。可在下方设备列表单独部署 ENB Node。"); })}>关联到下方 Node 管理</Button>
+          <Button size="small" variant="contained" color="inherit" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.link", { host_id: h.id }); await onChanged(); setMessage("已关联原 SSH 管理地址。可在下方设备列表单独部署 ENB Node。"); })}>关联到下方 Node 管理</Button>
         </>}
-        <Button size="small" variant="text" color="warning" disabled={blocked || !h.ssh.has_credentials} onClick={() => setForgetHost(h)}>忘记 SSH 凭据</Button>
+        <Button size="small" variant="text" color="warning" disabled={blocked || !h.ssh.has_credentials} onClick={() => { setError(""); setForgetHost(h); }}>忘记 SSH 凭据</Button>
       </Stack>
     </Stack></Paper>)}
     {jobs.map(j => <Alert key={j.id} severity={j.status === "succeeded" ? "success" : j.status === "running" ? "info" : "warning"}>{hosts.find(h => `host:${h.id}` === j.peer_id)?.hostname || j.peer_id} · {j.status} / {j.stage}{j.error && ` · ${j.error}`}</Alert>)}
@@ -154,7 +161,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
 
     <Dialog open={!!networkForm} onClose={() => !busy && setNetworkForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{detected ? "托管已发现网络 · 补全配置" : network?.name ? "单一网络配置" : "创建 / 导入 EasyTier 网络"}</DialogTitle>
-      <DialogContent><Stack spacing={2.5} sx={dialogStyles}>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={dialogStyles}>
         <Alert severity="warning">仅支持共享密钥组网；受支持的高级配置会保留为后续部署模板。此处网络身份与地址范围保存后不可替换；不轮换已有密钥，不修改已部署成员。连接入口变更仅用于后续部署。</Alert>
         {error && <Alert severity="error">{error}</Alert>}
         {detected && <>
@@ -174,7 +181,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
             {!detected && !network?.name && <>
             <TextField size="small" multiline minRows={4} label="可选：粘贴 EasyTier TOML" value={networkForm.config} onChange={e => setNetworkForm({ ...networkForm, config: e.target.value })} helperText={networkForm.advanced_template ? "保留 ACL、routes、IPv6 公网地址、VPN、SOCKS5、转发、安全模式及 41 项 flags；本机身份、地址和监听由规划覆盖，节点私钥不复制。netns / credential_file / 日志路径仍不支持。" : "只提取网络身份和 peer；本机名称、地址和监听不复用。含 ACL、路由、安全模式等高级配置将拒绝导入，不静默降级。"} />
             <FormControlLabel control={<Checkbox checked={networkForm.advanced_template} onChange={(_,v) => setNetworkForm({ ...networkForm, advanced_template: v })} />} label="高级模板导入：我理解 ACL／路由配置可能导致断网，并确认保留支持的高级段落" />
-            <Button variant="outlined" component="label">导入 TOML 文件<input hidden type="file" accept=".toml,text/plain" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (file.size > 65536) { setError("配置文件不能超过 64 KiB"); return; } void file.text().then(config => setNetworkForm(current => current ? { ...current, config } : null)).catch(e => setError(String(e))); }} /></Button>
+            <Button variant="outlined" component="label" disabled={busy}>导入 TOML 文件<input hidden disabled={busy} type="file" accept=".toml,text/plain" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (file.size > 65536) { setError("配置文件不能超过 64 KiB"); return; } void file.text().then(config => setNetworkForm(current => current ? { ...current, config } : null)).catch(e => setError(String(e))); }} /></Button>
             </>}
           </>}
           {detected && <FormControlLabel control={<Checkbox checked={enrollmentConfirmed} onChange={(_, v) => setEnrollmentConfirmed(v)} />} label="我已核对当前网络身份、地址范围及入口，确认登记托管；不改动现有实例" />}
@@ -185,7 +192,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
 
     <Dialog open={!!hostForm} onClose={() => !busy && setHostForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>添加 / 配置服务器</DialogTitle>
-      <DialogContent><Stack spacing={2.5} sx={dialogStyles}>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={dialogStyles}>
         <Alert severity="warning">目标必须是你拥有或获授权的服务器，Head 必须可直接 SSH 访问。独立核实主机指纹后才保存凭据；密码、私钥与 sudo 凭据加密保存且不回显。</Alert>
         {error && <Alert severity="error">{error}</Alert>}
         {hostForm && <>
@@ -205,7 +212,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
           <TextField size="small" select label="认证方式" value={hostForm.ssh.auth_type} onChange={e => sshField("auth_type", e.target.value)}><MenuItem value="key">私钥</MenuItem><MenuItem value="password">密码</MenuItem></TextField>
           {hostForm.ssh.auth_type === "key" ? <>
             <TextField size="small" type="password" autoComplete="new-password" label="SSH 私钥（编辑时留空保留）" value={hostForm.ssh.private_key} onChange={e => sshField("private_key", e.target.value)} />
-            <Button variant="outlined" component="label">从文件导入私钥<input hidden type="file" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (file.size > 65536) { setError("私钥不能超过 64 KiB"); return; } void file.text().then(v => sshField("private_key", v)).catch(e => setError(String(e))); }} /></Button>
+            <Button variant="outlined" component="label" disabled={busy}>从文件导入私钥<input hidden disabled={busy} type="file" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (file.size > 65536) { setError("私钥不能超过 64 KiB"); return; } void file.text().then(v => sshField("private_key", v)).catch(e => setError(String(e))); }} /></Button>
             <TextField size="small" type="password" autoComplete="new-password" label="私钥口令" value={hostForm.ssh.passphrase} onChange={e => sshField("passphrase", e.target.value)} />
           </> : <TextField size="small" type="password" autoComplete="new-password" label="SSH 密码（编辑时留空保留）" value={hostForm.ssh.password} onChange={e => sshField("password", e.target.value)} />}
           <FormControlLabel control={<Checkbox checked={hostForm.ssh.sudo} onChange={(_, v) => sshField("sudo", v)} />} label="通过 sudo 部署" />
@@ -217,21 +224,26 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
 
     <Dialog open={!!confirmation} onClose={() => !busy && setConfirmation(null)} maxWidth="sm" fullWidth>
       <DialogTitle>确认部署 EasyTier — {confirmation?.host.hostname}</DialogTitle>
-      <DialogContent><Stack spacing={2} sx={dialogStyles}>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={dialogStyles}>
         <Alert severity="warning">将在目标服务器创建 {confirmation?.check.directory} 并启动 host 网络容器，授予 NET_ADMIN 和 TUN 访问。不会接管已有 EasyTier，不修改 SSH、防火墙或默认路由；保留原 SSH 连接路径。安装失败保留现场，不自动覆盖重试。</Alert>
         <Typography className="enb-mono">虚拟 IPv4：{confirmation?.check.ipv4} · TCP/UDP {confirmation?.check.listen_port} · 本机 RPC {confirmation?.check.rpc_port}</Typography>
         <Typography className="enb-mono" sx={{ overflowWrap: "anywhere" }}>全部监听：{confirmation?.check.listeners?.join(" · ")}</Typography>
         <Typography variant="caption" className="enb-mono" sx={{ overflowWrap: "anywhere", color: "text.secondary" }}>{confirmation?.check.image}</Typography>
         {confirmation?.check.seed && <Alert severity="info">首个实例仅验证种子就绪。部署第二台设备前，需保存首台的可达连接入口；成员入网需实际虚拟地址连通验证。</Alert>}
-        {!reauthorized ? <>
-          <TextField size="small" type="password" autoComplete="current-password" label="面板管理员密码（二次认证）" value={password} onChange={e => setPassword(e.target.value)} />
-          <TextField size="small" autoComplete="one-time-code" label="两步验证码（如已启用）" value={otp} onChange={e => setOTP(e.target.value)} />
-          <Stack direction="row" spacing={1}><Button variant="contained" disabled={busy} onClick={() => void action(() => authorize())}>验证管理员身份</Button><Button variant="outlined" disabled={busy} onClick={() => void action(() => authorize(true))}>使用通行密钥</Button></Stack>
-        </> : <Alert severity="success">已完成管理员二次认证；站点需启用远程管理。</Alert>}
-        <FormControlLabel control={<Checkbox checked={confirmed} onChange={(_, v) => setConfirmed(v)} />} label="我确认目标、权限和网络变更风险，允许部署 EasyTier" />
+        {!reauthorized ? (
+          <Stack component="form" spacing={2} onSubmit={e => { e.preventDefault(); if (!busy) void action(() => authorize()); }}>
+            <TextField size="small" type="password" autoComplete="current-password" label="面板管理员密码（二次认证）" value={password} disabled={busy} onChange={e => setPassword(e.target.value)} />
+            <TextField size="small" autoComplete="one-time-code" label="两步验证码（如已启用）" value={otp} disabled={busy} onChange={e => setOTP(e.target.value)} />
+            <Stack direction="row" spacing={1}>
+              <Button type="submit" variant="contained" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>验证管理员身份</Button>
+              <Button variant="outlined" disabled={busy} onClick={() => void action(() => authorize(true))}>使用通行密钥</Button>
+            </Stack>
+          </Stack>
+        ) : <Alert severity="success">已完成管理员二次认证；站点需启用远程管理。</Alert>}
+        <FormControlLabel control={<Checkbox checked={confirmed} disabled={busy} onChange={(_, v) => setConfirmed(v)} />} label="我确认目标、权限和网络变更风险，允许部署 EasyTier" />
         {error && <Alert severity="error">{error}</Alert>}
       </Stack></DialogContent>
-      <DialogActions><Button disabled={busy} onClick={() => setConfirmation(null)}>取消</Button><Button variant="contained" disabled={busy || !confirmed || !reauthorized} onClick={() => confirmation && void action(async () => {
+      <DialogActions><Button disabled={busy} onClick={() => setConfirmation(null)}>取消</Button><Button variant="contained" disabled={busy || !confirmed || !reauthorized} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => confirmation && void action(async () => {
         const check = confirmation; setConfirmed(false);
         try { const result = await mutate("admin:virtualnet.network.deploy", { host_id: check.host.id, confirmation_token: check.check.confirmation_token, confirmed: true, grant: grant.current, page_id: pageID.current }); grant.current = result.next_grant || ""; setReauthorized(!!grant.current); setConfirmation(null); await refresh(); setMessage("EasyTier 部署任务已提交，请等待验证结果，不要重复安装。"); }
         catch (e) { setReauthorized(false); setConfirmation(null); await refresh(); throw e; }
@@ -241,12 +253,12 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
     <Dialog open={!!selection} onClose={() => !busy && setSelection(null)} maxWidth="sm" fullWidth>
       <DialogTitle>切换当前单一网络的发现来源</DialogTitle>
       <DialogContent><Stack spacing={2}><Alert severity="warning">此操作只切换设备列表的数据来源，不创建第二个网络。请确认所选来源属于当前网络；现有 Node 关联不会被覆盖。</Alert><Typography>{selection === "rpc" ? "原有 Head RPC" : selection?.hostname}</Typography>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
-      <DialogActions><Button disabled={busy} onClick={() => setSelection(null)}>取消</Button><Button variant="contained" disabled={busy} onClick={() => network && selection && void action(async () => { await mutate("admin:virtualnet.network.observe", { host_id: selection === "rpc" ? "" : selection.id, revision: network.revision, confirmed: true }); setSelection(null); await refresh(); await onChanged(); })}>确认切换</Button></DialogActions>
+      <DialogActions><Button disabled={busy} onClick={() => setSelection(null)}>取消</Button><Button variant="contained" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => network && selection && void action(async () => { await mutate("admin:virtualnet.network.observe", { host_id: selection === "rpc" ? "" : selection.id, revision: network.revision, confirmed: true }); setSelection(null); await refresh(); await onChanged(); })}>确认切换</Button></DialogActions>
     </Dialog>
     <Dialog open={!!forgetHost} onClose={() => !busy && setForgetHost(null)} maxWidth="sm" fullWidth>
       <DialogTitle>忘记 SSH 凭据 — {forgetHost?.hostname}</DialogTitle>
-      <DialogContent><Alert severity="warning">将清除这台服务器及已关联设备的 SSH 密码、私钥、sudo 凭据，并撤销宿主机授权。不会卸载 EasyTier 或 Node，不删除数据；若它是发现来源，设备发现将暂时不可用，直到重新配置凭据或切回原 RPC。</Alert></DialogContent>
-      <DialogActions><Button disabled={busy} onClick={() => setForgetHost(null)}>取消</Button><Button variant="contained" color="warning" disabled={busy} onClick={() => forgetHost && void action(async () => { await mutate("admin:virtualnet.network.host.forget", { host_id: forgetHost.id, confirmed: true }); setForgetHost(null); await refresh(); await onChanged(); })}>确认忘记凭据</Button></DialogActions>
+      <DialogContent><Stack spacing={2}><Alert severity="warning">将清除这台服务器及已关联设备的 SSH 密码、私钥、sudo 凭据，并撤销宿主机授权。不会卸载 EasyTier 或 Node，不删除数据；若它是发现来源，设备发现将暂时不可用，直到重新配置凭据或切回原 RPC。</Alert>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
+      <DialogActions><Button disabled={busy} onClick={() => setForgetHost(null)}>取消</Button><Button variant="contained" color="warning" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => forgetHost && void action(async () => { await mutate("admin:virtualnet.network.host.forget", { host_id: forgetHost.id, confirmed: true }); setForgetHost(null); await refresh(); await onChanged(); })}>确认忘记凭据</Button></DialogActions>
     </Dialog>
   </Stack></Paper>;
 }

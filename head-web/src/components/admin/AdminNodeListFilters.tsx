@@ -11,7 +11,6 @@ import AdminMultiSelect from "@/components/admin/AdminMultiSelect";
 import { Search } from "@/components/admin/muiIcons";
 import { ADMIN_LIST_FILTERS_BAR_SX, ADMIN_LIST_SEARCH_SX } from "@/components/admin/adminListLayout";
 import type { NodeDetail } from "@/contexts/NodeDetailsContext";
-import { NODE_OFFLINE, NODE_ONLINE } from "@/theme/brand";
 import { getRegionCode, getRegionDisplayName } from "@/utils/regionHelper";
 
 type RegionOption = {
@@ -155,7 +154,7 @@ export default function AdminNodeListFilters({
             {
               value: "online",
               label: t("nodeCard.online", "在线"),
-              dot: NODE_ONLINE,
+              dot: "var(--ops-color-healthy)",
               secondary: available
                 ? t("admin.nodeTable.filterCount", {
                     count: online,
@@ -167,7 +166,7 @@ export default function AdminNodeListFilters({
             {
               value: "offline",
               label: t("nodeCard.offline", "离线"),
-              dot: NODE_OFFLINE,
+              dot: "var(--md-sys-color-error)",
               secondary: available
                 ? t("admin.nodeTable.filterCount", {
                     count: offline,
@@ -241,7 +240,7 @@ export default function AdminNodeListFilters({
                     width: 8,
                     height: 8,
                     borderRadius: "50%",
-                    bgcolor: status === "online" ? NODE_ONLINE : NODE_OFFLINE,
+                    bgcolor: status === "online" ? "var(--ops-color-healthy)" : "var(--md-sys-color-error)",
                   }}
                 />
                 <span>

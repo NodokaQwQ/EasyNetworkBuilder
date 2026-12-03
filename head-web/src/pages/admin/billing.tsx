@@ -448,7 +448,7 @@ function TrendPanel({ overview, currency }: { overview: BillingOverview; currenc
     backgroundColor: "var(--chart-tooltip-bg)",
     borderColor: theme.palette.divider,
     color: theme.palette.text.primary,
-    boxShadow: theme.shadows[2],
+    boxShadow: "var(--md-sys-elevation-2)",
   };
   return (
     <Paper variant="outlined" sx={{ ...panelSx, width: "100%", height: "100%", display: "flex", flexDirection: "column" }}>

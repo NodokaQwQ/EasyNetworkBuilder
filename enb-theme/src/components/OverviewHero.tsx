@@ -26,10 +26,11 @@ export const OverviewHero: React.FC = () => {
   const { resolved } = useThemeMode();
   const chartUid = useId().replace(/:/g, "");
 
-  const uploadColor = chartSeriesColor(0, resolved); // Primary Indigo (#5845FF / #9D92FF)
-  const downloadColor = chartSeriesColor(3, resolved); // Emerald (#10B981 / #73F2BE)
-  const memColor = chartSeriesColor(4, resolved); // Violet (#8B5CF6 / #C4B5FD)
-  const diskColor = chartSeriesColor(6, resolved); // Tertiary Fuchsia (#D946EF / #F5A6FF)
+  const cpuColor = chartSeriesColor(0, resolved); // Series 1: Primary Indigo (#5845FF / #9D92FF)
+  const downloadColor = chartSeriesColor(0, resolved); // Inbound: Series 1 (#5845FF / #9D92FF)
+  const uploadColor = chartSeriesColor(1, resolved); // Outbound: Series 2 (#EC4899 / #FF9ED2)
+  const memColor = chartSeriesColor(2, resolved); // Series 3: Cyan (#06B6D4 / #6EE7F5)
+  const diskColor = chartSeriesColor(3, resolved); // Series 4: Emerald (#10B981 / #73F2BE)
 
   const summary = useMemo(() => {
     let onlineCount = 0;
@@ -471,7 +472,7 @@ export const OverviewHero: React.FC = () => {
                 <i
                   style={{
                     width: `${Math.min(100, summary.avgCpu)}%`,
-                    background: uploadColor,
+                    background: cpuColor,
                   }}
                 />
               </div>

@@ -209,6 +209,8 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
   const [renameEntry, setRenameEntry] = useState<FileEntry | null>(null);
   const [renameName, setRenameName] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const [transferLabel, setTransferLabel] = useState("");
   const [uploading, setUploading] = useState(false);
   const [dropActive, setDropActive] = useState(false);
@@ -226,6 +228,9 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
   const selectionDrag = useRef<SelectionDragState | null>(null);
   const suppressClick = useRef(false);
   const uploadCancelled = useRef(false);
+  const uploadingRef = useRef(false);
+  const submittingRef = useRef(false);
+  const pastingRef = useRef(false);
   const activeUploadId = useRef("");
   const fastTransfer = useRef(false);
 
@@ -489,7 +494,9 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
   };
 
   const pasteCopied = async () => {
-    if (!copiedEntries.length || !currentPath) return;
+    if (!connected || pastingRef.current || !copiedEntries.length || !currentPath) return;
+    pastingRef.current = true;
+    setPasting(true);
     setContextMenu(null);
     const reservedNames = new Set(entries.map((entry) => entry.name.toLocaleLowerCase()));
     let copied = 0;
@@ -511,12 +518,16 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
       if (copied > 0) await load();
       toast.error(error instanceof Error ? error.message : t("terminal.files.paste_failed"));
     } finally {
+      pastingRef.current = false;
+      setPasting(false);
       setTransferLabel("");
     }
   };
 
   const createEntry = async () => {
-    if (!createKind || !createName.trim()) return;
+    if (!connected || submittingRef.current || !createKind || !createName.trim()) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
       await request(createKind === "folder" ? "file.mkdir" : "file.create", {
         path: joinRemotePath(currentPath, createName.trim(), separator),
@@ -527,11 +538,16 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
       toast.success(createKind === "folder" ? t("terminal.files.created_folder") : t("terminal.files.created_file"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("terminal.files.create_failed"));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
   const rename = async () => {
-    if (!renameEntry || !renameName.trim()) return;
+    if (!connected || submittingRef.current || !renameEntry || !renameName.trim()) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
       await request("file.rename", {
         path: renameEntry.path,
@@ -542,10 +558,16 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
       toast.success(t("terminal.files.rename_done"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("terminal.files.rename_failed"));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
   const removeSelected = async () => {
+    if (!connected || submittingRef.current || actionableEntries.length === 0) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
       for (const entry of actionableEntries) {
         await request("file.delete", { path: entry.path, recursive: entry.directory });
@@ -555,11 +577,15 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
       toast.success(t("terminal.files.delete_done"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("terminal.files.delete_failed"));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
   const downloadSelected = () => {
     setContextMenu(null);
+    if (!connected) return;
     for (const entry of actionableEntries.filter((item) => !item.directory && !item.symlink)) {
       const id = createRandomId();
       if (!send({
@@ -640,7 +666,8 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
   };
 
   const uploadFiles = async (files: File[], allowOverwrite: boolean) => {
-    if (!files.length) return;
+    if (!files.length || uploadingRef.current) return;
+    uploadingRef.current = true;
     uploadCancelled.current = false;
     setUploading(true);
     try {
@@ -704,6 +731,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
     } finally {
       activeUploadId.current = "";
       uploadCancelled.current = false;
+      uploadingRef.current = false;
       setUploading(false);
       setTransferLabel("");
       if (inputRef.current) inputRef.current.value = "";
@@ -712,7 +740,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
   };
 
   const queueUpload = (files: File[]) => {
-    if (!connected || !currentPath || !files.length) return;
+    if (!connected || uploading || uploadingRef.current || !currentPath || !files.length) return;
     const existing = new Set(entries.map((entry) => entry.name.toLocaleLowerCase()));
     const hasConflict = files.some((file) => existing.has(file.name.toLocaleLowerCase()));
     if (hasConflict && !overwrite) {
@@ -745,7 +773,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
     event.preventDefault();
     dragDepth.current = 0;
     setDropActive(false);
-    if (!connected) return;
+    if (!connected || uploading || uploadingRef.current) return;
     if (hasDraggedDirectory(event.dataTransfer.items)) {
       toast.error(t("terminal.files.folder_unsupported"));
       return;
@@ -847,7 +875,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
-        event.dataTransfer.dropEffect = connected ? "copy" : "none";
+        event.dataTransfer.dropEffect = connected && !uploading ? "copy" : "none";
       }}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -860,7 +888,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
             {connected ? t("terminal.files.connected") : t("terminal.files.not_connected")}
           </span>
         </div>
-        <IconButton size="small" title={t("terminal.files.refresh")} onClick={() => void load()} disabled={!connected || loading}>
+        <IconButton size="small" title={t("terminal.files.refresh")} aria-label={t("terminal.files.refresh")} onClick={() => void load()} disabled={!connected || loading}>
           <RefreshCw size={15} className={loading ? "remote-spin" : ""} />
         </IconButton>
       </div>
@@ -871,7 +899,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
           className="remote-file-up"
           title={t("terminal.files.parent")}
           aria-label={t("terminal.files.parent")}
-          disabled={!parentPath}
+          disabled={!connected || !parentPath || loading}
           onClick={() => void load(parentPath)}
         >
           <ArrowUp size={16} />
@@ -884,6 +912,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
               if (event.target.value) void load(event.target.value);
             }}
             title={t("terminal.files.roots")}
+            aria-label={t("terminal.files.roots")}
           >
             {selectedRoot === "" && (
               <option value="" disabled>
@@ -908,12 +937,12 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
       </div>
 
       <div className="remote-file-toolbar">
-        <input ref={inputRef} type="file" multiple hidden onChange={(event) => queueUpload(Array.from(event.target.files || []))} />
+        <input ref={inputRef} type="file" multiple hidden disabled={!connected || uploading} onChange={(event) => queueUpload(Array.from(event.target.files || []))} />
         <Button
           className="remote-file-upload"
           variant="contained"
           disableElevation
-          disabled={!connected}
+          disabled={!connected || uploading}
           onClick={() => inputRef.current?.click()}
         >
           <Upload size={14} />
@@ -934,17 +963,17 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
           onClose={() => setNewMenuAnchor(null)}
           {...getAdminMenuProps()}
         >
-          <MenuItem onClick={() => { setNewMenuAnchor(null); setCreateKind("file"); }}><FilePlus2 size={14} />{t("terminal.files.new_file")}</MenuItem>
-          <MenuItem onClick={() => { setNewMenuAnchor(null); setCreateKind("folder"); }}><FolderPlus size={14} />{t("terminal.files.new_folder")}</MenuItem>
+          <MenuItem onClick={() => { setNewMenuAnchor(null); setCreateName(""); setCreateKind("file"); }}><FilePlus2 size={14} />{t("terminal.files.new_file")}</MenuItem>
+          <MenuItem onClick={() => { setNewMenuAnchor(null); setCreateName(""); setCreateKind("folder"); }}><FolderPlus size={14} />{t("terminal.files.new_folder")}</MenuItem>
         </Menu>
-        <IconButton size="small" title={t("terminal.files.download")} disabled={!actionableEntries.some((entry) => !entry.directory && !entry.symlink)} onClick={downloadSelected}><Download size={14} /></IconButton>
-        <IconButton size="small" title={t("terminal.files.rename")} disabled={actionableEntries.length !== 1} onClick={() => {
+        <IconButton size="small" title={t("terminal.files.download")} aria-label={t("terminal.files.download")} disabled={!connected || loading || !actionableEntries.some((entry) => !entry.directory && !entry.symlink)} onClick={downloadSelected}><Download size={14} /></IconButton>
+        <IconButton size="small" title={t("terminal.files.rename")} aria-label={t("terminal.files.rename")} disabled={!connected || loading || actionableEntries.length !== 1} onClick={() => {
           const entry = actionableEntries[0];
           if (entry) { setRenameEntry(entry); setRenameName(entry.name); }
         }}><Pencil size={14} /></IconButton>
-        <IconButton size="small" color="error" title={t("common.delete")} disabled={actionableEntries.length === 0} onClick={() => setDeleteOpen(true)}><Trash2 size={14} /></IconButton>
+        <IconButton size="small" color="error" title={t("common.delete")} aria-label={t("common.delete")} disabled={!connected || loading || actionableEntries.length === 0} onClick={() => setDeleteOpen(true)}><Trash2 size={14} /></IconButton>
         <span className="remote-file-toolbar-spacer" />
-        <IconButton size="small" title={t("terminal.session.more")} onClick={(event) => setMoreMenuAnchor(event.currentTarget)}>
+        <IconButton size="small" title={t("terminal.session.more")} aria-label={t("terminal.session.more")} onClick={(event) => setMoreMenuAnchor(event.currentTarget)}>
           <MoreHorizontal size={16} />
         </IconButton>
         <Menu
@@ -953,10 +982,10 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
           onClose={() => setMoreMenuAnchor(null)}
           {...getAdminMenuProps()}
         >
-          <MenuItem disabled={!connected} onClick={() => { setMoreMenuAnchor(null); setCreateKind("file"); }}>{t("terminal.files.new_file")}</MenuItem>
-          <MenuItem disabled={!connected} onClick={() => { setMoreMenuAnchor(null); setCreateKind("folder"); }}>{t("terminal.files.new_folder")}</MenuItem>
+          <MenuItem disabled={!connected} onClick={() => { setMoreMenuAnchor(null); setCreateName(""); setCreateKind("file"); }}>{t("terminal.files.new_file")}</MenuItem>
+          <MenuItem disabled={!connected} onClick={() => { setMoreMenuAnchor(null); setCreateName(""); setCreateKind("folder"); }}>{t("terminal.files.new_folder")}</MenuItem>
           <MenuItem disabled={actionableEntries.length === 0} onClick={() => { setMoreMenuAnchor(null); copySelected(); }}>{t("common.copy")}</MenuItem>
-          <MenuItem disabled={!connected || !currentPath || copiedEntries.length === 0} onClick={() => { setMoreMenuAnchor(null); void pasteCopied(); }}>{t("terminal.session.paste")}</MenuItem>
+          <MenuItem disabled={!connected || pasting || !currentPath || copiedEntries.length === 0} onClick={() => { setMoreMenuAnchor(null); void pasteCopied(); }}>{t("terminal.session.paste")}</MenuItem>
         </Menu>
       </div>
 
@@ -981,7 +1010,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
         </div>
       )}
 
-      {dropActive && connected && (
+      {dropActive && connected && !uploading && (
         <div className="remote-file-drop-overlay" aria-hidden="true">
           <Upload size={24} />
           <strong>{t("terminal.files.drop_to_upload")}</strong>
@@ -1031,6 +1060,12 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
                 onClick={(event) => handleEntryClick(entry, event)}
                 onContextMenu={(event) => showContextMenu(event, entry)}
                 onKeyDown={(event) => {
+                  if ((event.target as HTMLElement).closest("input, button")) return;
+                  if (event.key === " ") {
+                    event.preventDefault();
+                    toggleSelected(entry);
+                    return;
+                  }
                   if (entry.directory && event.key === "Enter") {
                     event.preventDefault();
                     void load(entry.path);
@@ -1091,7 +1126,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
           <button type="button" role="menuitem" disabled={actionableEntries.length === 0} onClick={copySelected}>
             <Copy size={15} />{t("common.copy")}
           </button>
-          <button type="button" role="menuitem" disabled={!connected || !currentPath || copiedEntries.length === 0} onClick={() => void pasteCopied()}>
+          <button type="button" role="menuitem" disabled={!connected || pasting || !currentPath || copiedEntries.length === 0} onClick={() => void pasteCopied()}>
             <ClipboardPaste size={15} />{t("terminal.session.paste")}
           </button>
           <button
@@ -1117,36 +1152,36 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
         </div>
       )}
 
-      <Dialog open={createKind !== null} onClose={() => setCreateKind(null)} {...remoteConfirmDialogProps}>
+      <Dialog open={createKind !== null} onClose={() => !submitting && setCreateKind(null)} {...remoteConfirmDialogProps}>
         <DialogTitle>{createKind === "folder" ? t("terminal.files.new_folder") : t("terminal.files.new_file")}</DialogTitle>
         <DialogContent>
-          <TextField autoFocus fullWidth value={createName} onChange={(event) => setCreateName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void createEntry()} />
+          <TextField autoFocus fullWidth disabled={submitting} value={createName} onChange={(event) => setCreateName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void createEntry()} />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCreateKind(null)}>{t("common.cancel")}</Button>
-          <Button variant="contained" onClick={() => void createEntry()}>{t("terminal.files.create")}</Button>
+          <Button disabled={submitting} onClick={() => setCreateKind(null)}>{t("common.cancel")}</Button>
+          <Button variant="contained" disabled={submitting || !createName.trim()} onClick={() => void createEntry()}>{t("terminal.files.create")}</Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={renameEntry !== null} onClose={() => setRenameEntry(null)} {...remoteConfirmDialogProps}>
+      <Dialog open={renameEntry !== null} onClose={() => !submitting && setRenameEntry(null)} {...remoteConfirmDialogProps}>
         <DialogTitle>{t("terminal.files.rename")}</DialogTitle>
         <DialogContent>
-          <TextField autoFocus fullWidth value={renameName} onChange={(event) => setRenameName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void rename()} />
+          <TextField autoFocus fullWidth disabled={submitting} value={renameName} onChange={(event) => setRenameName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void rename()} />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRenameEntry(null)}>{t("common.cancel")}</Button>
-          <Button variant="contained" onClick={() => void rename()}>{t("common.save")}</Button>
+          <Button disabled={submitting} onClick={() => setRenameEntry(null)}>{t("common.cancel")}</Button>
+          <Button variant="contained" disabled={submitting || !renameName.trim()} onClick={() => void rename()}>{t("common.save")}</Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} {...remoteConfirmDialogProps}>
+      <Dialog open={deleteOpen} onClose={() => !submitting && setDeleteOpen(false)} {...remoteConfirmDialogProps}>
         <DialogTitle>{t("terminal.files.delete_confirm")}</DialogTitle>
         <DialogContent>
           <DialogContentText>{t("terminal.files.delete_count", { count: actionableEntries.length })}</DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteOpen(false)}>{t("common.cancel")}</Button>
-          <Button color="error" variant="contained" onClick={() => void removeSelected()}>{t("common.delete")}</Button>
+          <Button disabled={submitting} onClick={() => setDeleteOpen(false)}>{t("common.cancel")}</Button>
+          <Button color="error" variant="contained" disabled={submitting} onClick={() => void removeSelected()}>{t("common.delete")}</Button>
         </DialogActions>
       </Dialog>
 
@@ -1157,7 +1192,7 @@ const FileManager = forwardRef<FileManagerHandle, Props>(({ send, sendBinary, co
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPendingOverwriteFiles(null)}>{t("common.cancel")}</Button>
-          <Button variant="contained" onClick={() => {
+          <Button variant="contained" disabled={uploading} onClick={() => {
             const files = pendingOverwriteFiles || [];
             setPendingOverwriteFiles(null);
             void uploadFiles(files, true);

@@ -2017,7 +2017,7 @@
     "delivery_sent": "送信済み",
     "delivery_sent_hint": "ノードからの適用結果を待っています。",
     "description": "ノードユーザー、プラン、証明書、購読を割り当てます。",
-    "diag_core_help": "Lite-Plus-agent に同梱",
+    "diag_core_help": "ENB Node の最新報告",
     "diag_failed": "失敗",
     "diag_failed_help": "ノードが適用できなかったコマンドです。",
     "diag_pending": "配信待ち",

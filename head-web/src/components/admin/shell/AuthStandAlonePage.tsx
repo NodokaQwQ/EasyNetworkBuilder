@@ -108,9 +108,20 @@ function AuthToolbar() {
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Box
             component="img"
+            width={compact ? 32 : 38}
+            height={compact ? 32 : 38}
             src={getAppAssetUrl("assets/logo.png?v=enb-icon-5845ff")}
             alt=""
-            sx={{ width: compact ? 32 : 38, height: compact ? 32 : 38, objectFit: "contain" }}
+            sx={{
+              width: compact ? 32 : 38,
+              height: compact ? 32 : 38,
+              minWidth: compact ? 32 : 38,
+              minHeight: compact ? 32 : 38,
+              aspectRatio: "1 / 1",
+              flexShrink: 0,
+              display: "block",
+              objectFit: "contain",
+            }}
           />
           <LiteBrand size={compact ? "sm" : "md"} />
         </Stack>
@@ -185,18 +196,13 @@ export default function AuthStandAlonePage({
       >
         <Card
           data-testid={cardTestId}
-          sx={(theme) => {
-            const dark = theme.palette.mode === "dark";
-            return {
-              width: "100%",
-              maxWidth: 484,
-              borderRadius: "28px",
-              border: dark ? "1px solid #434059" : "1px solid #C5C3D5",
-              bgcolor: dark ? "#1F1E29" : "#FFFFFF",
-              boxShadow: dark
-                ? "0 4px 8px 3px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.36)"
-                : "0 4px 8px 3px rgba(26, 25, 36, 0.06), 0 1px 3px rgba(26, 25, 36, 0.08)",
-            };
+          sx={{
+            width: "100%",
+            maxWidth: 484,
+            borderRadius: "28px",
+            border: "1px solid var(--md-sys-color-outline-variant)",
+            bgcolor: "background.paper",
+            boxShadow: "var(--md-sys-elevation-3)",
           }}
         >
           <CardContent sx={{ p: { xs: 2.5, sm: 5.5 }, "&:last-child": { pb: { xs: 2.5, sm: 5.5 } } }}>

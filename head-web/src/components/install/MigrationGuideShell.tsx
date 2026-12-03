@@ -74,9 +74,20 @@ export default function MigrationGuideShell({
           <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
             <Box
               component="img"
+              width={34}
+              height={34}
               src={getAppAssetUrl("assets/logo.png?v=enb-icon-5845ff")}
               alt={LITE_NAME}
-              sx={{ width: 34, height: 34, objectFit: "contain" }}
+              sx={{
+                width: 34,
+                height: 34,
+                minWidth: 34,
+                minHeight: 34,
+                aspectRatio: "1 / 1",
+                flexShrink: 0,
+                display: "block",
+                objectFit: "contain",
+              }}
             />
             <Typography
               component="span"

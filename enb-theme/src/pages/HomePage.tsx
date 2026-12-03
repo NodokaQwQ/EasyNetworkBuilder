@@ -58,6 +58,7 @@ export const HomePage: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [sortOpen, setSortOpen] = useState<boolean>(false);
   const sortRef = useRef<HTMLDivElement>(null);
+  const sortBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -65,9 +66,20 @@ export const HomePage: React.FC = () => {
         setSortOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && sortOpen) {
+        e.preventDefault();
+        setSortOpen(false);
+        sortBtnRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [sortOpen]);
 
   const groups = useMemo(() => {
     const set = new Set<string>();
@@ -217,8 +229,11 @@ export const HomePage: React.FC = () => {
           {/* Sort Dropdown */}
           <div className="enb-menu-wrap" ref={sortRef}>
             <button
+              ref={sortBtnRef}
               type="button"
               className="enb-btn enb-btn-outlined"
+              aria-haspopup="menu"
+              aria-expanded={sortOpen}
               onClick={() => setSortOpen((v) => !v)}
             >
               <IconSort size={14} />
@@ -230,11 +245,13 @@ export const HomePage: React.FC = () => {
                   <button
                     key={key}
                     type="button"
-                    role="menuitem"
+                    role="menuitemradio"
+                    aria-checked={sortBy === key}
                     className={`enb-menu-item ${sortBy === key ? "is-active" : ""}`}
                     onClick={() => {
                       setSortBy(key);
                       setSortOpen(false);
+                      sortBtnRef.current?.focus();
                     }}
                   >
                     <span>{t(labelKey)}</span>
@@ -249,20 +266,22 @@ export const HomePage: React.FC = () => {
           <div className="enb-segmented" role="group">
             <button
               type="button"
+              aria-pressed={viewMode === "grid"}
               className={viewMode === "grid" ? "is-active" : ""}
               onClick={() => setViewMode("grid")}
               title={t("viewGrid")}
             >
-              <IconGrid size={14} />
+              <IconGrid size={14} filled={viewMode === "grid"} />
               <span>{t("viewGrid")}</span>
             </button>
             <button
               type="button"
+              aria-pressed={viewMode === "table"}
               className={viewMode === "table" ? "is-active" : ""}
               onClick={() => setViewMode("table")}
               title={t("viewTable")}
             >
-              <IconList size={14} />
+              <IconList size={14} filled={viewMode === "table"} />
               <span>{t("viewTable")}</span>
             </button>
           </div>
@@ -358,7 +377,15 @@ export const HomePage: React.FC = () => {
                 return (
                   <tr
                     key={node.uuid}
+                    role="link"
+                    tabIndex={0}
                     onClick={() => navigate(`/server/${encodeURIComponent(node.uuid)}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        navigate(`/server/${encodeURIComponent(node.uuid)}`);
+                      }
+                    }}
                   >
                     <td>
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

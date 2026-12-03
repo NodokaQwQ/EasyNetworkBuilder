@@ -2017,7 +2017,7 @@
     "delivery_sent": "已发送",
     "delivery_sent_hint": "等待節點返回套用结果。",
     "description": "分配節點使用者、方案、憑證和訂閱。",
-    "diag_core_help": "Lite-Plus-agent 內嵌",
+    "diag_core_help": "ENB Node 最近回報",
     "diag_failed": "失敗",
     "diag_failed_help": "最近一次下发失敗的命令",
     "diag_pending": "待下发",

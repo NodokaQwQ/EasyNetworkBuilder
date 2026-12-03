@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField as MuiTextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField as MuiTextField, Typography } from "@mui/material";
 import type { TextFieldProps } from "@mui/material/TextField";
 import { useTranslation } from "react-i18next";
 import AdminPageTitle, { AdminSectionTitle } from "@/components/admin/AdminPageTitle";
@@ -33,10 +33,13 @@ export default function VirtualNetwork() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
   const [verified, setVerified] = useState(false);
   const [confirm, setConfirm] = useState<Peer | null>(null);
+  const [forgetConfirm, setForgetConfirm] = useState<Peer | null>(null);
   const [installationCheck, setInstallationCheck] = useState<InstallationCheck | null>(null);
   const [overwriteConfirmed, setOverwriteConfirmed] = useState(false);
   const [lifecycleConfirm,setLifecycleConfirm] = useState<{peer:Peer;action:"pause"|"resume";check:InstallationCheck}|null>(null);
@@ -59,7 +62,14 @@ export default function VirtualNetwork() {
     else setSettings(undefined);
     if (p.status === "rejected" || j.status === "rejected" || s.status === "rejected") throw Error(t("virtualnet.load_failed"));
   }, [call, t]);
-  useEffect(() => { void refresh().catch(e => setError(String(e))); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    void refresh()
+      .catch(e => { if (active) setError(String(e)); })
+      .finally(() => { if (active) { setLoading(false); setLoaded(true); } });
+    return () => { active = false; };
+  }, [refresh]);
   // Admin routes can stay mounted while visiting Servers. Refresh lightweight
   // associations on return, not the EasyTier CLI on every focus/poll.
   const refreshAssociations = useCallback(async () => {
@@ -118,7 +128,7 @@ export default function VirtualNetwork() {
     <EasyTierNetwork onChanged={refresh} hasDiscoveredNetwork={!!discovery?.peers.length} />
     <Alert severity="info">已发现设备可直接配置 SSH 和部署 Node，无需导入网络。需要托管组网时，可在上方复用当前发现配置并补全缺失信息；不会自动接管或修改已有 EasyTier。</Alert>
     <Alert severity="info">{t("virtualnet.deletion_notice")}</Alert>
-    {!settings && <Alert severity="warning">{t("virtualnet.load_failed")}</Alert>}
+    {loaded && !settings && <Alert severity="warning">{t("virtualnet.load_failed")}</Alert>}
     {settings && !settings.control_url && <Alert severity="warning" action={<Button color="inherit" onClick={() => setSettingsForm({ ...settings })}>{t("virtualnet.deployment_settings")}</Button>}>{t("virtualnet.control_missing")}</Alert>}
     {error && <Alert severity="error">{error}</Alert>}
     {message && <Alert severity="success">{message}</Alert>}
@@ -129,11 +139,28 @@ export default function VirtualNetwork() {
         {discovery && <Chip size="small" variant="outlined" className="enb-mono" label={`RPC: ${discovery.rpc} · ${t("virtualnet.instance")}: ${discovery.instance || t("virtualnet.default_instance")}`} />}
       </Stack>
     )}
-    <Paper variant="outlined" sx={{ overflowX: "auto", borderRadius: "16px", bgcolor: "var(--md-sys-color-surface-container-low)" }}><Table size="small">
-      <TableHead sx={{ bgcolor: "var(--md-sys-color-surface-container)" }}><TableRow>{["device", "addresses", "route", "version", "ssh", "actions"].map(k => <TableCell key={k} sx={{ fontWeight: 600 }}>{t(`virtualnet.${k}`)}</TableCell>)}</TableRow></TableHead>
-      <TableBody>{discovery?.peers.map(peer => {
+    <Paper variant="outlined" sx={{ overflowX: "auto", borderRadius: "16px", bgcolor: "background.paper" }}><Table size="small">
+      <TableHead sx={{ bgcolor: "var(--md-sys-color-surface-container-low)" }}><TableRow>{["device", "addresses", "route", "version", "ssh", "actions"].map(k => <TableCell key={k} sx={{ fontWeight: 600 }}>{t(`virtualnet.${k}`)}</TableCell>)}</TableRow></TableHead>
+      <TableBody>{loading && !discovery?.peers.length ? (
+        <TableRow>
+          <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
+              <CircularProgress size={16} />
+              <Typography variant="body2" color="text.secondary">{t("common.loading")}</Typography>
+            </Stack>
+          </TableCell>
+        </TableRow>
+      ) : !discovery?.peers.length ? (
+        <TableRow>
+          <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
+            <Typography variant="body2" color="text.secondary">
+              {discoverError ? t("virtualnet.load_failed") : "暂未发现虚拟网络设备。"}
+            </Typography>
+          </TableCell>
+        </TableRow>
+      ) : discovery.peers.map(peer => {
         const profile = profiles.find(p => p.peer_id === peer.id);
-        return <TableRow key={peer.id}>
+        return <TableRow key={peer.id} hover>
           <TableCell>{peer.hostname || peer.id}{peer.local && ` (${t("virtualnet.local")})`}<Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>{peer.id}</Typography></TableCell>
           <TableCell className="enb-mono">{peer.ipv4 || "—"}<br />{peer.ipv6 || "—"}</TableCell>
           <TableCell className="enb-mono">{peer.local ? "—" : `${peer.hops} hop · ${peer.latency_ms} ms`}</TableCell>
@@ -148,16 +175,16 @@ export default function VirtualNetwork() {
             <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials} onClick={() => void action(() => inspectLifecycle(peer,"pause"))}>{t("virtualnet.pause")}</Button>
             <Button size="small" variant="text" disabled={busy || !profile?.has_credentials || !profile.node_uuid} onClick={() => void action(() => inspectLifecycle(peer,"resume"))}>{t("virtualnet.resume")}</Button>
             {profile?.paused && <Button size="small" variant="outlined" color="error" disabled={busy || !profile.has_credentials || !settings?.control_url} onClick={()=>void action(()=>inspectDeployment(peer,true))}>{t("virtualnet.force_deploy")}</Button>}
-            <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials} onClick={() => void action(async () => { await call("admin:virtualnet.delete", { peer_id: peer.id }); await refresh(); })}>{t("virtualnet.forget")}</Button>
+            <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials} onClick={() => { setError(""); setForgetConfirm(peer); }}>{t("virtualnet.forget")}</Button>
           </Stack>}</TableCell>
         </TableRow>;
       })}</TableBody>
     </Table></Paper>
     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
-    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "var(--md-sys-color-surface-container-low)" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={job.status} /><Typography variant="body2" color="text.secondary">{job.stage}</Typography></Stack>{job.error && <Alert severity="warning">{job.error}</Alert>}</Stack></Paper>)}
+    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={job.status} /><Typography variant="body2" color="text.secondary">{job.stage}</Typography></Stack>{job.error && <Alert severity="warning">{job.error}</Alert>}</Stack></Paper>)}
     <Dialog className="enb-virtualnet-ssh-dialog" open={!!form} onClose={() => !busy && setForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{t("virtualnet.configure")}</DialogTitle>
-      <DialogContent><Stack spacing={2.5} sx={{ pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { height: 40, minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0, mt: 0.75 }, "& .MuiFormControlLabel-root": { mx: 0, alignItems: "flex-start" }, "& .MuiFormControlLabel-label": { pt: 1, overflowWrap: "anywhere" } }}>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={{ pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { height: 40, minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0, mt: 0.75 }, "& .MuiFormControlLabel-root": { mx: 0, alignItems: "flex-start" }, "& .MuiFormControlLabel-label": { pt: 1, overflowWrap: "anywhere" } }}>
         <Alert severity="info">{t("virtualnet.credentials_notice")}</Alert>
         {error && <Alert severity="error">{error}</Alert>}
         {form && <>
@@ -172,7 +199,7 @@ export default function VirtualNetwork() {
           <TextField select label={t("virtualnet.auth")} value={form.auth_type} onChange={e => field("auth_type", e.target.value)}><MenuItem value="key">{t("virtualnet.key")}</MenuItem><MenuItem value="password">{t("virtualnet.password")}</MenuItem></TextField>
           {form.auth_type === "key" ? <>
             <TextField label={t("virtualnet.key")} type="password" value={form.private_key} onChange={e => field("private_key", e.target.value)} autoComplete="new-password" helperText={t("virtualnet.key_hint")} />
-            <Button variant="outlined" component="label">{t("virtualnet.import_key")}<input hidden type="file" onChange={e => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 65536) { setError(t("virtualnet.key_too_large")); return; } void file.text().then(v => field("private_key", v)); }} /></Button>
+            <Button variant="outlined" component="label" disabled={busy}>{t("virtualnet.import_key")}<input hidden disabled={busy} type="file" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (file.size > 65536) { setError(t("virtualnet.key_too_large")); return; } void file.text().then(v => field("private_key", v)).catch(err => setError(String(err))); }} /></Button>
             <TextField label={t("virtualnet.passphrase")} type="password" value={form.passphrase} onChange={e => field("passphrase", e.target.value)} autoComplete="new-password" />
           </> : <TextField label={t("virtualnet.password")} type="password" value={form.password} onChange={e => field("password", e.target.value)} autoComplete="new-password" />}
           <FormControlLabel control={<Checkbox checked={form.sudo} onChange={(_, v) => field("sudo", v)} />} label={t("virtualnet.sudo")} />
@@ -192,7 +219,7 @@ export default function VirtualNetwork() {
     </Dialog>
     <Dialog open={settingsForm !== null} onClose={() => !busy && setSettingsForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{t("virtualnet.deployment_settings")}</DialogTitle>
-      <DialogContent><Stack spacing={2.5} sx={{ pt: 1, "& .MuiInputBase-root": { minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0 } }}>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={{ pt: 1, "& .MuiInputBase-root": { minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0 } }}>
         <Alert severity="info">{t("virtualnet.control_hint")}</Alert>
         {error && <Alert severity="error">{error}</Alert>}
         {settingsForm && <>
@@ -217,6 +244,17 @@ export default function VirtualNetwork() {
         {error && <Alert severity="error">{error}</Alert>}
       </Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={() => setConfirm(null)}>{t("virtualnet.cancel")}</Button><Button variant="contained" color={installationCheck?.requires_overwrite ? "error" : "primary"} disabled={busy || !installationCheck || (!!installationCheck.requires_overwrite && !overwriteConfirmed)} onClick={() => confirm && installationCheck && void action(async () => { await call("admin:virtualnet.deploy", { peer_id: confirm.id, confirmation_token: installationCheck.confirmation_token, overwrite_confirmed: overwriteConfirmed }); setConfirm(null); await refresh(); })}>{installationCheck?.requires_overwrite ? t("virtualnet.force_deploy") : t("virtualnet.confirm_deploy")}</Button></DialogActions>
+    </Dialog>
+    <Dialog open={!!forgetConfirm} onClose={() => !busy && setForgetConfirm(null)} maxWidth="sm" fullWidth>
+      <DialogTitle>{t("virtualnet.forget")} — {forgetConfirm?.hostname || forgetConfirm?.id}</DialogTitle>
+      <DialogContent><Stack spacing={2}>
+        <Alert severity="warning">{t("virtualnet.credentials_notice")}</Alert>
+        {error && <Alert severity="error">{error}</Alert>}
+      </Stack></DialogContent>
+      <DialogActions>
+        <Button disabled={busy} onClick={() => setForgetConfirm(null)}>{t("virtualnet.cancel")}</Button>
+        <Button variant="contained" color="warning" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => forgetConfirm && void action(async () => { await call("admin:virtualnet.delete", { peer_id: forgetConfirm.id }); setForgetConfirm(null); await refresh(); })}>{t("virtualnet.forget")}</Button>
+      </DialogActions>
     </Dialog>
     <Box />
     {permissionsPeer && <NodePermissions peer={permissionsPeer} initialTab={permissionsTab} onClose={() => setPermissionsPeer(null)} />}

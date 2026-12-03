@@ -74,7 +74,7 @@
   --md-sys-motion-duration-long: 500ms;
 
   /* Typography */
-  --font-sans: "Inter Variable", "Inter", "Public Sans Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
@@ -370,11 +370,13 @@ html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-
 
 html[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-selected::after,
 html[data-admin-shell-active="true"] .km-admin-sheet-tabs [role="tab"][aria-selected="true"]::after,
+html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"]::after,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs .MuiTab-root.Mui-selected::after,
 html[data-admin-shell-active="true"] [data-admin-shell] .km-admin-sheet-tabs [role="tab"][aria-selected="true"]::after,
 html[data-admin-shell-active="true"] [data-admin-shell] [data-admin-tab-motion-ready="true"]::after,
 html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-selected::after,
 html.dark[data-admin-shell-active="true"] .km-admin-sheet-tabs [role="tab"][aria-selected="true"]::after,
+html.dark[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"]::after,
 html.dark[data-admin-shell-active="true"] [data-admin-shell] [data-admin-tab-motion-ready="true"]::after {
   background: var(--primary);
   border-radius: 3px 3px 0 0;
@@ -470,9 +472,14 @@ html[data-admin-shell-active="true"] .admin-install-platforms .MuiToggleButton-r
   color: var(--md-sys-color-on-surface-variant);
 }
 
-html[data-admin-shell-active="true"] .admin-install-platforms .MuiToggleButton-root.Mui-selected,
-html[data-admin-shell-active="true"] .admin-install-platforms .MuiToggleButton-root.Mui-selected:hover {
+html[data-admin-shell-active="true"] .admin-install-platforms .MuiToggleButton-root.Mui-selected {
   background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  box-shadow: none;
+}
+
+html[data-admin-shell-active="true"] .admin-install-platforms .MuiToggleButton-root.Mui-selected:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container));
   color: var(--md-sys-color-on-secondary-container);
   box-shadow: none;
 }
@@ -535,6 +542,15 @@ html[data-admin-shell-active="true"] .km-expiry-calendar {
   padding: 16px;
 }
 
+html[data-admin-shell-active="true"] .km-expiry-calendar-nav:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+html[data-admin-shell-active="true"] .admin-ping-loss-sheets > [role="tablist"],
+html.dark[data-admin-shell-active="true"] .admin-ping-loss-sheets > [role="tablist"] {
+  border-bottom-color: var(--md-sys-color-outline-variant);
+}
+
 html[data-admin-shell-active="true"] .km-expiry-calendar-day {
   width: 34px;
   height: 34px;
@@ -567,7 +583,7 @@ html[data-admin-shell-active="true"] .admin-node-col-reset {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   font-weight: 600;
-  transition: background-color var(--md-sys-motion-duration-short) ease;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 
 html[data-admin-shell-active="true"] .admin-node-col-reset:hover {
@@ -752,4 +768,21 @@ html[data-admin-shell-active="true"] .enb-chart-legend i {
   width: 10px;
   height: 10px;
   border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-admin-shell-active="true"] .km-admin-surface,
+  html[data-admin-shell-active="true"] .admin-responsive-table-wrap,
+  html[data-admin-shell-active="true"] .km-admin-node-list,
+  html[data-admin-shell-active="true"] .km-admin-detail-card,
+  html[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root,
+  html[data-admin-shell-active="true"] .km-admin-sheet-tabs .MuiTab-root.Mui-selected::after,
+  html[data-admin-shell-active="true"] .km-admin-sheet-tabs [role="tab"][aria-selected="true"]::after,
+  html[data-admin-shell-active="true"] [data-admin-tab-motion-ready="true"]::after,
+  html[data-admin-shell-active="true"] .admin-node-col-reset,
+  html[data-admin-shell-active="true"] [class*="km-admin-"],
+  html[data-admin-shell-active="true"] [data-sonner-toast] {
+    animation: none !important;
+    transition: none !important;
+  }
 }

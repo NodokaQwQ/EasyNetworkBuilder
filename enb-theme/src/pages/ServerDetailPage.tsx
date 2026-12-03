@@ -119,7 +119,11 @@ export const ServerDetailPage: React.FC = () => {
 
   // Fetch historical resource records
   useEffect(() => {
-    if (!uuid || activeTab !== "detail" || resHours === 0) return;
+    if (!uuid || activeTab !== "detail") return;
+    if (resHours === 0) {
+      setLoadingChart(false);
+      return;
+    }
     let cancelled = false;
     setLoadingChart(true);
     void fetchNodeResourceHistory(
@@ -256,10 +260,11 @@ export const ServerDetailPage: React.FC = () => {
   }
 
   const cpuColor = chartSeriesColor(0, resolved);
-  const memColor = chartSeriesColor(4, resolved);
-  const diskColor = chartSeriesColor(6, resolved);
-  const downColor = chartSeriesColor(3, resolved);
-  const loadColor = chartSeriesColor(2, resolved);
+  const downColor = chartSeriesColor(0, resolved);
+  const upColor = chartSeriesColor(1, resolved);
+  const memColor = chartSeriesColor(2, resolved);
+  const diskColor = chartSeriesColor(3, resolved);
+  const loadColor = chartSeriesColor(4, resolved);
 
   const memTot = Number(status?.ram_total || node.mem_total) || 0;
   const diskTot = Number(status?.disk_total || node.disk_total) || 0;
@@ -283,6 +288,7 @@ export const ServerDetailPage: React.FC = () => {
   );
 
   const activeResPoints = resHours === 0 ? liveBuffer : resHistory;
+  const resLoading = loadingChart && resHours !== 0;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -452,7 +458,7 @@ export const ServerDetailPage: React.FC = () => {
             className={`enb-tab ${activeTab === "detail" ? "is-active" : ""}`}
             onClick={() => switchTab("detail")}
           >
-            <IconServer size={16} />
+            <IconServer size={16} filled={activeTab === "detail"} />
             <span>{t("tabDetail")}</span>
           </button>
           <button
@@ -462,13 +468,13 @@ export const ServerDetailPage: React.FC = () => {
             className={`enb-tab ${activeTab === "network" ? "is-active" : ""}`}
             onClick={() => switchTab("network")}
           >
-            <IconPulse size={16} />
+            <IconPulse size={16} filled={activeTab === "network"} />
             <span>{t("tabNetwork")}</span>
           </button>
         </div>
 
         {activeTab === "detail" ? (
-          <div className="enb-segmented">
+          <div className="enb-segmented" role="group">
             {(
               [
                 [0, t("rangeRealtime")],
@@ -482,6 +488,7 @@ export const ServerDetailPage: React.FC = () => {
               <button
                 key={h}
                 type="button"
+                aria-pressed={resHours === h}
                 className={resHours === h ? "is-active" : ""}
                 onClick={() => setResHours(h)}
               >
@@ -513,7 +520,7 @@ export const ServerDetailPage: React.FC = () => {
               <span>{t("peakCut")}</span>
             </label>
 
-            <div className="enb-segmented">
+            <div className="enb-segmented" role="group">
               {(
                 [
                   [1, t("range1h")],
@@ -526,6 +533,7 @@ export const ServerDetailPage: React.FC = () => {
                 <button
                   key={h}
                   type="button"
+                  aria-pressed={netHours === h}
                   className={netHours === h ? "is-active" : ""}
                   onClick={() => setNetHours(h)}
                 >
@@ -561,7 +569,14 @@ export const ServerDetailPage: React.FC = () => {
                 {Number(status?.cpu || 0).toFixed(1)}%
               </span>
             </div>
-            <div style={{ height: 210 }}>
+            <div
+              className={`enb-chart-box ${resLoading ? "is-loading" : ""}`}
+              style={{ height: 210 }}
+              aria-busy={resLoading}
+            >
+              {resLoading ? (
+                <div className="enb-chart-loading-bar" role="progressbar" aria-label={t("loading")} />
+              ) : null}
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={activeResPoints}>
                   <defs>
@@ -612,7 +627,14 @@ export const ServerDetailPage: React.FC = () => {
                 </span>
               </span>
             </div>
-            <div style={{ height: 210 }}>
+            <div
+              className={`enb-chart-box ${resLoading ? "is-loading" : ""}`}
+              style={{ height: 210 }}
+              aria-busy={resLoading}
+            >
+              {resLoading ? (
+                <div className="enb-chart-loading-bar" role="progressbar" aria-label={t("loading")} />
+              ) : null}
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={activeResPoints}>
                   <defs>
@@ -657,7 +679,7 @@ export const ServerDetailPage: React.FC = () => {
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 14 }}>
               <span style={{ fontWeight: 600, fontSize: 14 }}>{t("liveTraffic")}</span>
               <span className="enb-mono" style={{ fontSize: 12.5 }}>
-                <span style={{ color: cpuColor, fontWeight: 600 }}>
+                <span style={{ color: upColor, fontWeight: 600 }}>
                   ↑ {formatSpeedParts(status?.net_out).full}
                 </span>
                 {" · "}
@@ -666,11 +688,18 @@ export const ServerDetailPage: React.FC = () => {
                 </span>
               </span>
             </div>
-            <div style={{ height: 210 }}>
+            <div
+              className={`enb-chart-box ${resLoading ? "is-loading" : ""}`}
+              style={{ height: 210 }}
+              aria-busy={resLoading}
+            >
+              {resLoading ? (
+                <div className="enb-chart-loading-bar" role="progressbar" aria-label={t("loading")} />
+              ) : null}
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={activeResPoints}>
                   <defs>
-                    <ChartGradient id={`${chartUid}-nout`} color={cpuColor} />
+                    <ChartGradient id={`${chartUid}-nout`} color={upColor} />
                     <ChartGradient id={`${chartUid}-nin`} color={downColor} />
                   </defs>
                   <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
@@ -682,7 +711,7 @@ export const ServerDetailPage: React.FC = () => {
                       active && payload?.length ? (
                         <div className="enb-chart-tooltip enb-mono">
                           <div style={{ color: "var(--md-sys-color-on-surface-variant)" }}>{label}</div>
-                          <div style={{ color: cpuColor, fontWeight: 600, marginTop: 3 }}>
+                          <div style={{ color: upColor, fontWeight: 600, marginTop: 3 }}>
                             ↑ {formatSpeedParts(Number(payload.find((x) => x.dataKey === "netOut")?.value || 0)).full}
                           </div>
                           <div style={{ color: downColor, fontWeight: 600 }}>
@@ -693,7 +722,7 @@ export const ServerDetailPage: React.FC = () => {
                     }
                   />
                   <Area type="monotone" dataKey="netIn" stroke={downColor} strokeWidth={2} fill={`url(#${chartUid}-nin)`} isAnimationActive={false} />
-                  <Area type="monotone" dataKey="netOut" stroke={cpuColor} strokeWidth={2} fill={`url(#${chartUid}-nout)`} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="netOut" stroke={upColor} strokeWidth={2} fill={`url(#${chartUid}-nout)`} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -716,7 +745,14 @@ export const ServerDetailPage: React.FC = () => {
                 {Number(status?.load || 0).toFixed(2)} · {status?.connections ?? 0} conn
               </span>
             </div>
-            <div style={{ height: 210 }}>
+            <div
+              className={`enb-chart-box ${resLoading ? "is-loading" : ""}`}
+              style={{ height: 210 }}
+              aria-busy={resLoading}
+            >
+              {resLoading ? (
+                <div className="enb-chart-loading-bar" role="progressbar" aria-label={t("loading")} />
+              ) : null}
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={activeResPoints}>
                   <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
@@ -750,9 +786,10 @@ export const ServerDetailPage: React.FC = () => {
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* Probe Filter Chips */}
           {pingDataset.tasks.length > 0 ? (
-            <div className="enb-chip-group">
+            <div className="enb-chip-group" role="group">
               <button
                 type="button"
+                aria-pressed={selectedTasks.length === 0}
                 className={`enb-filter-chip ${selectedTasks.length === 0 ? "is-selected" : ""}`}
                 onClick={() => setSelectedTasks([])}
               >
@@ -766,6 +803,7 @@ export const ServerDetailPage: React.FC = () => {
                   <button
                     key={task.id}
                     type="button"
+                    aria-pressed={active}
                     className={`enb-filter-chip ${active ? "is-selected" : ""}`}
                     onClick={() =>
                       setSelectedTasks((prev) =>
@@ -850,18 +888,19 @@ export const ServerDetailPage: React.FC = () => {
             <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 14 }}>
               {t("networkQuality")} (ms)
             </div>
-            {pingDataset.tasks.length === 0 && !loadingChart ? (
-              <div
-                style={{
-                  padding: "48px 16px",
-                  textAlign: "center",
-                  color: "var(--md-sys-color-on-surface-variant)",
-                }}
-              >
-                {t("noPingTasks")}
-              </div>
-            ) : (
-              <div style={{ height: 300 }}>
+            <div
+              className={`enb-chart-box ${loadingChart ? "is-loading" : ""}`}
+              style={{ height: 300 }}
+              aria-busy={loadingChart}
+            >
+              {loadingChart ? (
+                <div className="enb-chart-loading-bar" role="progressbar" aria-label={t("loading")} />
+              ) : null}
+              {pingDataset.tasks.length === 0 ? (
+                <div className="enb-trend-empty">
+                  {loadingChart ? t("loading") : t("noPingTasks")}
+                </div>
+              ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartPingPoints}>
                     <CartesianGrid vertical={false} stroke="var(--enb-grid-stroke)" strokeDasharray="4 4" />
@@ -934,8 +973,8 @@ export const ServerDetailPage: React.FC = () => {
                     })}
                   </LineChart>
                 </ResponsiveContainer>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* Probe Telemetry Table */}
@@ -957,14 +996,24 @@ export const ServerDetailPage: React.FC = () => {
                   {pingDataset.tasks.map((task, idx) => {
                     const degraded = task.loss >= 20 || (task.avg ?? 0) >= 240;
                     const elevated = !degraded && (task.loss >= 3 || (task.avg ?? 0) >= 110);
+                    const isSelected = selectedTasks.includes(task.id);
+                    const toggleTask = () =>
+                      setSelectedTasks((prev) =>
+                        prev.length === 1 && prev[0] === task.id ? [] : [task.id],
+                      );
                     return (
                       <tr
                         key={task.id}
-                        onClick={() =>
-                          setSelectedTasks((prev) =>
-                            prev.length === 1 && prev[0] === task.id ? [] : [task.id],
-                          )
-                        }
+                        tabIndex={0}
+                        aria-selected={isSelected}
+                        className={isSelected ? "is-selected" : undefined}
+                        onClick={toggleTask}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleTask();
+                          }
+                        }}
                       >
                         <td>
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
