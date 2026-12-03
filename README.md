@@ -13,7 +13,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **分组件许可：[Head 后端 MIT](head/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
-> 当前版本为 **Head / Node 0.1.0**（Linux/amd64），两镜像、稳定版本树与两份 GitHub Release 已发布。未移动 Docker latest，未自动部署线上。已通过测试、镜像身份及仍未完成的端到端验收见 [0.1.0](releases/0.1.0.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
+> 当前已发布版本为 **Head / Node 0.2.0**（Linux/amd64）；**Head 0.2.1 正在准备发布，Node 保持 0.2.0**。未移动 Docker latest，未自动部署线上。已发布身份与验证见 [0.2.0](releases/0.2.0.md)，本次变更与待验收项见 [0.2.1](releases/0.2.1.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
 
 ## 项目特点
 
@@ -29,11 +29,13 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 Node 内的终端、文件、命令、MCP、防火墙和服务保护分别授权；宿主机 SSH 终端、SFTP、命令以及指定 Compose 项目另行管理。敏感入口要求管理员二次认证，SSH 使用固定主机指纹校验，保存的凭据加密且不回显。
 
+**Head 0.2.1（发布准备中）**：「虚拟内网」新增独立的 **Head 宿主机** SSH 入口，经明确确认及管理员二次认证保存，可在本机部署独立 Node，复用权限管理、终端／SFTP／命令、Node 维护和 Node 驱动的容器管理。不依赖 EasyTier 发现，也不自动让宿主机入网或开启出口；普通发现设备仍禁止使用本机地址。配置方法见[使用指南](docs/guide.md#head-宿主机部署-node)。
+
 ### 服务管理与双目标工作台（0.1.0）
 
 经独立授权扫描 SSH 主机上的 Docker / Compose 与宿主机 Nginx，明确接管后查看状态、日志及执行受限变更；校验、差异预览、一次性确认和配置备份用于减少网页误操作，不是系统沙箱，也不保证业务数据回滚。终端工作台区分宿主机 SSH / SFTP 与 Node 容器会话，不静默回退到其他目标。详见[服务管理](docs/service-management.md)和[权限边界](deploy/easytier/PERMISSIONS.md)。
 
-**新增源码（未发布／部署）**：日常 Docker / Compose 管理改由 Node 执行，不回退 SSH；「虚拟内网 → 权限与宿主机管理」增加默认关闭的宿主机容器管理权限，应用时给 Node 挂载 Docker Socket（通常等同 root）。新增容器与镜像／网络／卷管理及新建 Compose；仍不包含交互 PTY、实时日志或完整高级 Compose 支持，真实 Docker 端到端验收待完成。SSH 保留用于部署、权限应用、升级恢复及宿主机 Nginx。
+**Head / Node 0.2.0**：日常 Docker / Compose 管理改由 Node 执行，不回退 SSH；「虚拟内网 → 权限与宿主机管理」增加默认关闭的宿主机容器管理权限，应用时给 Node 挂载 Docker Socket（通常等同 root）。新增容器与镜像／网络／卷管理及新建 Compose；仍不包含交互 PTY、实时日志或完整高级 Compose 支持。隔离验收与未完成边界见 [0.2.0](releases/0.2.0.md)。SSH 保留用于部署、权限应用、升级恢复及宿主机 Nginx。
 
 ### 代理内核独立管理（0.1.0）
 

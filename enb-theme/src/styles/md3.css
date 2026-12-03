@@ -139,7 +139,7 @@ html.dark {
   --enb-topbar-bg: rgba(24, 24, 33, 0.86);
   --chart-grid-line: rgba(186, 184, 204, 0.14);
   --enb-grid-stroke: var(--chart-grid-line);
-  --enb-track-bg: #282735;
+  --enb-track-bg: #323040;
   --enb-ambient:
     radial-gradient(ellipse 75% 42% at 14% -4%, rgba(88, 69, 255, 0.18), transparent 62%),
     radial-gradient(ellipse 58% 36% at 88% -2%, rgba(242, 166, 222, 0.09), transparent 56%);
@@ -618,7 +618,7 @@ body {
   width: 100%;
   height: 6px;
   border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-primary-container);
+  background: var(--enb-track-bg);
   overflow: hidden;
 }
 
@@ -1457,7 +1457,7 @@ body {
   right: 0;
   height: 3px;
   border-radius: var(--md-sys-shape-full);
-  background: var(--md-sys-color-primary-container);
+  background: var(--enb-track-bg);
   overflow: hidden;
   z-index: 4;
   pointer-events: none;

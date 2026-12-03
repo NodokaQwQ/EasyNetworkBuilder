@@ -232,7 +232,11 @@ func ServiceSSHProfile(ctx context.Context, db *gorm.DB, policy ServicePolicy) (
 	if !policy.Enabled {
 		return p, errors.New("service management is not authorized for this host")
 	}
-	if policy.Transport == "virtual" {
+	if p.PeerID == HeadHostPeerID && (policy.Transport == "virtual" || policy.Transport == "management") {
+		if _, err = HeadHostPeer(p); err != nil {
+			return p, err
+		}
+	} else if policy.Transport == "virtual" {
 		if strings.HasPrefix(p.PeerID, "host:") {
 			var h NetworkHost
 			if db.First(&h, "id = ?", p.HostID).Error != nil || h.PeerID == "" {

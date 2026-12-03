@@ -30,6 +30,14 @@ func WorkspaceProfileForNode(db *gorm.DB, uuid string) (Profile, error) {
 // settings and deployment sudo are not rewritten or used by the workbench.
 // The independently verified host key, port and login identity stay mandatory.
 func WorkspaceSSHProfile(ctx context.Context, p Profile) (Profile, error) {
+	if p.PeerID == HeadHostPeerID {
+		if _, err := HeadHostPeer(p); err != nil {
+			return Profile{}, err
+		}
+		p.Sudo = false
+		p.SudoPassword = ""
+		return p, nil
+	}
 	address := p.Address
 	if p.HostID != "" {
 		address = p.VirtualIPv4

@@ -639,7 +639,7 @@ export default function NodeUsageStats({
               mt: 2,
               height: 8,
               borderRadius: 99,
-              bgcolor: "var(--md-sys-color-secondary-container, #E0DEF2)",
+              bgcolor: "var(--md-sys-color-surface-container-highest, #DCDAE7)",
               "& .MuiLinearProgress-bar": { bgcolor: CHART_COLORS.inbound, borderRadius: 99 },
             }}
           />

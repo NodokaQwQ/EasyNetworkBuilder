@@ -436,6 +436,9 @@ func LoadNetworkHost(db *gorm.DB, id string) (NetworkHost, Profile, error) {
 // Explicitly linked hosts retain their independently pinned management endpoint.
 // Legacy discovered profiles keep the original virtual-IP-only authorization.
 func FindProfilePeer(ctx context.Context, p Profile) (Peer, error) {
+	if p.PeerID == HeadHostPeerID {
+		return HeadHostPeer(p)
+	}
 	if p.HostID == "" {
 		return FindPeer(ctx, p.PeerID, p.Address)
 	}

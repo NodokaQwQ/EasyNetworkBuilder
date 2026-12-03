@@ -4286,11 +4286,11 @@
     "container_hint": "經 Node Agent 進入其執行環境以排查容器問題；需要 Agent 上線並允許遠端控制。",
     "files_unavailable": "SSH 未連線或未授權宿主機檔案權限。請至虛擬內網的權限與宿主機管理設定。",
     "host": "宿主機 SSH",
-    "host_hint": "預設經 EasyTier 虛擬內網連線宿主機；需已關聯 SSH 憑證及宿主機權限，不依賴 Agent 上線，不回退公網或容器。",
+    "host_hint": "一般裝置經 EasyTier 虛擬內網連線；明確授權的 Head 宿主機使用已儲存的 SSH 管理位址。均需唯一關聯及宿主機權限，不依賴 Agent 上線，不自動切換位址或退回容器。",
     "label": "連線目標",
     "open_container": "另開容器排障",
     "open_host": "另開宿主機 SSH",
-    "ssh_timeout": "虛擬內網 SSH 連線逾時，請檢查 EasyTier、SSH 連接埠及主機權限。",
+    "ssh_timeout": "宿主機 SSH 連線逾時，請檢查對應管理位址／EasyTier、SSH 連接埠及主機權限。",
     "upload_path": "上傳前請輸入完整目標檔案絕對路徑（含檔名）；不覆寫既有檔案。"
   }
 }

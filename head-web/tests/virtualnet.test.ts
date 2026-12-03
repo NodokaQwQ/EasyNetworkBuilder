@@ -9,7 +9,20 @@ test("virtual network requires actual credentials, not just a retained Node asso
   assert.match(source, /disabled=\{busy \|\| !profile\?\.has_credentials\}/);
   assert.match(source, /disabled=\{busy \|\| !profile\?\.has_credentials \|\| !settings\?\.control_url\}/);
   assert.match(source, /setVerified\(false\)/);
-  assert.match(source, /disabled=\{busy \|\| !verified\}/);
+  assert.match(source, /disabled=\{busy \|\| !verified \|\| \(isHeadForm/);
+});
+
+test("Head host has a dedicated SSH identity independent of discovery and requires reauthentication", () => {
+  assert.match(source, /headHostID = "head:self"/);
+  assert.match(source, /\[headHostPeer, \.\.\.\(discovery\?\.peers \|\| \[\]\)\]/);
+  assert.match(source, /head_host_confirmed: headConfirmed/);
+  assert.match(source, /grant: headGrant.current/);
+  assert.match(source, /admin\/client\/remote\/authorize/);
+  assert.match(source, /if \(!isHeadForm\) return call\(method, params\)/);
+  assert.match(source, /await sshProfileCall\("admin:virtualnet.save", form\)/);
+  assert.match(source, /host.docker.internal/);
+  assert.match(source, /!peer.local &&/);
+  assert.match(source, /\/api\/admin\/client\/remote\/revoke/);
 });
 
 test("deployment settings have a persistent RPC editor and block installation until configured", () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField as MuiTextField, Typography } from "@mui/material";
 import type { TextFieldProps } from "@mui/material/TextField";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,8 @@ import { materialSymbol } from "@/theme/MaterialSymbol";
 import { virtualnetErrorKey } from "@/utils/virtualnet";
 import NodePermissions from "./NodePermissions";
 import EasyTierNetwork from "./EasyTierNetwork";
+import { confirmAdminPasskey } from "@/utils/webauthn";
+import { createRandomId } from "@/utils/randomId";
 
 const SettingsIcon = materialSymbol("Settings");
 const RefreshIcon = materialSymbol("Refresh");
@@ -24,6 +26,8 @@ type Job = { id: string; peer_id: string; status: string; stage: string; error: 
 type Form = Omit<Profile, "node_uuid" | "has_credentials" | "paused"> & { password: string; private_key: string; passphrase: string; sudo_password: string };
 type DeploymentSettings = { control_url: string; control_ip: string; easytier_rpc?: string; easytier_instance?: string };
 type InstallationCheck = { confirmation_token: string; requires_overwrite: boolean; directory: string; node_uuid: string; installation: { directory: boolean; compose: boolean; running: boolean } };
+const headHostID = "head:self";
+const headHostPeer: Peer = { id: headHostID, hostname: "Head 宿主机", ipv4: "", ipv6: "", version: "—", local: false, hops: 0, latency_ms: 0 };
 
 export default function VirtualNetwork() {
   const { t } = useTranslation();
@@ -49,6 +53,36 @@ export default function VirtualNetwork() {
   const [settingsForm, setSettingsForm] = useState<DeploymentSettings | null>(null);
   const [permissionsPeer, setPermissionsPeer] = useState<Peer | null>(null);
   const [permissionsTab, setPermissionsTab] = useState(0);
+  const headGrant = useRef("");
+  const headPageID = useRef(createRandomId());
+  const [headAuthorized, setHeadAuthorized] = useState(false);
+  const [headConfirmed, setHeadConfirmed] = useState(false);
+  const [headPassword, setHeadPassword] = useState("");
+  const [headOTP, setHeadOTP] = useState("");
+  const isHeadForm = form?.peer_id === headHostID;
+  useEffect(() => () => {
+    const grant = headGrant.current;
+    headGrant.current = "";
+    if (grant) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant }), keepalive: true });
+  }, [form?.peer_id]);
+  async function authorizeHead(passkey = false) {
+    const credentials = passkey ? await confirmAdminPasskey() : { password: headPassword, otp: headOTP };
+    setHeadPassword(""); setHeadOTP("");
+    const response = await fetch("/api/admin/client/remote/authorize", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...credentials, scope: "remote", page_id: headPageID.current }) });
+    const payload = await response.json();
+    if (!response.ok || !payload.data?.grant) throw Error(payload.message || t("hostctl.auth_failed"));
+    headGrant.current = payload.data.grant; setHeadAuthorized(true);
+  }
+  async function sshProfileCall(method: string, params: object) {
+    if (!isHeadForm) return call(method, params);
+    // Local-target mutations are sent once; never replay over the WS channel.
+    const response = await fetch("/api/rpc2", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: createRandomId(), method, params: { ...params, head_host_confirmed: headConfirmed, grant: headGrant.current, page_id: headPageID.current } }), signal: AbortSignal.timeout(30000) });
+    const payload = await response.json();
+    if (!response.ok || payload.error) { setHeadAuthorized(false); throw Error(payload.error?.message || `HTTP ${response.status}`); }
+    if (payload.result.next_grant) headGrant.current = payload.result.next_grant;
+    if (payload.result.error) throw Error(payload.result.error);
+    return payload.result;
+  }
   const refresh = useCallback(async () => {
     const [d, p, j, s] = await Promise.allSettled([
       call("admin:virtualnet.discover", {}), call("admin:virtualnet.profiles", {}), call("admin:virtualnet.jobs", {}),
@@ -108,6 +142,7 @@ export default function VirtualNetwork() {
       username: p?.username || "root", fingerprint: p?.fingerprint || "", auth_type: p?.auth_type || "key", sudo: p?.sudo || false,
       password: "", private_key: "", passphrase: "", sudo_password: "" });
     setVerified(false); setProbe(""); setError(""); setMessage("");
+    setHeadConfirmed(false); setHeadAuthorized(false); setHeadPassword(""); setHeadOTP("");
   }
   const field = (key: keyof Form, value: string | boolean | number) => {
     if (!form) return;
@@ -127,6 +162,7 @@ export default function VirtualNetwork() {
     </Stack>
     <EasyTierNetwork onChanged={refresh} hasDiscoveredNetwork={!!discovery?.peers.length} />
     <Alert severity="info">已发现设备可直接配置 SSH 和部署 Node，无需导入网络。需要托管组网时，可在上方复用当前发现配置并补全缺失信息；不会自动接管或修改已有 EasyTier。</Alert>
+    <Alert severity="info">Head 宿主机可单独配置 SSH 并部署 Node，无需先加入 EasyTier。容器管理通过授权后的 Node 执行；此入口不会自动部署或修改 EasyTier。</Alert>
     <Alert severity="info">{t("virtualnet.deletion_notice")}</Alert>
     {loaded && !settings && <Alert severity="warning">{t("virtualnet.load_failed")}</Alert>}
     {settings && !settings.control_url && <Alert severity="warning" action={<Button color="inherit" onClick={() => setSettingsForm({ ...settings })}>{t("virtualnet.deployment_settings")}</Button>}>{t("virtualnet.control_missing")}</Alert>}
@@ -150,20 +186,12 @@ export default function VirtualNetwork() {
             </Stack>
           </TableCell>
         </TableRow>
-      ) : !discovery?.peers.length ? (
-        <TableRow>
-          <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
-            <Typography variant="body2" color="text.secondary">
-              {discoverError ? t("virtualnet.load_failed") : "暂未发现虚拟网络设备。"}
-            </Typography>
-          </TableCell>
-        </TableRow>
-      ) : discovery.peers.map(peer => {
+      ) : null}{[headHostPeer, ...(discovery?.peers || [])].map(peer => {
         const profile = profiles.find(p => p.peer_id === peer.id);
         return <TableRow key={peer.id} hover>
           <TableCell>{peer.hostname || peer.id}{peer.local && ` (${t("virtualnet.local")})`}<Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>{peer.id}</Typography></TableCell>
-          <TableCell className="enb-mono">{peer.ipv4 || "—"}<br />{peer.ipv6 || "—"}</TableCell>
-          <TableCell className="enb-mono">{peer.local ? "—" : `${peer.hops} hop · ${peer.latency_ms} ms`}</TableCell>
+          <TableCell className="enb-mono">{peer.id === headHostID ? profile?.address || "SSH 待配置" : peer.ipv4 || "—"}<br />{peer.ipv6 || "—"}</TableCell>
+          <TableCell className="enb-mono">{peer.local || peer.id === headHostID ? "—" : `${peer.hops} hop · ${peer.latency_ms} ms`}</TableCell>
           <TableCell className="enb-mono">{peer.version}</TableCell>
            <TableCell><span className={profile?.has_credentials ? "enb-mono" : undefined}>{profile?.has_credentials ? `${profile.username}@${profile.address}:${profile.port}` : t("virtualnet.not_configured")}</span>{profile?.node_uuid && <Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>Node: {profile.node_uuid}</Typography>}{profile?.paused && <Typography variant="caption" color="warning.main">{t("virtualnet.paused")}</Typography>}</TableCell>
           <TableCell>{!peer.local && <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
@@ -183,16 +211,25 @@ export default function VirtualNetwork() {
     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
     {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={job.status} /><Typography variant="body2" color="text.secondary">{job.stage}</Typography></Stack>{job.error && <Alert severity="warning">{job.error}</Alert>}</Stack></Paper>)}
     <Dialog className="enb-virtualnet-ssh-dialog" open={!!form} onClose={() => !busy && setForm(null)} maxWidth="sm" fullWidth>
-      <DialogTitle>{t("virtualnet.configure")}</DialogTitle>
+      <DialogTitle>{isHeadForm ? "Head 宿主机 SSH 配置" : t("virtualnet.configure")}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={{ pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { height: 40, minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0, mt: 0.75 }, "& .MuiFormControlLabel-root": { mx: 0, alignItems: "flex-start" }, "& .MuiFormControlLabel-label": { pt: 1, overflowWrap: "anywhere" } }}>
         <Alert severity="info">{t("virtualnet.credentials_notice")}</Alert>
         {error && <Alert severity="error">{error}</Alert>}
         {form && <>
-          <TextField select label={t("virtualnet.addresses")} value={form.address} onChange={e => field("address", e.target.value)}>{[discovery?.peers.find(p => p.id === form.peer_id)?.ipv4, discovery?.peers.find(p => p.id === form.peer_id)?.ipv6].filter(Boolean).map(ip => <MenuItem key={ip} value={ip}>{ip}</MenuItem>)}</TextField>
+          {isHeadForm ? <>
+            <Alert severity="warning">请确认目标确实是 Head 所在宿主机，并独立核实 SSH 指纹。host 网络可用 127.0.0.1；bridge 网络需填写宿主机网关或已配置的 host.docker.internal，127.0.0.1 只指向容器自身。SSH 登录及 Docker / sudo 通常具有很高权限；不会给 Head 挂载 Docker Socket。</Alert>
+            <FormControlLabel control={<Checkbox checked={headConfirmed} disabled={busy} onChange={(_, v) => setHeadConfirmed(v)} />} label="我确认这是 Head 宿主机，并授权通过 SSH 部署和维护独立 Node" />
+            {!headAuthorized ? <>
+              <TextField label={t("hostctl.password")} type="password" autoComplete="current-password" value={headPassword} onChange={e => setHeadPassword(e.target.value)} />
+              <TextField label={t("hostctl.otp")} autoComplete="one-time-code" value={headOTP} onChange={e => setHeadOTP(e.target.value)} />
+              <Stack direction="row" spacing={1}><Button disabled={busy || !headConfirmed} onClick={() => void action(() => authorizeHead())}>{t("hostctl.authorize")}</Button><Button disabled={busy || !headConfirmed} onClick={() => void action(() => authorizeHead(true))}>{t("hostctl.passkey")}</Button></Stack>
+            </> : <Alert severity="success">已完成管理员二次认证</Alert>}
+            <TextField label="宿主机 SSH 地址" value={form.address} onChange={e => field("address", e.target.value.trim())} placeholder="127.0.0.1 / host.docker.internal" helperText="域名保存为核实后的数值地址；地址或指纹变化需重新确认并提供凭据。" />
+          </> : <TextField select label={t("virtualnet.addresses")} value={form.address} onChange={e => field("address", e.target.value)}>{[discovery?.peers.find(p => p.id === form.peer_id)?.ipv4, discovery?.peers.find(p => p.id === form.peer_id)?.ipv6].filter(Boolean).map(ip => <MenuItem key={ip} value={ip}>{ip}</MenuItem>)}</TextField>}
           <TextField label={t("virtualnet.port")} type="number" value={form.port} onChange={e => field("port", Number(e.target.value))} />
           <TextField label={t("virtualnet.username")} value={form.username} onChange={e => field("username", e.target.value)} autoComplete="off" />
           <Alert severity="info">{t("virtualnet.connection_hint")}</Alert>
-          <Button variant="outlined" disabled={busy} onClick={() => void action(async () => { const v = await call("admin:virtualnet.fingerprint", { peer_id: form.peer_id, address: form.address, port: form.port }); setProbe(v.fingerprint); })}>{t("virtualnet.probe")}</Button>
+          <Button variant="outlined" disabled={busy || (isHeadForm && (!headAuthorized || !headConfirmed))} onClick={() => void action(async () => { const v = await sshProfileCall("admin:virtualnet.fingerprint", { peer_id: form.peer_id, address: form.address, port: form.port }); setProbe(v.fingerprint); if (isHeadForm && v.address) setForm({ ...form, address: v.address }); })}>{t("virtualnet.probe")}</Button>
           {probe && <Alert severity="warning" sx={{ overflowWrap: "anywhere" }}>{t("virtualnet.probe_warning")}<br />{probe}</Alert>}
           <TextField label={t("virtualnet.fingerprint")} value={form.fingerprint} onChange={e => field("fingerprint", e.target.value.trim())} placeholder="SHA256:…" />
           <FormControlLabel control={<Checkbox checked={verified} onChange={(_, v) => setVerified(v)} />} label={t("virtualnet.verified")} />
@@ -206,7 +243,7 @@ export default function VirtualNetwork() {
           {form.sudo && <TextField label={t("virtualnet.sudo_password")} type="password" value={form.sudo_password} onChange={e => field("sudo_password", e.target.value)} autoComplete="new-password" helperText={t("virtualnet.sudo_hint")} />}
         </>}
       </Stack></DialogContent>
-      <DialogActions><Button disabled={busy} onClick={() => setForm(null)}>{t("virtualnet.cancel")}</Button><Button variant="contained" disabled={busy || !verified} onClick={() => form && void action(async () => { await call("admin:virtualnet.save", form); setForm(null); await refresh(); })}>{t("virtualnet.save")}</Button></DialogActions>
+      <DialogActions><Button disabled={busy} onClick={() => setForm(null)}>{t("virtualnet.cancel")}</Button><Button variant="contained" disabled={busy || !verified || (isHeadForm && (!headAuthorized || !headConfirmed))} onClick={() => form && void action(async () => { await sshProfileCall("admin:virtualnet.save", form); setForm(null); await refresh(); })}>{t("virtualnet.save")}</Button></DialogActions>
     </Dialog>
     <Dialog open={!!lifecycleConfirm} onClose={()=>!busy&&setLifecycleConfirm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{t(lifecycleConfirm?.action==="pause"?"virtualnet.pause":"virtualnet.resume")} — {lifecycleConfirm?.peer.hostname}</DialogTitle>

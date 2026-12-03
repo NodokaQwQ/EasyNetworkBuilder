@@ -35,6 +35,40 @@ func TestContainerNodeRequiresExplicitPermissionNotSSH(t *testing.T) {
 	}
 }
 
+func TestHeadHostContainersRequireNodeAndPermission(t *testing.T) {
+	db := serviceTestDB(t)
+	if err := db.AutoMigrate(&Policy{}); err != nil {
+		t.Fatal(err)
+	}
+	p := Profile{PeerID: HeadHostPeerID, Address: "127.0.0.1"}
+	if err := db.Create(&p).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ContainerNodeProfile(db, p.PeerID); err == nil {
+		t.Fatal("Head identity alone granted Docker access")
+	}
+	p.NodeUUID = "local-node"
+	if err := db.Save(&p).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ContainerNodeProfile(db, p.PeerID); err == nil {
+		t.Fatal("default container permissions enabled")
+	}
+	if err := SavePolicy(db, PolicyInput{Policy: Policy{PeerID: p.PeerID, NodeContainers: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := ContainerNodeProfile(db, p.PeerID); err != nil || got.NodeUUID != p.NodeUUID {
+		t.Fatal(got, err)
+	}
+	p.Paused = true
+	if err := db.Save(&p).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ContainerNodeProfile(db, p.PeerID); err == nil {
+		t.Fatal("paused local Node accepted")
+	}
+}
+
 func TestVersionMutationsRequireNewNodeCapability(t *testing.T) {
 	for _, action := range []string{"container-start", "container-stop", "container-restart", "container-remove", "container-configure", "container-compose-apply"} {
 		if !containerVersionMutation(action, nil) {

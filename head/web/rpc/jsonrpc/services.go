@@ -52,6 +52,9 @@ func servicesList(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonR
 				continue
 			}
 			name := p.Address
+			if p.PeerID == virtualnet.HeadHostPeerID {
+				name = "Head 宿主机"
+			}
 			var h virtualnet.NetworkHost
 			if p.HostID != "" && db.First(&h, "id = ?", p.HostID).Error == nil {
 				name = h.Hostname

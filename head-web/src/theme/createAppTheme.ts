@@ -810,12 +810,16 @@ export function createAppTheme(mode: "light" | "dark") {
           root: {
             height: 6,
             borderRadius: MD3_SHAPE.full,
-            backgroundColor: tokens.primaryContainer,
+            backgroundColor: tokens.surfaceContainerHighest,
             overflow: "hidden",
           },
           bar: {
             borderRadius: MD3_SHAPE.full,
-            backgroundColor: tokens.primary,
+          },
+          colorPrimary: {
+            "& .MuiLinearProgress-bar": {
+              backgroundColor: tokens.primary,
+            },
           },
         },
       },
@@ -951,7 +955,7 @@ export function createAppTheme(mode: "light" | "dark") {
             height: 6,
           },
           rail: {
-            backgroundColor: tokens.primaryContainer,
+            backgroundColor: tokens.surfaceContainerHighest,
             opacity: 1,
             borderRadius: MD3_SHAPE.full,
           },

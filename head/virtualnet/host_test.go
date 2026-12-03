@@ -25,6 +25,18 @@ import (
 func TestHostSSHCommandAndSFTP(t *testing.T) {
 	dir := t.TempDir()
 	dir, _ = filepath.EvalSymlinks(dir)
+	// No real Docker access: only the connection/installation inspection commands
+	// used below are accepted by this isolated executable.
+	fakeDocker := `#!/bin/sh
+case "$*" in
+  'compose version'|'info'|'ps -aq --filter label=com.docker.compose.project'|'ps -aq --filter label=com.docker.compose.project=enb-managed-node'|'ps -q --filter label=com.docker.compose.project=enb-managed-node') exit 0;;
+  'ps -a --format {{.Names}} {{.Label "com.docker.compose.project"}}') exit 0;;
+  *) exit 1;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(fakeDocker), 0700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("LITE_INSTANCE_KEY_FILE", filepath.Join(dir, "instance-key"))
 	instancekey.Reload()
 	defer instancekey.Reload()
@@ -74,12 +86,16 @@ func TestHostSSHCommandAndSFTP(t *testing.T) {
 								request.Reply(true, nil)
 								cmd := exec.Command("sh", "-c", payload.Command)
 								cmd.Dir = dir
+								cmd.Env = append(os.Environ(), "HOME="+dir, "PATH="+dir+":"+os.Getenv("PATH"))
 								cmd.Stdin = ch
 								cmd.Stdout = ch
 								cmd.Stderr = ch.Stderr()
 								status := uint32(0)
-								if cmd.Run() != nil {
+								if err := cmd.Run(); err != nil {
 									status = 1
+									if exit, ok := err.(*exec.ExitError); ok {
+										status = uint32(exit.ExitCode())
+									}
 								}
 								ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{status}))
 								return
@@ -116,6 +132,21 @@ func TestHostSSHCommandAndSFTP(t *testing.T) {
 	policy := PolicyInput{Policy: Policy{HostExec: true, HostFiles: true}}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	// The dedicated Head identity uses the same pinned real SSH/SFTP transport.
+	p.PeerID = HeadHostPeerID
+	if _, err = FindProfilePeer(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	maintenance := p
+	maintenance.Sudo = false
+	maintenance.SudoPassword = ""
+	if err = Test(ctx, maintenance); err != nil {
+		t.Fatal("local SSH Docker connection test failed", err)
+	}
+	installation, err := InspectInstallation(ctx, maintenance)
+	if err != nil || installation.Existing() {
+		t.Fatal("local SSH installation inspection failed", installation, err)
+	}
 	result, err := HostOperation(ctx, p, policy, HostRequest{Operation: "exec", Command: "printf ssh-works"})
 	if err != nil || result.(map[string]any)["output"] != "ssh-works" {
 		t.Fatal(result, err)

@@ -4286,11 +4286,11 @@
     "container_hint": "Enter the Node Agent runtime for container troubleshooting. Requires an online Agent with remote control enabled.",
     "files_unavailable": "SSH is disconnected or host file access is not authorized. Configure Permissions & Host Management in Virtual Network.",
     "host": "Host SSH",
-    "host_hint": "Default: host SSH over EasyTier. Requires an explicit SSH association and host permissions, not an online Agent. Never falls back to a public endpoint or container.",
+    "host_hint": "Ordinary hosts use EasyTier SSH; the explicitly authorized Head host uses its saved SSH management endpoint. Both require a unique association and host permissions, not an online Agent. No automatic endpoint changes or container fallback.",
     "label": "Connection target",
     "open_container": "Open container tab",
     "open_host": "Open host SSH tab",
-    "ssh_timeout": "Virtual-network SSH timed out. Check EasyTier, the SSH port and host permissions.",
+    "ssh_timeout": "Host SSH timed out. Check the configured management endpoint or EasyTier, SSH port and host permissions.",
     "upload_path": "Before uploading, enter the full absolute destination including the file name. Existing files are never overwritten."
   }
 }

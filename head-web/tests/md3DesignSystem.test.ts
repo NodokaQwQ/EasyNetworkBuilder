@@ -267,7 +267,7 @@ test("terminal contrast, dark-mode tokens, and shape/elevation rules match the M
   assert.doesNotMatch(MD3_FONT_SANS, /Public Sans/);
 
   const theme = readFileSync("src/theme/createAppTheme.ts", "utf8");
-  assert.match(theme, /MuiLinearProgress:[\s\S]*?backgroundColor:\s*tokens\.primaryContainer,/);
-  assert.match(theme, /MuiSlider:[\s\S]*?rail:\s*\{\s*backgroundColor:\s*tokens\.primaryContainer,/);
+  assert.match(theme, /MuiLinearProgress:[\s\S]*?backgroundColor:\s*tokens\.surfaceContainerHighest,/);
+  assert.match(theme, /MuiSlider:[\s\S]*?rail:\s*\{\s*backgroundColor:\s*tokens\.surfaceContainerHighest,/);
   assert.match(theme, /MuiPopover:[\s\S]*?backgroundColor:\s*tokens\.surfaceContainer,/);
 });

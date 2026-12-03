@@ -16,6 +16,7 @@ import (
 	logger "github.com/NodokaQwQ/EasyNetworkBuilder/head/utils/log"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/virtualnet"
 	agent_runtime "github.com/NodokaQwQ/EasyNetworkBuilder/head/web/agent"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/web/api/remote"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/web/hostctl"
 	"github.com/google/uuid"
 )
@@ -110,6 +111,23 @@ func virtualnetFingerprint(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 	if e := req.BindParams(&p); e != nil {
 		return nil, virtualnetError(errors.New("invalid request"))
 	}
+	if p.PeerID == virtualnet.HeadHostPeerID {
+		result, endpoint, err := authorizeHeadHostEndpoint(ctx, req, p)
+		if err != nil {
+			return nil, virtualnetError(err)
+		}
+		if result["error"] != nil {
+			return result, nil
+		}
+		fp, err := virtualnet.Fingerprint(ctx, endpoint.Address, p.Port)
+		if err != nil {
+			result["error"] = err.Error()
+		} else {
+			result["fingerprint"] = fp
+			result["address"] = endpoint.Address
+		}
+		return result, nil
+	}
 	if _, e := virtualnet.FindPeer(ctx, p.PeerID, p.Address); e != nil {
 		return nil, virtualnetError(e)
 	}
@@ -130,6 +148,24 @@ func virtualnetSave(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 	var p virtualnet.ProfileInput
 	if e := req.BindParams(&p); e != nil {
 		return nil, virtualnetError(errors.New("invalid request"))
+	}
+	if p.PeerID == virtualnet.HeadHostPeerID {
+		result, endpoint, err := authorizeHeadHostEndpoint(ctx, req, p)
+		if err != nil {
+			return nil, virtualnetError(err)
+		}
+		if result["error"] != nil {
+			return result, nil
+		}
+		p.Address = endpoint.Address
+		if err = virtualnet.SaveProfile(dbcore.GetDBInstance(), p); err != nil {
+			result["error"] = err.Error()
+			return result, nil
+		}
+		hostctl.ClosePeer(p.PeerID)
+		virtualnetAudit(ctx, "authorize Head host SSH identity", p.PeerID)
+		result["saved"] = true
+		return result, nil
 	}
 	var existing virtualnet.Profile
 	if dbcore.GetDBInstance().First(&existing, "peer_id = ?", p.PeerID).Error == nil && existing.HostID != "" {
@@ -159,8 +195,34 @@ func loadVirtualnetProfile(ctx context.Context, req *rpc.JsonRpcRequest) (virtua
 	if !p.CredentialsPresent() {
 		return p, errors.New("configure SSH credentials first")
 	}
+	if p.PeerID == virtualnet.HeadHostPeerID && !remote.RemoteManagementEnabled() {
+		return p, errors.New("站点未启用远程管理")
+	}
 	_, e := virtualnet.FindProfilePeer(ctx, p)
 	return p, e
+}
+
+// Never infer the host from discovered peer.Local. Registering this powerful
+// exception requires a human session, explicit acknowledgement and reauth.
+func authorizeHeadHostEndpoint(ctx context.Context, req *rpc.JsonRpcRequest, in virtualnet.ProfileInput) (map[string]any, virtualnet.Profile, error) {
+	var auth struct {
+		virtualnetHostAuth
+		Confirmed bool `json:"head_host_confirmed"`
+	}
+	if req.BindParams(&auth) != nil || !auth.Confirmed {
+		return nil, virtualnet.Profile{}, errors.New("explicit Head host SSH authorization required")
+	}
+	result, err := authorizeVirtualnetHost(ctx, auth.virtualnetHostAuth)
+	if err != nil {
+		return nil, virtualnet.Profile{}, err
+	}
+	p, err := virtualnet.ResolveHeadHost(ctx, virtualnet.Profile{PeerID: in.PeerID, Address: in.Address, Port: in.Port})
+	if err != nil {
+		// Preserve grant rotation even when resolution fails.
+		result["error"] = err.Error()
+		return result, p, nil
+	}
+	return result, p, nil
 }
 func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	if e := denyAPIKey(ctx); e != nil {
