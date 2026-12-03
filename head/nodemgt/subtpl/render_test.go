@@ -135,9 +135,9 @@ func TestNativeTemplatePreservesRulesAndRemovesStaticCredentials(t *testing.T) {
 
 func TestUnsupportedTransportIsFilteredAndReported(t *testing.T) {
 	nodes := append(exampleNodes(), sub.Node{Name: "XHTTP", Protocol: "vless", Host: "xhttp.invalid", Port: 443, UUID: "test", Type: "xhttp"})
-	for _, client := range []string{"mihomo", "loon", "surge", "sing-box"} {
+	for _, client := range []string{"clash", "sing-box"} {
 		kind := client
-		if client == "mihomo" {
+		if client == "clash" {
 			kind = "clash"
 		}
 		doc, err := Render(client, DefaultTemplate(kind), nodes, nil)
@@ -248,10 +248,11 @@ func TestSingBoxEmptyGroupsReceiveValidDirectFallback(t *testing.T) {
 	}
 }
 
-func TestSurgeWarningIdentifiesUnsupportedNodeFeatures(t *testing.T) {
+func TestModernSurgePreservesVLESSReality(t *testing.T) {
 	doc, err := Render("surge", DefaultTemplate("surge"), exampleNodes()[1:], nil)
 	require.NoError(t, err)
-	require.Equal(t, []string{"JP VLESS: unsupported by surge (vless/reality)"}, doc.Warnings)
-	require.NotContains(t, doc.Body, "jp.example.com")
-	require.Contains(t, doc.Body, "PROXY = select, DIRECT")
+	require.Empty(t, doc.Warnings)
+	require.Contains(t, doc.Body, "jp.example.com")
+	require.Contains(t, doc.Body, "reality-public-key=public-key")
+	require.Contains(t, doc.Body, "PROXY = select, JP VLESS")
 }

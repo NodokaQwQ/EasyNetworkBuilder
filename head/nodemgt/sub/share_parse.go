@@ -44,6 +44,22 @@ func NodeFromShareLink(raw string) (Node, bool) {
 	}
 }
 
+// HasENBOptions lets converters reject malformed extensions instead of silently
+// falling back to a parser that cannot understand them.
+func HasENBOptions(raw string) bool {
+	if strings.HasPrefix(strings.ToLower(raw), "vmess://") {
+		payload := decodeShareBase64(raw[len("vmess://"):])
+		var data map[string]any
+		if json.Unmarshal([]byte(payload), &data) == nil {
+			_, exists := data["enb_options"]
+			return exists
+		}
+		return false
+	}
+	u, err := url.Parse(raw)
+	return err == nil && u.Query().Has("enb_options")
+}
+
 func parseURIShare(raw string) (Node, bool) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -131,7 +147,7 @@ func parseURIShare(raw string) (Node, bool) {
 		PublicKey:   firstQuery(q, "pbk", "publickey"),
 		ShortID:     firstQuery(q, "sid", "shortid"),
 		SpiderX:     firstQuery(q, "spx", "spiderx"),
-		ServiceName: firstQuery(q, "servicename", "service"),
+		ServiceName: firstQuery(q, "serviceName", "servicename", "service"),
 		ALPN:        firstQuery(q, "alpn"),
 		Mode:        firstQuery(q, "mode"),
 	}
@@ -229,6 +245,7 @@ func parseVmessShare(raw string) (Node, bool) {
 		Security:    security,
 		SNI:         str("sni", "host"),
 		Fingerprint: str("fp"),
+		ALPN:        str("alpn"),
 		Path:        str("path"),
 		HostHeader:  str("host"),
 	}
@@ -257,6 +274,7 @@ func parseVmessShare(raw string) (Node, bool) {
 	}
 	if net == "grpc" && n.ServiceName == "" {
 		n.ServiceName = str("path")
+		n.Mode = str("mode")
 	}
 	return n, true
 }

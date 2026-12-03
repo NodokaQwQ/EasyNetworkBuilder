@@ -322,6 +322,12 @@ test("admin RPC errors map to nodemgt i18n keys instead of raw English", () => {
   );
   assert.equal(nodemgtWarningMessage("An external node could not be parsed", (key) => key), "nodemgt.warn_extra_unparsed");
   assert.equal(
+    nodemgtWarningMessage("CDN: mihomo cannot apply configured options: xhttp_extra.h2Params", (key, opts) => `${key}|${opts?.name}|${opts?.client}|${opts?.fields}`),
+    "nodemgt.warn_unmapped_options|CDN|mihomo|xhttp_extra.h2Params",
+  );
+  assert.equal(nodemgtWarningMessage("An external node contains invalid ENB options and was not converted", (key) => key), "nodemgt.warn_invalid_enb_options");
+  assert.equal(nodemgtWarningMessage("An external node could not be converted to sing-box", (key) => key), "nodemgt.warn_extra_conversion");
+  assert.equal(
     nodemgtWarningMessage("An external node uses a protocol outside Lite-Plus subscription support", (key) => key),
     "nodemgt.warn_extra_unsupported",
   );
@@ -332,6 +338,9 @@ test("admin RPC errors map to nodemgt i18n keys instead of raw English", () => {
     "warn_unsupported_client",
     "warn_extra_unparsed",
     "warn_extra_unsupported",
+    "warn_unmapped_options",
+    "warn_invalid_enb_options",
+    "warn_extra_conversion",
   ];
   for (const locale of locales) {
     const file = new URL(`../src/i18n/locales/${locale}.json`, import.meta.url);

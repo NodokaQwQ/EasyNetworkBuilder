@@ -297,7 +297,10 @@ func shareTransportFields(transport string, cfg inboundcfg.Settings) (path, host
 	case "ws":
 		return cfg.WSPath, cfg.WSHost, "", ""
 	case "grpc":
-		return "", "", cfg.GRPCService, ""
+		if cfg.GRPCMulti {
+			return "", "", orDefault(cfg.GRPCService, "gun"), "multi"
+		}
+		return "", "", orDefault(cfg.GRPCService, "gun"), ""
 	case "httpupgrade":
 		return cfg.HTTPPath, cfg.HTTPHost, "", ""
 	case "xhttp":
@@ -411,6 +414,9 @@ func RenderClash(nodes []Node, extra []string) string {
 	b.WriteString("# Lite-Plus subscription\n")
 	b.WriteString("proxies:\n")
 	for _, n := range nodes {
+		if n.Type == "xhttp" && !strings.EqualFold(n.Protocol, "vless") {
+			continue
+		}
 		b.WriteString(clashProxy(n))
 	}
 	if len(extra) > 0 {
@@ -461,6 +467,9 @@ func clashProxy(n Node) string {
 		b.WriteString("    tls: true\n")
 		if n.SNI != "" {
 			fmt.Fprintf(&b, "    servername: %s\n", n.SNI)
+			if kind != "vless" && kind != "vmess" {
+				fmt.Fprintf(&b, "    sni: %s\n", n.SNI)
+			}
 		}
 		if n.Fingerprint != "" {
 			fmt.Fprintf(&b, "    client-fingerprint: %s\n", n.Fingerprint)
@@ -499,15 +508,10 @@ func clashProxy(n Node) string {
 		}
 		b.WriteString("      v2ray-http-upgrade: true\n")
 	case "xhttp":
-		b.WriteString("    ws-opts:\n")
-		fmt.Fprintf(&b, "      path: %s\n", orDefault(n.Path, "/"))
-		if n.HostHeader != "" {
-			b.WriteString("      headers:\n")
-			fmt.Fprintf(&b, "        Host: %s\n", n.HostHeader)
-		}
+		// XHTTP is not WebSocket. Its native Mihomo options are added below.
 	}
 	// Re-encode the single proxy only when advanced client options are present.
-	if len(n.ProtocolOptions.ClientOptions().Map()) > 0 {
+	if n.Type == "ws" || n.Type == "xhttp" || len(n.ProtocolOptions.ClientOptions().Map()) > 0 {
 		var rows []map[string]any
 		if yaml.Unmarshal([]byte(b.String()), &rows) == nil && len(rows) == 1 {
 			n.ApplyClashClientOptions(rows[0])
@@ -594,6 +598,9 @@ func RenderSingBox(nodes []Node, extra []string) (string, error) {
 	_ = extra
 	var outs []map[string]any
 	for _, n := range nodes {
+		if n.Type == "xhttp" {
+			continue
+		}
 		kind := singBoxType(n.Protocol)
 		item := map[string]any{
 			"type":        kind,
@@ -716,7 +723,7 @@ func RenderV2RayBase64(nodes []Node, extra []string) string {
 			if n.Type == "ws" {
 				vmessPath = inboundcfg.WSPathWithEarlyData(n.Path, n.WSMaxEarlyData)
 			}
-			if strings.EqualFold(n.Type, "grpc") && vmessPath == "" {
+			if strings.EqualFold(n.Type, "grpc") {
 				vmessPath = n.ServiceName
 			}
 			obj := map[string]any{
@@ -746,6 +753,9 @@ func RenderV2RayBase64(nodes []Node, extra []string) string {
 					obj["extra"] = n.XHTTPExtra
 				}
 			}
+			if n.Type == "grpc" && n.Mode != "" {
+				obj["mode"] = n.Mode
+			}
 			raw, _ := json.Marshal(obj)
 			lines = append(lines, "vmess://"+base64.StdEncoding.EncodeToString(raw))
 			continue
@@ -770,6 +780,15 @@ func RenderV2RayBase64(nodes []Node, extra []string) string {
 				scheme = "https"
 			}
 			u := url.URL{Scheme: scheme, Host: shareHostPort(n.Host, n.Port), User: url.UserPassword(shareUsername(n), n.Password)}
+			q := u.Query()
+			if n.SNI != "" {
+				q.Set("sni", n.SNI)
+			}
+			if n.ALPN != "" {
+				q.Set("alpn", n.ALPN)
+			}
+			optionsQuery(q, n)
+			u.RawQuery = q.Encode()
 			u.Fragment = n.Name
 			lines = append(lines, u.String())
 			continue

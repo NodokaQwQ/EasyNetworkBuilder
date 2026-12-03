@@ -34,7 +34,13 @@ func cleanName(name string) string {
 }
 
 func Proxies(nodes []sub.Node, extra []string) ([]substore.Proxy, []string) {
+	proxies, _, warnings := proxiesWithNodes(nodes, extra)
+	return proxies, warnings
+}
+
+func proxiesWithNodes(nodes []sub.Node, extra []string) ([]substore.Proxy, map[string]sub.Node, []string) {
 	proxies := make([]substore.Proxy, 0, len(nodes)+len(extra))
+	sources := map[int]sub.Node{}
 	warnings := []string{}
 	for _, n := range nodes {
 		kind := strings.ToLower(n.Protocol)
@@ -111,11 +117,23 @@ func Proxies(nodes []sub.Node, extra []string) ([]substore.Proxy, []string) {
 			}
 			p["xhttp-opts"] = opts
 		}
+		sources[len(proxies)] = n
 		proxies = append(proxies, p)
 		n.ApplyClashClientOptions(map[string]any(p))
 	}
 	for _, raw := range extra {
 		p, err := proxyparser.Parse(raw)
+		n, hasNode := sub.NodeFromShareLink(raw)
+		if !hasNode && sub.HasENBOptions(raw) {
+			warnings = append(warnings, "An external node contains invalid ENB options and was not converted")
+			continue
+		}
+		// The library does not understand ENB extensions or all XHTTP URIs.
+		// Retain its other external fields; only use ENB as a fallback/overlay.
+		if err != nil && hasNode {
+			converted, _ := Proxies([]sub.Node{n}, nil)
+			p, err = map[string]any(converted[0]), nil
+		}
 		if err != nil {
 			warnings = append(warnings, "An external node could not be parsed")
 			continue
@@ -126,18 +144,27 @@ func Proxies(nodes []sub.Node, extra []string) ([]substore.Proxy, []string) {
 			warnings = append(warnings, "An external node uses a protocol outside Lite-Plus subscription support")
 			continue
 		}
+		if hasNode {
+			n.ApplyClashClientOptions(p)
+			sources[len(proxies)] = n
+		}
 		proxies = append(proxies, substore.Proxy(p))
 	}
 	used := map[string]bool{}
-	for _, p := range proxies {
+	byName := map[string]sub.Node{}
+	for i, p := range proxies {
 		base := cleanName(substore.GetString(p, "name"))
 		name := base
 		for n := 2; used[name]; n++ {
 			name = fmt.Sprintf("%s (%d)", base, n)
 		}
 		p["name"], used[name] = name, true
+		if n, ok := sources[i]; ok {
+			n.Name = name
+			byName[name] = n
+		}
 	}
-	return proxies, warnings
+	return proxies, byName, warnings
 }
 
 // Prepare removes embedded node credentials before saving or rendering a template.
@@ -259,13 +286,8 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 	if err != nil {
 		return doc, err
 	}
-	proxies, warnings := Proxies(nodes, extra)
+	proxies, sources, warnings := proxiesWithNodes(nodes, extra)
 	doc.Warnings = append(doc.Warnings, warnings...)
-	for _, n := range nodes {
-		if n.HasClientOnlyUnsupportedOptions(client) {
-			doc.Warnings = append(doc.Warnings, fmt.Sprintf("%s: %s cannot apply every configured TLS/WS override; use a compatible native client configuration", n.Name, client))
-		}
-	}
 	prod, err := producer(client)
 	if err != nil {
 		return doc, err
@@ -277,7 +299,13 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 		if tpl.Kind == "loon" || tpl.Kind == "surge" {
 			outputType = ""
 		}
-		v, e := prod.Produce([]substore.Proxy{p}, outputType, &substore.ProduceOptions{ClientCompatibilityMode: true})
+		var v any
+		var e error
+		if modernNative(client, p) {
+			v, e = modernNativeLine(prod, client, p, nativeNode(p, sources))
+		} else {
+			v, e = produceClient(prod, client, []substore.Proxy{p}, outputType)
+		}
 		// Native producers return text; YAML producers return Proxy slices; sing-box returns JSON.
 		supported := e == nil
 		switch value := v.(type) {
@@ -303,13 +331,32 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 		}
 		filtered = append(filtered, p)
 		names = append(names, substore.GetString(p, "name"))
+		if n, ok := sources[substore.GetString(p, "name")]; ok {
+			fields := n.UnsupportedClientOptions(client)
+			if n.Type == "xhttp" && client == "mihomo" {
+				_, missing := n.MihomoXHTTPOptions()
+				for _, field := range missing {
+					fields = append(fields, "xhttp_extra."+field)
+				}
+			}
+			if n.Type == "xhttp" && (client == "loon" || client == "surge" || client == "surge-mac") {
+				_, missing := n.NativeXHTTPOptions(client)
+				for _, field := range missing {
+					fields = append(fields, "xhttp_extra."+field)
+				}
+			}
+			if len(fields) > 0 {
+				sort.Strings(fields)
+				doc.Warnings = append(doc.Warnings, fmt.Sprintf("%s: %s cannot apply configured options: %s", n.Name, client, strings.Join(fields, ", ")))
+			}
+		}
 	}
 	if len(names) == 0 {
 		names = []string{"DIRECT"}
 	}
 	switch tpl.Kind {
 	case "clash":
-		converted, err := prod.Produce(filtered, "internal", &substore.ProduceOptions{ClientCompatibilityMode: true})
+		converted, err := produceClient(prod, client, filtered, "internal")
 		if err != nil {
 			return doc, err
 		}
@@ -319,11 +366,8 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 		}
 		maps := make([]map[string]any, 0, len(items))
 		for _, item := range items {
-			for _, n := range nodes {
-				if n.Name == substore.GetString(item, "name") {
-					n.ApplyClashClientOptions(map[string]any(item))
-					break
-				}
+			if n, ok := sources[substore.GetString(item, "name")]; ok {
+				n.ApplyClashClientOptions(map[string]any(item))
 			}
 			maps = append(maps, map[string]any(item))
 		}
@@ -349,21 +393,66 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 	case "loon", "surge":
 		sections := map[string]string{}
 		if client == "loon" {
-			proxyLines, chainLines, err := substore.BuildLoonProxySections(filtered, nativeGroupNames(prepared))
+			bases := make([]substore.Proxy, 0, len(filtered))
+			replacements := map[string]string{}
+			for _, p := range filtered {
+				if modernNative(client, p) {
+					line, e := modernNativeLine(prod, client, p, nativeNode(p, sources))
+					if e != nil {
+						return doc, e
+					}
+					replacements[substore.GetString(p, "name")] = strings.TrimSpace(line)
+					base := substore.Proxy{}
+					for k, v := range p {
+						base[k] = v
+					}
+					delete(base, "network")
+					if substore.GetString(base, "flow") == "" {
+						delete(base, "flow")
+					}
+					if substore.GetString(base, "encryption") == "" {
+						delete(base, "encryption")
+					}
+					bases = append(bases, base)
+				} else {
+					bases = append(bases, p)
+				}
+			}
+			proxyLines, chainLines, err := substore.BuildLoonProxySections(bases, nativeGroupNames(prepared))
 			if err != nil {
 				return doc, err
 			}
-			sections["proxy"], sections["proxy chain"] = proxyLines, chainLines
+			lines := strings.Split(proxyLines, "\n")
+			for i, line := range lines {
+				if name, _, ok := strings.Cut(line, "="); ok {
+					if replacement, exists := replacements[strings.TrimSpace(name)]; exists {
+						lines[i] = replacement
+					}
+				}
+			}
+			sections["proxy"], sections["proxy chain"] = strings.Join(lines, "\n"), chainLines
 		} else {
-			value, err := prod.Produce(filtered, "", &substore.ProduceOptions{ClientCompatibilityMode: true})
-			if err != nil {
-				return doc, err
+			var lines strings.Builder
+			for _, p := range filtered {
+				if modernNative(client, p) {
+					line, e := modernNativeLine(prod, client, p, nativeNode(p, sources))
+					if e != nil {
+						return doc, e
+					}
+					lines.WriteString(line)
+				} else {
+					value, e := prod.Produce([]substore.Proxy{p}, "", &substore.ProduceOptions{ClientCompatibilityMode: true})
+					if e != nil {
+						return doc, e
+					}
+					line, ok := value.(string)
+					if !ok {
+						return doc, fmt.Errorf("unexpected native converter result")
+					}
+					lines.WriteString(line)
+				}
 			}
-			var ok bool
-			sections["proxy"], ok = value.(string)
-			if !ok {
-				return doc, fmt.Errorf("unexpected native converter result")
-			}
+			sections["proxy"] = lines.String()
 		}
 		doc.Body = replaceSections(prepared, sections)
 		doc.Body = strings.ReplaceAll(doc.Body, "__PROXY_NODES__", strings.Join(names, ", "))
@@ -381,11 +470,8 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 			return doc, fmt.Errorf("unexpected JSON converter result")
 		}
 		for _, out := range generated {
-			for _, n := range nodes {
-				if n.Name == fmt.Sprint(out["tag"]) {
-					n.ApplySingBoxClientOptions(out)
-					break
-				}
+			if n, ok := sources[fmt.Sprint(out["tag"])]; ok {
+				n.ApplySingBoxClientOptions(out)
 			}
 		}
 		var root map[string]any

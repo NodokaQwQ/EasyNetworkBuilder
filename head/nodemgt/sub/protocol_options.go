@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/nodemgt/inboundcfg"
@@ -65,7 +66,7 @@ func (n Node) ApplySingBoxClientOptions(item map[string]any) {
 		}
 	}
 	if tls, ok := item["tls"].(map[string]any); ok {
-		if n.TLSMinVersion != "" || n.TLSMaxVersion != "" {
+		if (n.Fingerprint == "" && n.Security != "reality") || n.TLSMinVersion != "" || n.TLSMaxVersion != "" || n.TLSSessionResumption != nil {
 			delete(tls, "utls")
 		}
 		if n.TLSMinVersion != "" {
@@ -83,7 +84,7 @@ func (n Node) ApplySingBoxClientOptions(item map[string]any) {
 		}
 		path, size, header := shareWSOptions(n)
 		ws["path"] = path
-		headers := map[string]any{}
+		headers := copyHeaders(ws["headers"])
 		for k, v := range n.WSHeaders {
 			headers[k] = v
 		}
@@ -107,11 +108,28 @@ func durationSeconds(v string) any {
 	if err != nil {
 		return v
 	}
-	return d.Seconds()
+	// Mihomo's schema accepts whole seconds only. Round up, never silently
+	// truncate a positive duration to zero (which would select its default).
+	return int64(d/time.Second) + boolInt(d%time.Second != 0)
+}
+
+func boolInt(value bool) int64 {
+	if value {
+		return 1
+	}
+	return 0
 }
 
 // ApplyClashClientOptions maps only fields with a native Mihomo equivalent.
 func (n Node) ApplyClashClientOptions(item map[string]any) {
+	if n.Fingerprint == "" {
+		delete(item, "client-fingerprint")
+	}
+	if n.Type == "xhttp" {
+		opts, _ := n.MihomoXHTTPOptions()
+		item["network"], item["xhttp-opts"] = "xhttp", opts
+		delete(item, "ws-opts")
+	}
 	if n.Protocol == "anytls" {
 		if n.IdleSessionCheckInterval != "" {
 			item["idle-session-check-interval"] = durationSeconds(n.IdleSessionCheckInterval)
@@ -130,7 +148,7 @@ func (n Node) ApplyClashClientOptions(item map[string]any) {
 		if n.Heartbeat != "" {
 			d, e := time.ParseDuration(n.Heartbeat)
 			if e == nil {
-				item["heartbeat-interval"] = d.Milliseconds()
+				item["heartbeat-interval"] = d.Milliseconds() + boolInt(d%time.Millisecond != 0)
 			}
 		}
 		if n.UDPRelayMode != "" {
@@ -148,7 +166,7 @@ func (n Node) ApplyClashClientOptions(item map[string]any) {
 		}
 		path, size, header := shareWSOptions(n)
 		ws["path"] = path
-		headers := map[string]any{}
+		headers := copyHeaders(ws["headers"])
 		for k, v := range n.WSHeaders {
 			headers[k] = v
 		}
@@ -167,8 +185,84 @@ func (n Node) ApplyClashClientOptions(item map[string]any) {
 	}
 }
 
+func copyHeaders(raw any) map[string]any {
+	headers := map[string]any{}
+	if existing, ok := raw.(map[string]any); ok {
+		for key, value := range existing {
+			headers[key] = value
+		}
+	}
+	return headers
+}
+
 func (n Node) HasClientOnlyUnsupportedOptions(client string) bool {
-	return n.WSHeartbeatPeriod != nil || n.TLSSessionResumption != nil || (client != "sing-box" && (n.TLSMinVersion != "" || n.TLSMaxVersion != ""))
+	return len(n.UnsupportedClientOptions(client)) > 0
+}
+
+// UnsupportedClientOptions reports field names only, never option values or credentials.
+func (n Node) UnsupportedClientOptions(client string) []string {
+	var fields []string
+	if client == "v2ray" {
+		// Native Xray TLS/WS overrides have no universal URI representation.
+		if len(n.WSHeaders) > 0 || n.WSHeartbeatPeriod != nil || n.TLSMinVersion != "" || n.TLSMaxVersion != "" || n.TLSSessionResumption != nil {
+			fields = append(fields, "enb_options (requires an ENB-aware URI importer)")
+		}
+		return fields
+	}
+	if n.Type == "grpc" && n.Mode == "multi" && client != "loon" && client != "surge" && client != "surge-mac" {
+		fields = append(fields, "grpc_multi")
+	}
+	if (client == "surge" || client == "surge-mac") && n.Fingerprint != "" {
+		switch n.Fingerprint {
+		case "auto", "none", "apple-26", "chromium-155":
+		default:
+			fields = append(fields, "fingerprint (native Surge profile differs)")
+		}
+	}
+	if client == "mihomo" || client == "clash" || client == "stash" {
+		for key, value := range map[string]string{"idle_session_check_interval": n.IdleSessionCheckInterval, "idle_session_timeout": n.IdleSessionTimeout} {
+			if d, err := time.ParseDuration(value); err == nil && d%time.Second != 0 {
+				fields = append(fields, key+" (rounded up to whole seconds)")
+			}
+		}
+		if d, err := time.ParseDuration(n.Heartbeat); err == nil && d%time.Millisecond != 0 {
+			fields = append(fields, "heartbeat (rounded up to whole milliseconds)")
+		}
+	}
+	if n.WSHeartbeatPeriod != nil {
+		fields = append(fields, "ws_heartbeat_period")
+	}
+	if n.TLSSessionResumption != nil {
+		fields = append(fields, "tls_session_resumption")
+	}
+	if client != "sing-box" {
+		if n.TLSMinVersion != "" {
+			fields = append(fields, "tls_min_version")
+		}
+		if n.TLSMaxVersion != "" {
+			fields = append(fields, "tls_max_version")
+		}
+	}
+	if client == "loon" || client == "surge" || client == "surge-mac" {
+		if client == "loon" && len(n.WSHeaders) > 0 {
+			fields = append(fields, "ws_headers")
+		}
+		if n.Type == "ws" {
+			_, size, header := shareWSOptions(n)
+			if size != nil {
+				fields = append(fields, "ws_max_early_data")
+			}
+			if header != "" {
+				fields = append(fields, "ws_early_data_header_name")
+			}
+		}
+		for key := range n.ProtocolOptions.ClientOptions().Map() {
+			if strings.HasPrefix(key, "idle_session_") || key == "min_idle_session" || key == "heartbeat" || key == "congestion_control" || strings.HasPrefix(key, "udp_") {
+				fields = append(fields, key)
+			}
+		}
+	}
+	return fields
 }
 
 func optionsQuery(q url.Values, n Node) {

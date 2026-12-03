@@ -78,6 +78,31 @@ func TestPublicDeliveryMatchesPreviewAndRespectsGrants(t *testing.T) {
 	w := publicSubscription(st, row.Token, "?target=loon&format=clash", "mihomo/1.19")
 	require.Equal(t, 200, w.Code)
 	require.Equal(t, "loon", w.Header().Get("X-Subscription-Client"))
+	require.Contains(t, w.Body.String(), "[Proxy]")
+}
+
+func TestXHTTPDeliveryAndWarningsAcrossFormats(t *testing.T) {
+	st, row := subscriptionFixture(t)
+	in := models.Inbound{ID: "cdn", NodeUUID: "n1", Core: "xray", Name: "CDN,=Backup", Protocol: "vless", Port: 443, Enabled: true,
+		SettingsJSON: `{"share_strategy":"other","public_host":"cdn.example.com","security":"tls","sni":"cdn.example.com","transport":"xhttp","http_path":"/edge/","http_mode":"stream-up","xhttp_extra":{"xPaddingBytes":"192-768","xPaddingObfsMode":true,"xPaddingHeader":"X-Transfer-Meta","xmux":{"hKeepAlivePeriod":0}}}`}
+	require.NoError(t, st.UpsertInbound(&in))
+	require.NoError(t, st.ReplaceGrants(row.UserID, []string{"cdn"}))
+	for _, query := range []string{"?target=mihomo", "?format=clash", "?target=mihomo&format=clash"} {
+		w := publicSubscription(st, row.Token, query, "")
+		require.Equal(t, 200, w.Code)
+		require.Contains(t, w.Body.String(), "cdn.example.com")
+		require.Contains(t, w.Body.String(), "x-padding-header: X-Transfer-Meta")
+		require.NotContains(t, w.Body.String(), "ws-opts")
+	}
+	for _, req := range []GenerateRequest{{Target: "sing-box"}, {Format: "sing-box"}} {
+		doc, err := Generate(st, row, req)
+		require.NoError(t, err)
+		require.NotContains(t, doc.Body, "cdn.example.com")
+		require.NotEmpty(t, doc.Warnings)
+	}
+	w := publicSubscription(st, row.Token, "?target=sing-box", "")
+	require.Equal(t, "1", w.Header().Get("X-Subscription-Warning-Count"))
+	require.NotContains(t, fmt.Sprint(w.Header()), "CDN")
 }
 
 func TestServePanelUsesListenPortIsolation(t *testing.T) {

@@ -45,14 +45,14 @@ func Generate(st *store.Store, row models.Subscription, req GenerateRequest) (su
 		return empty, err
 	}
 	extra := ExpandedExtras(st, row.UserID, row.ExtraURLs)
-	explicitLegacyFormat := strings.TrimSpace(req.Format) != ""
+	explicitLegacyFormat := strings.TrimSpace(req.Target) == "" && strings.TrimSpace(req.Format) != "" && selection.LegacyFormat != ""
 	if req.Template == nil && (selection.Client == "v2ray" || explicitLegacyFormat) {
 		format := selection.LegacyFormat
 		if format == "" {
 			format = "xray"
 		}
 		body, ctype, err := sub.Render(format, nodes, extra)
-		return subtpl.Document{Body: body, ContentType: ctype, Client: selection.Client, Warnings: []string{}}, err
+		return subtpl.Document{Body: body, ContentType: ctype, Client: selection.Client, Warnings: sub.LegacyWarnings(format, nodes, extra)}, err
 	}
 	tpl := req.Template
 	if tpl == nil {
@@ -63,7 +63,7 @@ func Generate(st *store.Store, row models.Subscription, req GenerateRequest) (su
 	}
 	if tpl == nil && selection.LegacyFormat != "" {
 		body, ctype, err := sub.Render(selection.LegacyFormat, nodes, extra)
-		return subtpl.Document{Body: body, ContentType: ctype, Client: selection.Client, Warnings: []string{}}, err
+		return subtpl.Document{Body: body, ContentType: ctype, Client: selection.Client, Warnings: sub.LegacyWarnings(selection.LegacyFormat, nodes, extra)}, err
 	}
 	kind := store.TemplateKindForClient(selection.Client)
 	if tpl == nil {

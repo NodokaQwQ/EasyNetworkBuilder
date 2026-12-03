@@ -482,6 +482,11 @@ func Write(c *gin.Context, st *store.Store, token string) {
 		}
 	}
 	c.Header("X-Subscription-Client", doc.Client)
+	if len(doc.Warnings) > 0 {
+		// Detailed diagnostics stay in authenticated previews; names/options may
+		// contain private data and must not be put in response headers or logs.
+		c.Header("X-Subscription-Warning-Count", strconv.Itoa(len(doc.Warnings)))
+	}
 	c.Data(http.StatusOK, doc.ContentType, []byte(doc.Body))
 }
 

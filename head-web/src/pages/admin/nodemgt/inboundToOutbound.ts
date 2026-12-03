@@ -407,6 +407,17 @@ export function nodemgtWarningMessage(
 ) {
   const text = String(raw ?? "").trim();
   if (!text) return "";
+  const options = text.match(/^(.+): ([^:]+) cannot apply configured options: (.+)$/i);
+  if (options) {
+    return translate("nodemgt.warn_unmapped_options", {
+      name: options[1].trim(), client: options[2].trim(), fields: options[3].trim(),
+    });
+  }
+  if (/^An external node contains invalid ENB options and was not converted$/i.test(text)) {
+    return translate("nodemgt.warn_invalid_enb_options");
+  }
+  const conversion = text.match(/^An external node could not be converted to (.+)$/i);
+  if (conversion) return translate("nodemgt.warn_extra_conversion", { client: conversion[1] });
   const unsupported = text.match(/^(.+): unsupported by ([^()]+) \((.+)\)$/i);
   if (unsupported) {
     return translate("nodemgt.warn_unsupported_client", {
