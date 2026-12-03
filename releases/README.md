@@ -2,9 +2,11 @@
 
 Head、Node 的 ENB 正式版本分别从 **0.0.1** 起步。旧 Lite/ENB 测试镜像仍保留真实旧版本，不改标签、不冒充0.0.1。
 
-## Head 0.2.1（发布准备中）
+## Head 0.2.1（2026-12-03）
 
-只更新 Head，Node 保持 0.2.0；新增显式授权的 Head 宿主机 SSH 接入，复用独立 Node 的部署与管理，修正进度条／滑块配色并内置 ENB 主题 1.2.1。计划仅开放 Head 0.2.0 → 0.2.1。正式镜像、固定 digest 升级／回滚验收及清单发布尚未完成；当前可部署版本仍以 stable 清单为准。见 [0.2.1.md](0.2.1.md)。
+只更新 Head，Node 保持 0.2.0；新增显式授权的 Head 宿主机 SSH 接入，复用独立 Node 的部署与管理，修正进度条／滑块配色并内置 ENB 主题 1.2.1。仅开放 **Head 0.2.0 → 0.2.1**。干净源码及版本标签提交 `ef561b8890200226bd1b8ce296c9e31bc922aaba`，远端 index digest `sha256:8ca09dce8f9d965d13657217c3a7adb33bb542f59e744286a0e60d30fc45200e`，仅 Linux/amd64。
+
+正式镜像及固定 digest 升级／健康失败完整数据回滚通过，版本清单保留历史、Node 目录不变。未移动 Docker latest，未升级线上；真实本机 SSH 部署与浏览器端到端边界见 [0.2.1.md](0.2.1.md) / [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.2.1)。
 
 ## Head / Node 0.2.0（2026-12-03）
 
@@ -46,7 +48,7 @@ GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetw
 
 ## 文件与发现
 
-- 当前版本为 Head / Node `0.2.0`。历史 Head `0.0.5` 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。其镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以已发布的 stable 清单为准。
+- 当前版本为 Head `0.2.1` / Node `0.2.0`。历史 Head `0.0.5` 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。其镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以已发布的 stable 清单为准。
 
 - `versions.json`：下一次构建的 Head/Node 版本，各自递增。
 - `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，最新版本优先。

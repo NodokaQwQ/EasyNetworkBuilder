@@ -13,7 +13,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **分组件许可：[Head 后端 MIT](head/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
-> 当前已发布版本为 **Head / Node 0.2.0**（Linux/amd64）；**Head 0.2.1 正在准备发布，Node 保持 0.2.0**。未移动 Docker latest，未自动部署线上。已发布身份与验证见 [0.2.0](releases/0.2.0.md)，本次变更与待验收项见 [0.2.1](releases/0.2.1.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
+> 当前已发布版本为 **Head 0.2.1 / Node 0.2.0**（Linux/amd64），本次仅更新 Head，Node 无需额外更新。未移动 Docker latest，未自动部署线上。镜像身份、升级／回滚验证与限制见 [0.2.1](releases/0.2.1.md) 和 [0.2.0](releases/0.2.0.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
 
 ## 项目特点
 
@@ -29,7 +29,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 Node 内的终端、文件、命令、MCP、防火墙和服务保护分别授权；宿主机 SSH 终端、SFTP、命令以及指定 Compose 项目另行管理。敏感入口要求管理员二次认证，SSH 使用固定主机指纹校验，保存的凭据加密且不回显。
 
-**Head 0.2.1（发布准备中）**：「虚拟内网」新增独立的 **Head 宿主机** SSH 入口，经明确确认及管理员二次认证保存，可在本机部署独立 Node，复用权限管理、终端／SFTP／命令、Node 维护和 Node 驱动的容器管理。不依赖 EasyTier 发现，也不自动让宿主机入网或开启出口；普通发现设备仍禁止使用本机地址。配置方法见[使用指南](docs/guide.md#head-宿主机部署-node)。
+**Head 0.2.1**：「虚拟内网」新增独立的 **Head 宿主机** SSH 入口，经明确确认及管理员二次认证保存，可在本机部署独立 Node，复用权限管理、终端／SFTP／命令、Node 维护和 Node 驱动的容器管理。不依赖 EasyTier 发现，也不自动让宿主机入网或开启出口；普通发现设备仍禁止使用本机地址。配置方法见[使用指南](docs/guide.md#head-宿主机部署-node)。
 
 ### 服务管理与双目标工作台（0.1.0）
 

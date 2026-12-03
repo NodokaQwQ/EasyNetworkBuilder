@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.2.1",
+      "hash": "ef561b8890200226bd1b8ce296c9e31bc922aaba",
+      "image": "docker.io/nodokaqwq/enb@sha256:8ca09dce8f9d965d13657217c3a7adb33bb542f59e744286a0e60d30fc45200e",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.2.0"
+      ],
+      "published_at": "2026-12-03T08:47:39.315986Z",
+      "notes": "# Head 0.2.1\n\n本次仅更新 Head，Node 保持已发布的 **0.2.0**，目标平台 Linux/amd64。不移动 Docker latest，不自动升级线上实例。\n\n正式镜像已推送并完成固定 digest 隔离升级／失败回滚验收；发布不代表已部署线上。\n\n## 镜像身份\n\n干净构建源码及 Git 标签 `head-v0.2.1`：`ef561b8890200226bd1b8ce296c9e31bc922aaba`。发布目录与本说明由后续文档提交维护。\n\n| 项目 | 身份 |\n| --- | --- |\n| 不可变版本标签 | `docker.io/nodokaqwq/enb:head-v0.2.1` |\n| 远端 OCI index digest | `sha256:8ca09dce8f9d965d13657217c3a7adb33bb542f59e744286a0e60d30fc45200e` |\n| Linux/amd64 manifest digest | `sha256:8f792543718ef07739868182b9124d054545718692fe25364de6932a53be3ad1` |\n| ENB 主题附件 | `enb-theme.zip` 1.2.1，SHA256 `02f70d83ed5ad253c7ffaf5d0c7f024584ce0f42165b1051e000f5f29530d7c9` |\n\n稳定清单使用 `docker.io/nodokaqwq/enb@sha256:…` 固定 index digest；已读取远端 raw manifest 计算 SHA256，并核对 OCI version / revision / component。未发布 arm64 镜像，未重建或推送 Node。\n\n## 新增与修正\n\n- 「虚拟内网」新增独立 **Head 宿主机** SSH 身份 `head:self`。首次配置需明确确认目标、管理员二次认证及独立核实 SSH 指纹；支持容器可达的宿主机网关／本机地址，域名保存为数值 IP。\n- 通过现有 SSH 流程在宿主机部署独立 Node，复用权限应用、升级、暂停／恢复；宿主机终端、SFTP、命令及服务 SSH 使用明确保存的管理地址，不依赖 EasyTier 发现。\n- 普通设备的本机地址限制不变；拒绝 link-local、未指定、组播和 scoped 地址，不以 EasyTier 的 `local` 标记推断 Head 宿主机。\n- Head 不挂 Docker Socket；容器管理仍经在线 Node 0.2.0 和显式 `node_containers` 权限执行。终端／SFTP／普通命令不自动 sudo，配置 SSH 不会自动授予功能权限。\n- 修正管理后台进度条／滑块轨道与语义色进度条配色，公共 ENB Material You 主题升至 **1.2.1** 并同步内置资源，允许已安装的 1.2.0 刷新。\n\n## 升级范围与操作边界\n\n仅开放 **Head 0.2.0 → 0.2.1**。Head 独立宿主机更新器、单实例 SQLite 与持久目录布局要求不变；保留所有历史版本记录。恢复停机快照可能丢失升级后的写入，应先备份并安排维护窗口。\n\nNode 0.2.0 无需重建或升级，旧于 0.2.0 的 Node 若需容器管理仍应沿已验证路径单独升级。升级不会自动授权 Docker Socket、安装 SSH／Docker、修改 sudoers、接管已有 Node、加入 EasyTier 或启用代理出口。\n\n配置步骤见[使用指南](../docs/guide.md#head-宿主机部署-node)，权限分层见[权限说明](../deploy/easytier/PERMISSIONS.md)。bridge 网络中的 `127.0.0.1` 指向 Head 容器自身，实际宿主机端点由管理员确认并核实指纹。\n\n## 验证与限制\n\n版本整理后的最终回归通过：Head 全仓测试、vet、virtualnet / jsonrpc / hostctl / dbcore 竞态测试，管理前端 839 项测试、构建与改动页面／主题配置 ESLint，公共主题 6 项测试与打包，发布／目录布局脚本 9 项、宿主更新器 18 项测试。包含真实隔离 SSH exec / SFTP / 指纹拒绝，以及受限假 Docker 连接与安装检查。\n\n- 正式版本标签及推送后固定 digest 均通过启动冒烟：首启安装门禁、嵌入 HTML、匿名拒绝、EasyTier CLI 与无意外重启。\n- 真实 Docker Compose 和正式宿主更新器通过远端固定 digest 完成 **0.2.0 → 0.2.1**，核对准确 version / hash、`enb_update_ready=true` 和旧 ENB 主题自动刷新至 1.2.1。\n- 在新版本实际就绪后注入健康失败，并写入失败 SQLite／文件标记；恢复旧 0.2.0 镜像、完整停机数据、文件所有权与 0640 权限，保留失败数据。最终验收未替换 pull / inspect / Compose 执行器，仅故障分支注入健康失败。\n- 构建仍有既有前端 chunk 体积、依赖及 Docker FROM 默认参数警告，不影响本轮验证通过。\n\n这些测试不等于真实 Head 宿主机 SSH + Docker 部署、浏览器 PTY／SFTP 并存、完整代理出口或生产验收。目标确为宿主机须由管理员确认，IP 本身不是证明。许可范围沿用[分组件许可](../LICENSE)，不宣称完整 Head 镜像均为 MIT。\n"
+    },
+    {
       "version": "0.2.0",
       "hash": "86438a32d52818d78a2f7bea53ad51795bc213f0",
       "image": "docker.io/nodokaqwq/enb@sha256:4fdf744457031e5a4a62cee5edcefdb2a219c25f5e10b8d29a597238ece75e4f",
