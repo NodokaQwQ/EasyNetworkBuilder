@@ -13,7 +13,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **分组件许可：[Head 后端 MIT](head/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
-> 当前已发布版本为 **Head 0.2.1 / Node 0.2.0**（Linux/amd64），本次仅更新 Head，Node 无需额外更新。未移动 Docker latest，未自动部署线上。镜像身份、升级／回滚验证与限制见 [0.2.1](releases/0.2.1.md) 和 [0.2.0](releases/0.2.0.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
+> 当前已发布版本为 **Head 0.2.2 / Node 0.2.0**（Linux/amd64），本次仅更新 Head，修复订阅丢参与过时客户端过滤，Node 无需额外更新。未移动 Docker latest，未自动部署线上。镜像身份、升级／回滚验证与限制见 [0.2.2](releases/0.2.2.md) 和 [0.2.0](releases/0.2.0.md)，不宣称完整业务或生产验收。官方镜像为 [`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，可部署版本和兼容来源以 [发布目录](releases/README.md) 及实际可读取的稳定清单为准。
 
 ## 项目特点
 

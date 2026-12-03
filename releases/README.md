@@ -2,6 +2,12 @@
 
 Head、Node 的 ENB 正式版本分别从 **0.0.1** 起步。旧 Lite/ENB 测试镜像仍保留真实旧版本，不改标签、不冒充0.0.1。
 
+## Head 0.2.2（2026-12-03）
+
+只更新 Head，Node 保持 0.2.0。修复重名／改名、外部链接及分享往返丢参，补齐 Mihomo VLESS XHTTP、当前 Loon XHTTP／gRPC 与新版 Surge VLESS／HTTPUpgrade 原生适配；无法映射字段明确警告。仅开放 **Head 0.2.1 → 0.2.2**。
+
+干净源码及标签 `e5e51ece7c4a90385d5351c9afea6a851928eeaf`，Linux/amd64，远端 index digest `sha256:9ac8a8dec909da519bad1283916813b372a13e1904a8a598fe66d7902fac328e`。源码回归、正式镜像冒烟与固定 digest 升级／失败数据回滚通过；Mihomo 两版实际连接通过，Loon／Surge 未实机验收。未移动 Docker latest，未升级线上。完整说明见 [0.2.2.md](0.2.2.md) / [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.2.2)。
+
 ## Head 0.2.1（2026-12-03）
 
 只更新 Head，Node 保持 0.2.0；新增显式授权的 Head 宿主机 SSH 接入，复用独立 Node 的部署与管理，修正进度条／滑块配色并内置 ENB 主题 1.2.1。仅开放 **Head 0.2.0 → 0.2.1**。干净源码及版本标签提交 `ef561b8890200226bd1b8ce296c9e31bc922aaba`，远端 index digest `sha256:8ca09dce8f9d965d13657217c3a7adb33bb542f59e744286a0e60d30fc45200e`，仅 Linux/amd64。
@@ -48,7 +54,7 @@ GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetw
 
 ## 文件与发现
 
-- 当前版本为 Head `0.2.1` / Node `0.2.0`。历史 Head `0.0.5` 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。其镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以已发布的 stable 清单为准。
+- 当前版本为 Head `0.2.2` / Node `0.2.0`。历史 Head `0.0.5` 允许来源仅 `0.0.4`；版本与验证边界见 [0.0.5.md](0.0.5.md)。其镜像 `docker.io/nodokaqwq/enb:head-v0.0.5`，Linux/amd64，源码 `520a701b343f38b3ab29de49fbb5574533ede3e1`，不可变 digest `sha256:b7aae6defda23e5753f9c0645454d9dc8b5deaabe77446214fa009765c99c89e`。不自动安装宿主机 updater 或更新线上，不移动 latest。实时可发现版本以已发布的 stable 清单为准。
 
 - `versions.json`：下一次构建的 Head/Node 版本，各自递增。
 - `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，最新版本优先。
@@ -64,7 +70,7 @@ GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetw
 
 当前源码目录为 `head/`、`head-web/`、`node/`，正式镜像的新主程序路径为 `/app/head`、`/app/node`；旧路径仅作为兼容链接保留，不改历史镜像。Go linker 参数须使用当前 ENB 模块路径。许可范围见根 [LICENSE](../LICENSE)：Head 后端 MIT、Node GPLv3，前端导入授权待确认，不能宣称完整 Head 镜像全部 MIT。发布 Node 时，应按精确构建提交提供完整对应源码及所需依赖源码、构建/安装材料和许可证；仅附本仓库许可证不代表完成第三方发行合规审查。
 
-1. 开发、测试、审阅并提交源代码；修改 `versions.json`，本轮目标为 Head 0.2.1，Node 保持 0.2.0，**不要重复构建／推送 Node 0.2.0**。已发布版本/digest不可覆盖。源码默认值也应与正在开发的版本同步，正式镜像通过构建参数强制写入版本。本轮文档不代替版本文件和构建元数据的实际更新。
+1. 开发、测试、审阅并提交源代码；修改 `versions.json`，本轮目标为 Head 0.2.2，Node 保持 0.2.0，**不要重复构建／推送 Node 0.2.0**。已发布版本/digest不可覆盖。源码默认值也应与正在开发的版本同步，正式镜像通过构建参数强制写入版本。本轮文档不代替版本文件和构建元数据的实际更新。
 2. `python3 scripts/release.py validate` 检查目录。GitHub Actions 在清单/脚本变动时执行同一检查，不保存Docker凭据、不自动推送。
 3. 构建对应镜像，默认要求干净Git，hash为完整提交ID：
 
@@ -72,7 +78,7 @@ GitHub Release 对应地址：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetw
 python3 scripts/release.py build head
 ```
 
-本轮标签为 `docker.io/nodokaqwq/enb:head-v0.2.1`，具体推送状态见上文。仅linux/amd64；Head包含固定EasyTier CLI。不要把新镜像digest反填成旧镜像版本。测试脏构建必须显式 `--allow-dirty --hash <带dirty的构建标识>`，不应用作正式发布。
+本轮标签为 `docker.io/nodokaqwq/enb:head-v0.2.2`，具体推送状态见上文。仅linux/amd64；Head包含固定EasyTier CLI。不要把新镜像digest反填成旧镜像版本。测试脏构建必须显式 `--allow-dirty --hash <带dirty的构建标识>`，不应用作正式发布。
 
 4. 运行隔离启动、版本、权限、代理配置、升级迁移和回滚验收。核对Head兼容、所有允许来源版本；不只是help成功。参照 `deploy/easytier/smoke-images.py` 和 `deploy/updater/` 文档。**发版脚本不代替验收。**
 5. 单独显式推送版本镜像并取得远端digest：
@@ -85,7 +91,7 @@ python3 scripts/release.py push head
 
 ```sh
 python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEAD_64_HEX_DIGEST \
-  --from-version 0.2.0 --notes releases/0.2.1.md --verified
+  --from-version 0.2.1 --notes releases/0.2.2.md --verified
 ```
 
 脚本核对远端不可变版本tag的manifest digest，不能覆盖旧清单版本。`--verified`是操作人的验收声明，不是自动完成业务测试。尚无发布来源时先人工首次部署0.0.1；清单只列审核过的升级路径，不能用通配符。

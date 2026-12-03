@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.2.2",
+      "hash": "e5e51ece7c4a90385d5351c9afea6a851928eeaf",
+      "image": "docker.io/nodokaqwq/enb@sha256:9ac8a8dec909da519bad1283916813b372a13e1904a8a598fe66d7902fac328e",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.2.1"
+      ],
+      "published_at": "2026-12-03T10:01:50.132780Z",
+      "notes": "# Head 0.2.2\n\n本次仅更新 Head，Node 保持 **0.2.0**，目标平台 Linux/amd64。不移动 Docker latest，不自动升级线上实例。\n\n## 镜像身份\n\n干净构建源码与 Git 标签 `head-v0.2.2`：`e5e51ece7c4a90385d5351c9afea6a851928eeaf`。发布目录与本说明由后续提交维护。\n\n| 项目 | 身份 |\n| --- | --- |\n| 不可变版本标签 | `docker.io/nodokaqwq/enb:head-v0.2.2` |\n| 远端 OCI index digest | `sha256:9ac8a8dec909da519bad1283916813b372a13e1904a8a598fe66d7902fac328e` |\n| Linux/amd64 manifest digest | `sha256:907e425678c59ac551d65f1877075505efb749493d1125e6ce2c38e3c8bd25ce` |\n\n已读取远端 raw manifest 计算 SHA256，并拉取固定 digest 核对 OCI version / revision / component。未发布 arm64 镜像。\n\n## 新增与修正\n\n- 修复节点名称清理／去重后高级参数丢失；外部链接保留第三方解析字段，并补读 ENB 扩展。无效 ENB 扩展不再静默退回不识别扩展的解析器。\n- 修复 gRPC `serviceName`、默认服务名与 multi 模式、VMess ALPN、HTTP 分享链接 TLS 扩展及旧 WS `?ed=` 的传递。\n- Mihomo VLESS XHTTP 输出原生 padding、请求头、会话／上行布局、XMUX 和下载设置，不再被旧转换库整条过滤；显式 false／0 和数字范围保留。\n- 按当前官方文档补齐 Loon VLESS／VMess／Trojan XHTTP 和 gRPC；新版 Surge VLESS REALITY／XHTTP／gRPC，以及 VLESS／VMess／Trojan HTTPUpgrade。\n- 不能映射的参数与客户端确实不支持的节点明确警告。Surge 独立下载、无效 XMUX 设置及指纹近似转换不冒充无损支持。公网仅返回警告数量，详细诊断保留在管理员预览。\n- AnyTLS 池时长和 TUIC 心跳按目标客户端整数单位向上取整并提示精度损失；修复同时传入 `target`／`format` 时走错生成器。\n\n## 升级范围\n\n仅开放 **Head 0.2.1 → 0.2.2**。独立宿主更新器、单实例 SQLite 与持久目录布局要求不变。Node 无需升级。恢复停机快照可能丢失升级后的写入，请先备份并安排维护窗口。\n\n## 验证与限制\n\n- 源码验证：Head 全仓测试与 vet、节点管理及 jsonrpc 定向竞态检查；前端 839 项测试、正式构建、TypeScript 和定向 ESLint；发布／目录布局脚本 9 项与宿主更新器 18 项测试通过。\n- Mihomo 1.19.34 与 Alpha faf5a5e 通过生成配置校验，并经本地 Xray 26.11.9 使用非标准 tokenish/header padding 各下载 196608 字节。\n- Loon／Surge 经过官方文档和回归测试核验，尚未实机连接验收；独立下载设置尚未双端点真实连接验收。不宣称所有客户端版本或完整生产业务均已通过。\n- 正式标签及远端固定 digest 启动冒烟通过：首启门禁、嵌入前端、匿名拒绝、EasyTier CLI 2.6.4、无意外重启。\n- 隔离真实 Docker Compose／宿主更新器验证 0.2.1 → 0.2.2，准确 version／hash 与 SQLite 就绪；新版本就绪后注入健康失败，恢复旧镜像、停机 SQLite 与文件内容／所有权／0640 权限，并保留失败数据。正式远端 digest 验收不替换 pull／inspect／Compose 执行器，仅故障分支注入健康失败。\n- 构建仍有既有前端 chunk 体积、依赖及 Docker FROM 默认参数警告。不包含线上升级、完整生产或所有代理组合验收。实时发布状态以稳定清单及 GitHub Release 为准。\n\n兼容细节见 [XHTTP](../docs/xhttp.md)、[高级协议参数](../docs/protocol-options.md) 及 [订阅模板](../head/docs/subscription-templates.md)。许可范围沿用[分组件许可](../LICENSE)。\n"
+    },
+    {
       "version": "0.2.1",
       "hash": "ef561b8890200226bd1b8ce296c9e31bc922aaba",
       "image": "docker.io/nodokaqwq/enb@sha256:8ca09dce8f9d965d13657217c3a7adb33bb542f59e744286a0e60d30fc45200e",
