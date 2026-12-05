@@ -3,6 +3,20 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.2.1",
+      "hash": "c598636b214d63c7a821f0719a6730360b277a7b",
+      "image": "docker.io/nodokaqwq/enb@sha256:c2a2fa6e8943a21c700483603d75875fa0f0bc667be763275d2efb5761f29bf1",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.2.0"
+      ],
+      "published_at": "2026-12-05T06:36:40.870847Z",
+      "notes": "安全加固：Node 自动生成的证书请求改用 ECDSA P-384。现有证书不会立即替换，续期或重新申请后生效。\n\n升级路径：Node 0.2.0 → 0.2.1（linux/amd64）；请先升级 Head 至 0.2.21。\n",
+      "min_head": "0.2.21"
+    },
+    {
       "version": "0.2.0",
       "hash": "86438a32d52818d78a2f7bea53ad51795bc213f0",
       "image": "docker.io/nodokaqwq/enb@sha256:6f802c927b789152d4e988a0444ca53058c27c4766a74c1af38595e498cbf6bf",

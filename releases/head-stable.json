@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.2.21",
+      "hash": "c598636b214d63c7a821f0719a6730360b277a7b",
+      "image": "docker.io/nodokaqwq/enb@sha256:c670ff017f3dfda0da56888cca340b38dd50e08f29d6cffe4d120f0ca572d515",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.2.2"
+      ],
+      "published_at": "2026-12-05T06:36:34.239118Z",
+      "notes": "安全加固：新申请及续期的证书改用 ECDSA P-384。现有证书不会立即替换；更新后检查续期状态，并确认客户端兼容。\n\n升级路径：Head 0.2.2 → 0.2.21（linux/amd64）；先升级 Head，再单独升级 Node。\n"
+    },
+    {
       "version": "0.2.2",
       "hash": "e5e51ece7c4a90385d5351c9afea6a851928eeaf",
       "image": "docker.io/nodokaqwq/enb@sha256:9ac8a8dec909da519bad1283916813b372a13e1904a8a598fe66d7902fac328e",
