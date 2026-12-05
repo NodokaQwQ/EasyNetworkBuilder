@@ -128,7 +128,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
         <Typography variant="body2" color="text.secondary">发现来源：{network.observer_host_id ? hosts.find(h => h.id === network.observer_host_id)?.hostname || network.observer_host_id : "原有 Head RPC"}</Typography>
         {network.observer_host_id && <Button size="small" variant="outlined" disabled={blocked} onClick={() => setSelection("rpc")}>切回原有 Head RPC</Button>}
       </Stack>
-      {!network.has_secret && <Alert severity="warning">只读模式继续使用原 RPC 发现；添加成员需补充真实网络密钥。RPC 可访问不代表拥有入网凭据。</Alert>}
+      {!network.has_secret && <Alert severity="info">只读模式通过原 RPC 发现设备。要添加成员，请在网络设置中填写共享密钥。</Alert>}
       {network.template_review_required && <Alert severity="warning">发现配置包含不支持的字段；请先在高级维护中核对并保存受支持模板，再补充密钥以启用部署。</Alert>}
     </> : <Typography color="text.secondary">{hasDiscoveredNetwork ? "已发现现有网络，尚未托管组网配置。无需重新导入即可使用下方设备与 Node 管理；托管时优先复用已发现配置，仅补全缺失项。" : "尚未托管组网配置；原有设备发现和 Node 功能不要求导入网络。"}</Typography>}
     {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
@@ -139,7 +139,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
         <Chip
           size="small"
           color={h.state === "joined" ? "success" : h.state === "seed_ready" ? "primary" : h.state === "attempted" ? "warning" : "default"}
-          label={h.state === "seed_ready" ? "种子就绪（尚无成员间连通验收）" : h.state === "joined" ? "入网与连通已验证" : h.state === "attempted" ? "已尝试部署，请核查 / 验证" : "待部署"}
+          label={h.state === "seed_ready" ? "种子就绪" : h.state === "joined" ? "入网与连通已验证" : h.state === "attempted" ? "已尝试部署，请重新验证" : "待部署"}
         />
       </Stack>
       <Typography variant="body2" color="text.secondary" className="enb-mono" sx={{ overflowWrap: "anywhere" }}>SSH：{h.ssh.username}@{h.ssh.address}:{h.ssh.port} · EasyTier TCP/UDP {h.listen_port} · RPC 127.0.0.1:{h.rpc_port}</Typography>
@@ -206,7 +206,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
           <TextField size="small" label="SSH 用户名" autoComplete="off" value={hostForm.ssh.username} onChange={e => sshField("username", e.target.value)} />
           <FormControlLabel control={<Checkbox checked={authorizedTarget} onChange={(_, v) => setAuthorizedTarget(v)} />} label="我拥有或获授权访问此 SSH 目标" />
           <Button variant="outlined" disabled={busy || !authorizedTarget} onClick={() => void action(async () => { const result = await mutate("admin:virtualnet.network.fingerprint", { address: hostForm.ssh.address, port: hostForm.ssh.port, authorized: authorizedTarget }); setProbe(`${result.address} · ${result.fingerprint}`); setProbedAddress(result.address); })}>探测主机指纹（不发送凭据）</Button>
-          {probe && <Alert severity="warning" sx={{ overflowWrap: "anywhere" }}>探测结果不等于可信，请通过独立渠道核实：{probe}</Alert>}
+          {probe && <Alert severity="info" sx={{ overflowWrap: "anywhere" }}>请与服务器控制台显示的 SSH 指纹核对：{probe}</Alert>}
           <TextField size="small" label="已核实的 SHA256 主机指纹" value={hostForm.ssh.fingerprint} onChange={e => sshField("fingerprint", e.target.value.trim())} />
           <FormControlLabel control={<Checkbox checked={verified} onChange={(_, v) => setVerified(v)} />} label="我已通过独立可信渠道核实此指纹" />
           <TextField size="small" select label="认证方式" value={hostForm.ssh.auth_type} onChange={e => sshField("auth_type", e.target.value)}><MenuItem value="key">私钥</MenuItem><MenuItem value="password">密码</MenuItem></TextField>
@@ -229,7 +229,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
         <Typography className="enb-mono">虚拟 IPv4：{confirmation?.check.ipv4} · TCP/UDP {confirmation?.check.listen_port} · 本机 RPC {confirmation?.check.rpc_port}</Typography>
         <Typography className="enb-mono" sx={{ overflowWrap: "anywhere" }}>全部监听：{confirmation?.check.listeners?.join(" · ")}</Typography>
         <Typography variant="caption" className="enb-mono" sx={{ overflowWrap: "anywhere", color: "text.secondary" }}>{confirmation?.check.image}</Typography>
-        {confirmation?.check.seed && <Alert severity="info">首个实例仅验证种子就绪。部署第二台设备前，需保存首台的可达连接入口；成员入网需实际虚拟地址连通验证。</Alert>}
+        {confirmation?.check.seed && <Alert severity="info">首台服务器将作为种子。部署第二台设备前，请在网络设置中保存种子的可达连接入口。</Alert>}
         {!reauthorized ? (
           <Stack component="form" spacing={2} onSubmit={e => { e.preventDefault(); if (!busy) void action(() => authorize()); }}>
             <TextField size="small" type="password" autoComplete="current-password" label="面板管理员密码（二次认证）" value={password} disabled={busy} onChange={e => setPassword(e.target.value)} />

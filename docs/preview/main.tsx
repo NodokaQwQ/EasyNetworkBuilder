@@ -44,7 +44,7 @@ function Preview() {
       {view === "permissions" && <NodePermissions peer={peer} onClose={() => {}} />}
       {view === "services" && <ServiceManagement />}
       {view === "cores" && <AccountProvider><NodeDetailsProvider><CoreManager /></NodeDetailsProvider></AccountProvider>}
-      <Typography sx={{ mt: 3, textAlign: "right", color: "text.secondary", fontSize: 12 }}>ENB SOURCE PREVIEW · 虚构演示数据 · 非部署验收</Typography>
+      <Typography sx={{ mt: 3, textAlign: "right", color: "text.secondary", fontSize: 12 }}>ENB SOURCE PREVIEW · 虚构演示数据</Typography>
     </Box>
     <Box className="preview-badge">ENB SOURCE PREVIEW · 虚构演示数据</Box>
   </RPC2Provider></MuiAppProvider>;

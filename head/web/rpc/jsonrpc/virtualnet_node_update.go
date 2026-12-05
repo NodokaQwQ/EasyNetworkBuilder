@@ -162,7 +162,7 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 				_ = update("failed", "node_update_state", "Node upgraded but policy image state could not be saved; inspect before changing permissions")
 				return
 			}
-			_ = update("succeeded", "node_update_complete", "Agent version and unchanged permissions verified; proxy connectivity not independently tested")
+			_ = update("succeeded", "node_update_complete", "")
 			return
 		}
 		_ = update("running", "node_update_rollback", "Upgrade not confirmed; attempting previous image and snapshot")

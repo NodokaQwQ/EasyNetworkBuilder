@@ -1,8 +1,9 @@
 package certstore
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -189,11 +190,15 @@ func (s *Store) GenerateCSR(domain string, names ...string) (keyPEM, csrPEM stri
 			return "", "", err
 		}
 	}
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return "", "", err
 	}
-	keyPEMBytes := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return "", "", err
+	}
+	keyPEMBytes := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
 	tpl := &x509.CertificateRequest{Subject: pkix.Name{CommonName: commonName(dnsNames)}, DNSNames: dnsNames}
 	csrDER, err := x509.CreateCertificateRequest(rand.Reader, tpl, key)
 	if err != nil {

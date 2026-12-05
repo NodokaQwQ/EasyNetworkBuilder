@@ -92,11 +92,15 @@ func GenerateKeyAndCSR(names []string) (keyPEM, csrPEM string, err error) {
 	if len(names) == 0 {
 		return "", "", fmt.Errorf("domain required")
 	}
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return "", "", err
 	}
-	keyPEMBytes := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return "", "", err
+	}
+	keyPEMBytes := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
 	tpl := &x509.CertificateRequest{
 		Subject:  pkix.Name{CommonName: CommonName(names)},
 		DNSNames: names,

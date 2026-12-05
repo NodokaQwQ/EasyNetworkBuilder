@@ -13,7 +13,7 @@
         "0.2.1"
       ],
       "published_at": "2026-12-03T10:01:50.132780Z",
-      "notes": "# Head 0.2.2\n\n本次仅更新 Head，Node 保持 **0.2.0**，目标平台 Linux/amd64。不移动 Docker latest，不自动升级线上实例。\n\n## 镜像身份\n\n干净构建源码与 Git 标签 `head-v0.2.2`：`e5e51ece7c4a90385d5351c9afea6a851928eeaf`。发布目录与本说明由后续提交维护。\n\n| 项目 | 身份 |\n| --- | --- |\n| 不可变版本标签 | `docker.io/nodokaqwq/enb:head-v0.2.2` |\n| 远端 OCI index digest | `sha256:9ac8a8dec909da519bad1283916813b372a13e1904a8a598fe66d7902fac328e` |\n| Linux/amd64 manifest digest | `sha256:907e425678c59ac551d65f1877075505efb749493d1125e6ce2c38e3c8bd25ce` |\n\n已读取远端 raw manifest 计算 SHA256，并拉取固定 digest 核对 OCI version / revision / component。未发布 arm64 镜像。\n\n## 新增与修正\n\n- 修复节点名称清理／去重后高级参数丢失；外部链接保留第三方解析字段，并补读 ENB 扩展。无效 ENB 扩展不再静默退回不识别扩展的解析器。\n- 修复 gRPC `serviceName`、默认服务名与 multi 模式、VMess ALPN、HTTP 分享链接 TLS 扩展及旧 WS `?ed=` 的传递。\n- Mihomo VLESS XHTTP 输出原生 padding、请求头、会话／上行布局、XMUX 和下载设置，不再被旧转换库整条过滤；显式 false／0 和数字范围保留。\n- 按当前官方文档补齐 Loon VLESS／VMess／Trojan XHTTP 和 gRPC；新版 Surge VLESS REALITY／XHTTP／gRPC，以及 VLESS／VMess／Trojan HTTPUpgrade。\n- 不能映射的参数与客户端确实不支持的节点明确警告。Surge 独立下载、无效 XMUX 设置及指纹近似转换不冒充无损支持。公网仅返回警告数量，详细诊断保留在管理员预览。\n- AnyTLS 池时长和 TUIC 心跳按目标客户端整数单位向上取整并提示精度损失；修复同时传入 `target`／`format` 时走错生成器。\n\n## 升级范围\n\n仅开放 **Head 0.2.1 → 0.2.2**。独立宿主更新器、单实例 SQLite 与持久目录布局要求不变。Node 无需升级。恢复停机快照可能丢失升级后的写入，请先备份并安排维护窗口。\n\n## 验证与限制\n\n- 源码验证：Head 全仓测试与 vet、节点管理及 jsonrpc 定向竞态检查；前端 839 项测试、正式构建、TypeScript 和定向 ESLint；发布／目录布局脚本 9 项与宿主更新器 18 项测试通过。\n- Mihomo 1.19.34 与 Alpha faf5a5e 通过生成配置校验，并经本地 Xray 26.11.9 使用非标准 tokenish/header padding 各下载 196608 字节。\n- Loon／Surge 经过官方文档和回归测试核验，尚未实机连接验收；独立下载设置尚未双端点真实连接验收。不宣称所有客户端版本或完整生产业务均已通过。\n- 正式标签及远端固定 digest 启动冒烟通过：首启门禁、嵌入前端、匿名拒绝、EasyTier CLI 2.6.4、无意外重启。\n- 隔离真实 Docker Compose／宿主更新器验证 0.2.1 → 0.2.2，准确 version／hash 与 SQLite 就绪；新版本就绪后注入健康失败，恢复旧镜像、停机 SQLite 与文件内容／所有权／0640 权限，并保留失败数据。正式远端 digest 验收不替换 pull／inspect／Compose 执行器，仅故障分支注入健康失败。\n- 构建仍有既有前端 chunk 体积、依赖及 Docker FROM 默认参数警告。不包含线上升级、完整生产或所有代理组合验收。实时发布状态以稳定清单及 GitHub Release 为准。\n\n兼容细节见 [XHTTP](../docs/xhttp.md)、[高级协议参数](../docs/protocol-options.md) 及 [订阅模板](../head/docs/subscription-templates.md)。许可范围沿用[分组件许可](../LICENSE)。\n"
+      "notes": "订阅导出保留 gRPC、WebSocket 和高级协议参数，支持 Mihomo、Loon 和 Surge 的原生 XHTTP 配置。在订阅预览中选择目标客户端，查看节点和参数映射。此次仅需更新 Head。\n\n升级路径：Head 0.2.1 → 0.2.2（linux/amd64）。"
     },
     {
       "version": "0.2.1",
@@ -26,7 +26,7 @@
         "0.2.0"
       ],
       "published_at": "2026-12-03T08:47:39.315986Z",
-      "notes": "# Head 0.2.1\n\n本次仅更新 Head，Node 保持已发布的 **0.2.0**，目标平台 Linux/amd64。不移动 Docker latest，不自动升级线上实例。\n\n正式镜像已推送并完成固定 digest 隔离升级／失败回滚验收；发布不代表已部署线上。\n\n## 镜像身份\n\n干净构建源码及 Git 标签 `head-v0.2.1`：`ef561b8890200226bd1b8ce296c9e31bc922aaba`。发布目录与本说明由后续文档提交维护。\n\n| 项目 | 身份 |\n| --- | --- |\n| 不可变版本标签 | `docker.io/nodokaqwq/enb:head-v0.2.1` |\n| 远端 OCI index digest | `sha256:8ca09dce8f9d965d13657217c3a7adb33bb542f59e744286a0e60d30fc45200e` |\n| Linux/amd64 manifest digest | `sha256:8f792543718ef07739868182b9124d054545718692fe25364de6932a53be3ad1` |\n| ENB 主题附件 | `enb-theme.zip` 1.2.1，SHA256 `02f70d83ed5ad253c7ffaf5d0c7f024584ce0f42165b1051e000f5f29530d7c9` |\n\n稳定清单使用 `docker.io/nodokaqwq/enb@sha256:…` 固定 index digest；已读取远端 raw manifest 计算 SHA256，并核对 OCI version / revision / component。未发布 arm64 镜像，未重建或推送 Node。\n\n## 新增与修正\n\n- 「虚拟内网」新增独立 **Head 宿主机** SSH 身份 `head:self`。首次配置需明确确认目标、管理员二次认证及独立核实 SSH 指纹；支持容器可达的宿主机网关／本机地址，域名保存为数值 IP。\n- 通过现有 SSH 流程在宿主机部署独立 Node，复用权限应用、升级、暂停／恢复；宿主机终端、SFTP、命令及服务 SSH 使用明确保存的管理地址，不依赖 EasyTier 发现。\n- 普通设备的本机地址限制不变；拒绝 link-local、未指定、组播和 scoped 地址，不以 EasyTier 的 `local` 标记推断 Head 宿主机。\n- Head 不挂 Docker Socket；容器管理仍经在线 Node 0.2.0 和显式 `node_containers` 权限执行。终端／SFTP／普通命令不自动 sudo，配置 SSH 不会自动授予功能权限。\n- 修正管理后台进度条／滑块轨道与语义色进度条配色，公共 ENB Material You 主题升至 **1.2.1** 并同步内置资源，允许已安装的 1.2.0 刷新。\n\n## 升级范围与操作边界\n\n仅开放 **Head 0.2.0 → 0.2.1**。Head 独立宿主机更新器、单实例 SQLite 与持久目录布局要求不变；保留所有历史版本记录。恢复停机快照可能丢失升级后的写入，应先备份并安排维护窗口。\n\nNode 0.2.0 无需重建或升级，旧于 0.2.0 的 Node 若需容器管理仍应沿已验证路径单独升级。升级不会自动授权 Docker Socket、安装 SSH／Docker、修改 sudoers、接管已有 Node、加入 EasyTier 或启用代理出口。\n\n配置步骤见[使用指南](../docs/guide.md#head-宿主机部署-node)，权限分层见[权限说明](../deploy/easytier/PERMISSIONS.md)。bridge 网络中的 `127.0.0.1` 指向 Head 容器自身，实际宿主机端点由管理员确认并核实指纹。\n\n## 验证与限制\n\n版本整理后的最终回归通过：Head 全仓测试、vet、virtualnet / jsonrpc / hostctl / dbcore 竞态测试，管理前端 839 项测试、构建与改动页面／主题配置 ESLint，公共主题 6 项测试与打包，发布／目录布局脚本 9 项、宿主更新器 18 项测试。包含真实隔离 SSH exec / SFTP / 指纹拒绝，以及受限假 Docker 连接与安装检查。\n\n- 正式版本标签及推送后固定 digest 均通过启动冒烟：首启安装门禁、嵌入 HTML、匿名拒绝、EasyTier CLI 与无意外重启。\n- 真实 Docker Compose 和正式宿主更新器通过远端固定 digest 完成 **0.2.0 → 0.2.1**，核对准确 version / hash、`enb_update_ready=true` 和旧 ENB 主题自动刷新至 1.2.1。\n- 在新版本实际就绪后注入健康失败，并写入失败 SQLite／文件标记；恢复旧 0.2.0 镜像、完整停机数据、文件所有权与 0640 权限，保留失败数据。最终验收未替换 pull / inspect / Compose 执行器，仅故障分支注入健康失败。\n- 构建仍有既有前端 chunk 体积、依赖及 Docker FROM 默认参数警告，不影响本轮验证通过。\n\n这些测试不等于真实 Head 宿主机 SSH + Docker 部署、浏览器 PTY／SFTP 并存、完整代理出口或生产验收。目标确为宿主机须由管理员确认，IP 本身不是证明。许可范围沿用[分组件许可](../LICENSE)，不宣称完整 Head 镜像均为 MIT。\n"
+      "notes": "在「虚拟内网 → Head 宿主机」配置 SSH，即可在本机部署受管 Node，并分别授权终端、SFTP 和容器管理。Node 可继续使用 0.2.0。\n\n升级路径：Head 0.2.0 → 0.2.1（linux/amd64）。"
     },
     {
       "version": "0.2.0",
@@ -39,7 +39,7 @@
         "0.1.1"
       ],
       "published_at": "2026-12-03T07:57:30.391289Z",
-      "notes": "# Head / Node 0.2.0\n\n本轮联合更新 Head 与 Node，目标平台 Linux/amd64。两组件正式镜像已推送并完成下述隔离验收。不移动 Docker latest，不自动升级任何线上实例。\n\n## 镜像身份\n\n共同构建源码：`86438a32d52818d78a2f7bea53ad51795bc213f0`（干净工作树）。Git 标签 `head-v0.2.0` / `node-v0.2.0` 均指向该提交，发布目录及本说明由后续文档提交维护。\n\n| 组件 | 不可变版本标签 | 远端 OCI index digest | Linux/amd64 manifest digest |\n| --- | --- | --- | --- |\n| Head | `docker.io/nodokaqwq/enb:head-v0.2.0` | `sha256:4fdf744457031e5a4a62cee5edcefdb2a219c25f5e10b8d29a597238ece75e4f` | `sha256:22f6493d3b2b52eabb8e467b91a249fe29607e1d9e71ee68d2c73cb3119e4765` |\n| Node | `docker.io/nodokaqwq/enb:node-v0.2.0` | `sha256:6f802c927b789152d4e988a0444ca53058c27c4766a74c1af38595e498cbf6bf` | `sha256:bc80f2dd67a28c5b61990b25e06f05dc1605e6378adcd96d067df2da60b91a59` |\n\n稳定目录使用 `docker.io/nodokaqwq/enb@sha256:…` 固定 index digest；已重新读取远端 raw manifest 计算 SHA256。没有发布 arm64 镜像。\n\n## 新增与改进\n\n- Node 新增显式授权的宿主机 Docker / Compose 执行链路；Head 通过当前认证控制连接下发单次限时请求，不向 Head 开放 Docker Socket，失联不回退 SSH。\n- 容器管理改为服务器侧栏、容器卡片与全页详情，显示备注、镜像、状态、CPU / 内存 / 可写层磁盘；支持生命周期、端口 / bridge 网络 / argv 配置、Compose 草稿校验与差异、有限日志和非交互命令、镜像 / 网络 / 卷资源管理。\n- 按容器独立设置操作前版本保留数量，默认 1，范围 0–100；关闭需要风险确认。保留实际镜像、私有配置与 Compose 源文件 / env，成功变更后轮换。保存失败阻止变更，失败不轮换。\n- ENB 控制组件强制保护，普通容器可设置用户保护；通用风险在开启容器权限时集中确认，具体操作仍校验授权、目标、保护与配置漂移。\n- XHTTP Extra 提供完整图形化分组，支持 Padding、请求 / 会话布局、上传限制、xmux、独立下载、HTTP/2 参数及原始 JSON；保留未知字段与显式 false / 0。\n- 补齐 AnyTLS、TUIC、WebSocket、TLS / REALITY 高级参数，贯通保存、内嵌 / 独立内核、链式出站、复制、原生订阅与 ENB 分享扩展。第三方客户端不一定识别 ENB 扩展，仍按客户端能力过滤。\n- 管理后台、公共监控主题、侧栏、表单、权限页、容器详情和远程工作台统一 Material Design 3 视觉与响应式布局，更新使用文档及虚构数据截图。内置 ENB 主题升至 1.2.0，使已安装的旧主题能在启动时自动刷新。\n- 节点管理概览移除 Lite-Plus 品牌与旧固定版本号，显示 ENB Node 最近实际上报的内核版本；多节点不同版本并列，无报告显示未知。集成版本为 Xray v26.11.9 / sing-box v1.14.4，未因本轮发版升级内核。\n- 修复 Docker 清单缺少 Health / Labels 字段时整批扫描失败的问题。\n\n## 升级与权限\n\n- 仅开放 **Head 0.1.1 → 0.2.0**、**受管 Node 0.1.0 → 0.2.0**。Node 最低 Head 为 0.2.0，先升级 Head 并确认就绪，再单独升级 Node。更早版本沿历史白名单逐级升级。\n- 原有 Node Token、Compose、权限与 `/app/nodemgt` 持久目录保留；不支持任意旧版、自定义布局或旧 `~/enb-test` 强制覆盖。\n- 新容器能力 `host-containers` v2。Node `containers` 权限默认关闭，旧空白权限不会自动继承；升级本身不会启用 Docker 管理。启用后还需通过已有固定指纹 SSH 流程应用权限并挂载 Docker Socket；撤销后重新应用才移除挂载。\n- Docker Socket 通常等同宿主机 root 权限，网页保护不是操作系统安全隔离。普通未保护容器操作不另问密码，但仍要求有效人类管理员会话、站点远程开关及 Node 权限；exec、新建和高级资源操作保留二次认证。\n- Head 回滚使用 `restore-data-v1`，Node 使用 `restore-nodemgt-v1`，必须恢复旧镜像与对应完整停机数据。升级非零停机，快照后的写入可能在回滚时丢失。不要并行升级两组件。\n\n## 重要边界\n\n- 容器版本不是应用数据备份，不复制可写层、数据库或数据卷；不保证健康或一定能恢复。本轮未增加网页版本列表和一键回滚，版本记录用于宿主机人工恢复。\n- 独立容器重建保留固定镜像与卷身份，旧容器安全轮换；复杂特权、静态网络与外部依赖交由 CLI。Compose 失败恢复源文件，不保证恢复已重建的运行状态或应用数据。\n- 不提供交互 PTY 容器终端、实时日志流、镜像构建、注册表凭据编辑、完整网络 / 卷驱动参数、容器文件管理或容器 Nginx 站点编辑。\n- 独立代理内核仍不执行用户硬限速 / IP 数限制，切换故障不静默回退；官方发行安装与所有协议 / 客户端组合不因参数补齐而视为验收通过。\n- 沿用独立宿主机更新器与原有受管布局约束，不自动安装 Docker、修改防火墙、开启自动升级或部署线上。\n\n## 验证状态\n\n- Head 全仓 `go test -race -count=1 ./...`（含 GeoIP）及 `go vet ./...` 通过。\n- Node 正式 `with_quic,with_utls` 标签除防火墙外全部包竞态测试及全仓 vet 通过。普通用户首轮防火墙缺少内核权限；以独立 mount/net 命名空间、临时双栈 dummy 网卡重测防火墙完整竞态测试通过，无跳过，未修改宿主机防火墙。首次直接运行测试二进制工作目录不对导致源码读取失败，切至包目录重跑通过。\n- 管理前端 838 项、公共主题 6 项测试及两套生产构建通过；管理前端 ESLint 为 0 errors / 89 warnings（Fast Refresh / Hook 依赖等），仍有打包体积警告。\n- 发布 / 布局脚本 9 项、宿主更新器 18 项、旧服务 Python helper 10 项测试及发布目录校验通过。\n\n- 两正式镜像及推送后固定 digest 启动冒烟通过，核对 OCI version/revision/component、Head 首启门禁/嵌入前端/匿名拒绝/EasyTier CLI/无意外重启，以及 Node 权限参数与非法权限拒绝。\n- Head 使用真实 Docker Compose、正式宿主更新器事务和远端固定 digest 完成 0.1.1 → 0.2.0；真实初始化后 `/api/version` 返回正确 version/hash 和 `enb_update_ready=true`，旧 ENB 主题自动刷新到 1.2.0。新版本实际就绪后注入健康失败，并写入失败 SQLite/文件标记；回滚恢复旧镜像、完整停机数据及文件权限/所有权，同时保留失败数据。最终验收未替换 pull、inspect 或 Compose 执行器；只在故障分支注入健康失败。\n- Node 使用两端真实 registry digest 完成 `prepare → rollback → finish_rollback → prepare → commit`；核对旧镜像恢复、持久标记恢复、失败数据保留，以及 Compose/.env/权限文件不变。另以真实 Head 0.2.0 初始化登录、创建合成节点，验证 Node 0.1.0 与 0.2.0 复用同 Token/持久目录回连及实际版本更新；两核心上报 `embedded`、实际版本和 `reported_at`。\n- 新容器能力以当前源码驱动真实 Engine 验证独立容器连续三次 argv/bridge 配置重建、固定实际镜像、环境与 restart policy 保留、旧容器停止/断网/禁止自启动、按容器保留 2 份并轮换、配置漂移拒绝、强制/用户保护拒绝和启停。正式 Node 镜像的 Compose helper 真实完成 create/read/validate/apply，并保留旧源文件和实际镜像版本记录。仅测试隔离合成容器，不代表完整网页授权到跨服务器执行链路验收。\n- 验收脚本的首次 Head 启动误用旧镜像不存在的 `/app/head`，改用兼容 `/app/Lite`；首次指标 DSN 使用 `sqlite://` 不满足受支持布局，改为 `/app/data/metrics.db` 后通过。Node 首轮可变来源标签被产品校验正确拒绝，改为历史固定 digest 后通过。容器首轮与其他验收并行删除容器引起库存读取失败，后续策略键补齐 `name:` 前缀后重跑通过；均未放宽产品校验。\n- 仍未进行真实跨服务器 SSH/sudo、Nginx namespace/reload、所有代理协议/客户端组合或容量/安全审计；集成核心在回连验收中未启动代理业务。不以这些局部测试宣称完整生产验收。构建仍有 Docker FROM 默认参数、依赖弃用及前端体积警告。\n\n详细说明：[服务 / 容器管理](../docs/service-management.md)、[协议高级参数](../docs/protocol-options.md)、[XHTTP](../docs/xhttp.md)、[内核双模式](../docs/proxy-core-modes.md)。\n"
+      "notes": "服务管理新增容器卡片、配置差异预览和按容器保留版本；节点管理新增 XHTTP 与高级协议参数。先更新 Head，再更新 Node。要管理宿主机容器，请在设备权限页启用 Docker / Compose 并应用 Node 权限。\n\n升级路径：Head 0.1.1 → 0.2.0（linux/amd64）。"
     },
     {
       "version": "0.1.1",
@@ -52,7 +52,7 @@
         "0.1.0"
       ],
       "published_at": "2026-11-29T15:29:30.199207Z",
-      "notes": "Head 0.1.1：修复服务管理首次保存授权误发配置读取；托管已有 EasyTier 网络时优先复用发现配置，仅补全缺失项。已有密钥经确认由后端加密复用，不回显；受支持高级段保留为模板，不支持字段只读登记并要求模板审核。保存重新核对发现来源，登记不重启或修改已有实例。设备发现、SSH 与 Node 部署无需托管网络。\n\n仅支持 Head 0.1.0 → 0.1.1；Node 保持 0.1.0，独立宿主机更新器不变。沿用 root 受控单实例 Compose、本地 SQLite、/app/data 单可写 bind 及 restore-data-v1；有停机，失败恢复原镜像与完整停机数据，快照后写入可能丢失。不自动升级线上，不移动 latest。\n\n干净源码构建 Linux/amd64；Head 全仓 race/vet、前端807测试/build及定向ESLint、release4/updater18测试、镜像冒烟通过。隔离真实Compose验证0.1.0升级与注入就绪失败回滚、旧配置保留；发现托管API使用固定CLI假数据验证，不等于跨服务器或生产端到端验收。完整记录见 releases/0.1.1.md。\n"
+      "notes": "在「虚拟内网」点击「托管已发现网络」，核对预填的共享网络名、地址段和连接入口后保存。同步修复服务管理首次保存授权的流程。\n\n升级路径：Head 0.1.0 → 0.1.1（linux/amd64）。"
     },
     {
       "version": "0.1.0",
@@ -65,7 +65,7 @@
         "0.0.5"
       ],
       "published_at": "2026-11-29T13:32:39.422435Z",
-      "notes": "Head 0.1.0：新增单一 EasyTier 网络与高级维护、独立服务管理、宿主机/Node 双目标远程工作台、外置 Xray/sing-box 内核管理及安全加固，更新 ENB/MD3 界面。\n\n仅允许 Head 0.0.5 → 0.1.0，Linux/amd64。需人工安装独立宿主机更新器及受支持的单实例本地 SQLite /app/data bind 布局；先更新 Head，再单独更新 Node。不自动部署、移动 latest、接管服务或开放权限。回滚恢复停机快照，会丢失快照之后的写入。\n\nHead 全仓 race/vet、前端 805 测试/build/lint（仅警告）、主题 5 测试/build、发布脚本 4、更新器 18、服务 helper 10 测试及镜像冒烟通过。真实隔离 Compose 验证已初始化 0.0.5 → 0.1.0 成功、注入健康失败后恢复旧镜像/停机数据；原配置、回程与计费回归和匿名拒绝通过。该 Head 事务仅 pull 使用本地构建，另核对远端 digest 与本地身份一致。\n\n跨设备 EasyTier 全流程/密钥轮换与恢复、服务 Compose/Nginx 实机应用、浏览器工作台完整授权闭环、完整代理客户端与跨节点中转未全部验收；不是独立安全审计或容量验证。详情：https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/releases/0.1.0.md\n"
+      "notes": "新增单一 EasyTier 网络管理、服务管理、宿主机与 Node 双目标工作台，以及代理内核运行模式和版本选择。请先更新 Head，再单独更新受管 Node。\n\n升级路径：Head 0.0.5 → 0.1.0（linux/amd64）。"
     },
     {
       "version": "0.0.5",
@@ -78,7 +78,7 @@
         "0.0.4"
       ],
       "published_at": "2026-11-28T18:08:37.417485Z",
-      "notes": "# Head 0.0.5\n\n仅发布 Head（Linux/amd64），Node 维持 0.0.1；不自动部署线上服务、不移动 latest。仅开放经隔离验收的 0.0.4 → 0.0.5。\n\n## 改动\n\n- 回程监测按服务器管理多个目标，各目标独立配置运营商与预期线路，自动关联 ICMP 延迟/丢包监测；间隔默认跟随回程，也可更短。旧任务启动时幂等补齐，手工监测不接管。\n- 节点列表操作栏可打开该服务器的基础计费配置和完整计费操作。复用详情页逻辑，保留到期时区、续费匹配和费用幂等键；流量额度更新失败明确提示，窗口内重试不重复记账。\n- 新增 ENB Material You 公共主题，更新管理界面、Material Symbols、图表配色和多时间粒度流量/延迟图表。\n- 修复多日流量图校准跨日误用问题；按各自日期应用额外量，负校准不扣减其他日期。\n- 修复新主题测试入口，并从历史记录补齐 0.0.2 发布清单缺失的来源版本与发布时间，保持旧镜像身份不变。\n\n## 验证和边界\n\n- Head 全仓 `go test -race -count=1 -timeout=12m ./...`（含 GeoIP）及 `go vet ./...`、管理前端 787 项测试/生产构建/ESLint（仅警告）、公共主题 5 项测试/生产构建、发布目录和更新器单元测试通过。\n- Head 镜像首启安装门禁、嵌入前端、匿名拒绝、EasyTier CLI 和重启次数检查通过。隔离真实 Compose 从已初始化的 0.0.4 升级到 0.0.5，验证版本/hash/数据库就绪、原节点配置和回程任务 ID、托管监测启动补齐；注入目标健康失败后恢复旧镜像与停机数据快照。仅 registry pull 替换为已构建本地镜像，发布时另行核对远端 digest。\n- 镜像内真实登录 API 验证多目标保存、重复目标拒绝且原数据不变、任务/托管监测删除、三类费用重复提交幂等、额度修改、到期时区保留和匿名写请求拒绝。8 并发共 64 次版本读取通过，仅为小规模并发冒烟，不代表容量压测。\n- 扩展源码检查修复 Node Xray 在监听后替换处理器及逐连接重写全局拨号器的竞态，并修正恢复任务测试自身的配置并发访问。**Node 仍发布 0.0.1，以上源码修复不包含在既有 Node 镜像中**；后续须独立发布 Node 才能交付。\n- Node 使用正式构建标签 `with_quic,with_utls` 的非防火墙全仓竞态测试及全仓 vet 通过；防火墙全包竞态测试在独立 mount/net 命名空间、虚拟双栈网卡、临时数据及隐藏宿主规则目录的环境下通过，无跳过项。\n\n- 计费与额度仍是两个独立请求，非后端原子事务；关闭失败窗口后应单独编辑额度，不应再次记账。\n- 双栈域名的现有 Node 延迟探测使用 DNS 首地址，而回程使用指定地址族；严格对照请填写具体 IP。本版本不改变 Node 协议。\n- 不承诺完整代理业务、跨设备 SSH 镜像中转、所有主题和移动端布局已端到端验收；此前发布说明中的其他限制继续适用。\n"
+      "notes": "回程监测可按服务器配置多个目标；在节点列表可编辑计费配置、费用与续费记录。公共监控页可选择 ENB Material You 主题。\n\n升级路径：Head 0.0.4 → 0.0.5（linux/amd64）。"
     },
     {
       "version": "0.0.4",
@@ -91,7 +91,7 @@
         "0.0.3"
       ],
       "published_at": "2026-11-27T13:29:43.663920Z",
-      "notes": "# Head 0.0.4\n\n仅发布 Head，Node 保持 0.0.1；由管理员在 Web 面板手动更新，不自动修改线上容器、MY 备用代理或 latest 标签。\n\n## 改动\n\n- 虚拟内网的部署设置可保存已有 EasyTier RPC 地址和可选实例名；主控 HTTPS 地址、虚拟 IP、设备 SSH 与权限继续由现有面板入口管理。宿主机 CLI、持久数据、更新器路径仍由管理员在可信配置中设置，网页不开放任意路径执行。\n- 新 Node 安装从官方稳定版发布目录选择兼容版本并固定 digest；镜像本地检查、限时拉取，失败后可使用已授权设备经 SSH 流式中转。镜像身份验证失败则停止，不在获取镜像失败时触碰目标 Node 数据。\n- README 和示例改为通用部署说明，去掉当前个人部署记录；保留官方镜像仓库与 Git 发布源。修正图表日期在不同时区显示错误，通用化测试节点名。\n- 保留 Head 0.0.3 的 Reality MLKEM 订阅生成修复。\n\n## 验证和边界\n\n- Head 的相关模块竞态测试、全仓 vet、前端 763 项测试与镜像内前端构建、版本目录及宿主更新器单元测试、镜像启动验证通过。独立工作树的全仓 Go 复测在依赖外网的 GeoIP 测试处因 ipinfo.io 超时失败，其余包通过；不能将该次全仓复测记为通过。本地隔离真实 Docker Compose 从已初始化的 0.0.3 升级到 0.0.4，检查版本/hash/数据库就绪及安装状态；注入目标就绪失败后成功回滚镜像与停机数据快照。隔离事务仅将 registry pull 替换为已验证的本地镜像，不代表线上浏览器到宿主机链路通过。发布目录允许 0.0.3 → 0.0.4；是否允许 0.0.2 直接升级须单独验证，不在此目录中开放。\n- 动态 Node 镜像选择和 SSH 中转通过单元测试，**尚未进行真实跨节点流式传输验收**；原有完整 Mihomo 订阅连接问题也尚未独立验收。本发布不保证这两项功能的端到端可用性。\n- 当前文件去个人化不等于历史提交已清除；仓库历史可能留有早期部署说明。许可证与上游归属见各组件声明及 UPSTREAM.md，统一许可证审查尚未完成。\n"
+      "notes": "在「虚拟内网 → 部署设置」配置 EasyTier RPC。新 Node 从稳定清单选择兼容镜像；目标机拉取失败时可经已授权设备中转。\n\n升级路径：Head 0.0.3 → 0.0.4（linux/amd64）。"
     },
     {
       "version": "0.0.3",
@@ -104,7 +104,7 @@
         "0.0.2"
       ],
       "published_at": "2026-11-27T12:45:11.792026Z",
-      "notes": "# Head 0.0.3\n\n仅发布 Head，Node 保持 0.0.1；不自动更新线上容器，不移动 latest。\n\n## 修复\n\n- 为 ENB 管理的 Reality 节点生成 Mihomo 配置时，显式启用 `reality-opts.support-x25519mlkem768: true`，避免默认关闭 MLKEM 导致新版 Xray Reality 拒绝握手。\n- 同步修复旧 Clash 格式订阅与 VLESS 分享链接中的 MLKEM 提示，保留原地址、UUID、Reality 密钥和分流设置。\n\n## 验证与限制\n\n- 订阅生成器、模板及 HTTP 订阅测试通过，覆盖 Mihomo YAML、旧 Clash YAML、分享链接和普通 TLS 不添加 Reality 选项。\n- MLKEM 开关的 Mihomo 实测曾确认关闭失败、开启成功，但当前完整订阅的真实连接仍有 Reality 认证失败待排查。本版本修复已确认的生成器漏项，不宣称完整业务兼容性验收通过。\n- 无数据库结构变更；允许从 Head 0.0.2 手动更新，支持停机数据快照回退。MY 备用代理不在此版本操作范围内。\n"
+      "notes": "Mihomo 订阅为 REALITY 节点启用 MLKEM 兼容选项。更新 Head 后，在客户端刷新订阅以获取新配置。\n\n升级路径：Head 0.0.2 → 0.0.3（linux/amd64）。"
     },
     {
       "version": "0.0.2",
@@ -117,7 +117,7 @@
         "0.0.1"
       ],
       "published_at": "2026-11-27T08:57:13.656298Z",
-      "notes": "# Head 0.0.2\n\n仅发布 Head，Node 仍为 0.0.1；不自动更新线上容器或移动 latest。\n\n## 修复\n\n- 物理默认出口与 IPv6 隧道（例如 `ipv6net`）并存时，跳过隧道并选择物理出口，不再整体拒绝部署。只有隧道或没有可识别 device-backed 默认出口时仍拒绝，不回退到统计所有网卡。\n- 将部署失败细分为网卡探测、已有非受管 Node、Compose 配置、镜像拉取及容器启动错误，仍不暴露原始命令或凭据。\n- 保留旧部署保护：旧 `~/enb-test` 不允许直接覆盖，不会自动迁移代理或删除旧数据。\n\n## 验证与兼容\n\n- Head 全仓测试通过（跳过四项外网 GeoIP 测试）、相关竞态测试、全仓 vet、更新器 17 项测试通过。\n- 修复后的网卡脚本在三台不同网络布局的测试设备上只读验证均选择预期出口；未重建远端 Node。\n- 镜像启动、安装门禁、嵌入前端、匿名拒绝、EasyTier CLI 检查通过。\n- 隔离真实 Compose 使用已初始化的 Head 0.0.1，验证宿主机更新器成功切换到 0.0.2、版本/hash/SQLite 就绪及安装状态保留；注入目标就绪失败后恢复旧镜像和停机数据快照。测试仅将 registry pull 替换为已验证的本地构建镜像，其余事务使用真实 Docker；发布时另行核对远端 manifest digest。\n- 允许来源仅 Head `0.0.1`，平台 `linux/amd64`，需要人工接入独立宿主机 updater 及受支持的本地 SQLite、`/app/data` 单 bind 布局。浏览器到宿主机完整更新链路、复杂代理业务和旧 `0.2.1-enb-*` 迁移未验收。\n"
+      "notes": "部署 Node 时自动选择宿主机物理出口网卡，支持物理出口与 IPv6 隧道并存的布局。部署任务按阶段显示网卡、镜像和容器启动错误。\n\n升级路径：Head 0.0.1 → 0.0.2（linux/amd64）。"
     },
     {
       "version": "0.0.1",
@@ -130,7 +130,7 @@
         "0.0.1"
       ],
       "published_at": "2026-11-27T08:21:59.105497Z",
-      "notes": "首个 ENB 数字版本，人工首次安装基线。支持动态 Git 发布目录、独立宿主机更新器接口和 Node 升级页；侧栏顺序及 GitHub 链接已调整。镜像启动、初始化版本/hash/SQLite 就绪及隔离 Compose 停机快照恢复通过。from_versions 仅为基线占位，同版本更新被拒绝；没有开放旧版本迁移。完整升级/代理业务闭环未验收，详见 releases/0.0.1.md。"
+      "notes": "首次安装版本。使用稳定清单中的固定镜像部署 Head；首次初始化后可配置宿主机更新器，并在设备页管理受管 Node 升级。"
     }
   ]
 }

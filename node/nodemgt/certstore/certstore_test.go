@@ -4,7 +4,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -15,7 +14,7 @@ import (
 	"time"
 )
 
-func TestGenerateCSRUsesRSA2048(t *testing.T) {
+func TestGenerateCSRUsesECDSAP384(t *testing.T) {
 	store, err := Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -25,15 +24,15 @@ func TestGenerateCSRUsesRSA2048(t *testing.T) {
 		t.Fatal(err)
 	}
 	keyBlock, _ := pem.Decode([]byte(keyPEM))
-	if keyBlock == nil || keyBlock.Type != "RSA PRIVATE KEY" {
+	if keyBlock == nil || keyBlock.Type != "EC PRIVATE KEY" {
 		t.Fatalf("key type %q", keyBlock)
 	}
-	key, err := x509.ParsePKCS1PrivateKey(keyBlock.Bytes)
+	key, err := x509.ParseECPrivateKey(keyBlock.Bytes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if key.N.BitLen() != 2048 {
-		t.Fatalf("key bits %d", key.N.BitLen())
+	if key.Curve != elliptic.P384() {
+		t.Fatalf("key curve %s", key.Curve.Params().Name)
 	}
 	csrBlock, _ := pem.Decode([]byte(csrPEM))
 	if csrBlock == nil {
@@ -43,9 +42,12 @@ func TestGenerateCSRUsesRSA2048(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pub, ok := csr.PublicKey.(*rsa.PublicKey)
-	if !ok || pub.N.BitLen() != 2048 {
-		t.Fatalf("csr pub %T bits", csr.PublicKey)
+	pub, ok := csr.PublicKey.(*ecdsa.PublicKey)
+	if !ok || pub.Curve != elliptic.P384() || !pub.Equal(&key.PublicKey) {
+		t.Fatalf("csr public key does not match P-384 private key: %T", csr.PublicKey)
+	}
+	if err := csr.CheckSignature(); err != nil {
+		t.Fatal(err)
 	}
 }
 

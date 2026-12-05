@@ -18,7 +18,7 @@ test("Node upgrade confirms exact image and disruptive snapshot recovery", () =>
   assert.match(ui, /confirmedImage !== target.image/);
   assert.match(ui, /现有连接会断开/);
   assert.match(ui, /本地新增数据可能丢失/);
-  assert.match(ui, /不迁移旧/);
+  assert.match(ui, /SSH 管理的 ~\/enb\/node/);
   assert.match(ui, /admin:virtualnet.node.releases/);
   assert.match(ui, /admin:virtualnet.jobs/);
   assert.match(ui, /rollback_failed/);
@@ -30,7 +30,7 @@ test("Node mutating SSH request remains non-replayed HTTP", () => {
 });
 
 test("Node checks dynamic Git feed and offers manual refresh", () => {
-  assert.match(ui, /Git 仓库 releases 发布清单/);
+  assert.match(ui, /admin:virtualnet.node.releases/);
   assert.match(ui, /force: forceCheck/);
   assert.match(ui, /forceCheck = false/);
   assert.match(ui, /info.check_error/);

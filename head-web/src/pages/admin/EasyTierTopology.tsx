@@ -93,7 +93,7 @@ export default function EasyTierTopology({ topology }: { topology: MeshTopology 
             })}
           </svg>
         </Box>
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pb: 1.5 }}>仅展示已观测 P2P；居中不代表中继或路由方向。延迟见右侧 / 下方列表，画布可滚动。</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pb: 1.5 }}>滚动画布查看其他节点，在「节点直连」列表中比较延迟。</Typography>
       </Box>
 
       <Stack spacing={1.5} sx={{ minWidth: 0, p: 2, borderLeft: { lg: "1px solid" }, borderTop: { xs: "1px solid", lg: "none" }, borderColor: { xs: "divider", lg: "divider" }, bgcolor: "var(--md-sys-color-surface-container-low)" }}>
@@ -108,7 +108,7 @@ export default function EasyTierTopology({ topology }: { topology: MeshTopology 
             <Typography variant="body2" noWrap sx={{ minWidth: 0, textAlign: "left" }}>{node.hostname || node.id}</Typography>
             <Typography variant="caption" sx={{ flexShrink: 0, fontFamily: "var(--font-mono)", color: "text.secondary" }}>{meshLatency(link.latency_ms)}</Typography>
           </Button>)}
-          {!connections.length && <Typography variant="body2" color="text.secondary">当前快照未报告该节点的直连，不代表离线。</Typography>}
+          {!connections.length && <Typography variant="body2" color="text.secondary">当前快照中没有该节点的直连记录。</Typography>}
         </Stack>
       </Stack>
     </Box>

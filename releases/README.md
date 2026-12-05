@@ -91,10 +91,10 @@ python3 scripts/release.py push head
 
 ```sh
 python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEAD_64_HEX_DIGEST \
-  --from-version 0.2.1 --notes releases/0.2.2.md --verified
+  --from-version 0.2.1 --notes PATH_TO_PANEL_NOTES.md --verified
 ```
 
-脚本核对远端不可变版本tag的manifest digest，不能覆盖旧清单版本。`--verified`是操作人的验收声明，不是自动完成业务测试。尚无发布来源时先人工首次部署0.0.1；清单只列审核过的升级路径，不能用通配符。
+`--notes` 指向为面板准备的简短说明：写明功能变化、适用版本及操作步骤。构建身份、测试环境与验证记录写在 `releases/<版本>.md`。脚本核对远端版本标签的 manifest digest；使用 `--verified` 确认已完成该升级路径的验收。
 
 7. 审阅生成diff，再提交并推送 `releases/` 到master；这是“让已部署实例发现新版”的发布动作。脚本不会自动Git提交/推送。等GitHub原始文件更新后，面板立即检查或等待周期检查。
 8. 可选在稳定验收后人工移动 `head-latest` / `node-latest`。实际升级从清单固定digest读取，不依赖latest；本脚本故意不自动移动latest。

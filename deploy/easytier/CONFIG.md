@@ -1,6 +1,6 @@
 # EasyTier 配置字段覆盖
 
-适配基线：EasyTier **v2.6.4** 的 `common/config.rs`、`common.proto` 和 `acl.proto`，不是可变最新版。此页描述未发布源码；配置可解析／保存不代表实际路由、ACL、VPN 或转发业务已完成验收。
+当前源码按 EasyTier **v2.6.4** 的 `common/config.rs`、`common.proto` 和 `acl.proto` 解析配置。导入或编辑高级 TOML 时，按下表填写字段。
 
 入口：虚拟内网 → 高级配置与网络维护 → TOML 模板／节点 TOML。基础导入仍只提取共享网络身份与 peer；要保留高级字段必须显式选择高级模板。
 

@@ -101,6 +101,35 @@ func TestIssueRootRequiresCloudflare(t *testing.T) {
 	}
 }
 
+func TestGenerateKeyAndCSRUsesECDSAP384(t *testing.T) {
+	keyPEM, csrPEM, err := GenerateKeyAndCSR([]string{"abc.com", "*.abc.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyBlock, _ := pem.Decode([]byte(keyPEM))
+	if keyBlock == nil || keyBlock.Type != "EC PRIVATE KEY" {
+		t.Fatalf("unexpected key PEM: %v", keyBlock)
+	}
+	key, err := x509.ParseECPrivateKey(keyBlock.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csr, err := ParseCSR(csrPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, ok := csr.PublicKey.(*ecdsa.PublicKey)
+	if key.Curve != elliptic.P384() || !ok || pub.Curve != elliptic.P384() || !pub.Equal(&key.PublicKey) {
+		t.Fatalf("CSR public key does not match P-384 private key: %T", csr.PublicKey)
+	}
+	if err := csr.CheckSignature(); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(csr.DNSNames, []string{"abc.com", "*.abc.com"}) {
+		t.Fatalf("unexpected DNS names: %v", csr.DNSNames)
+	}
+}
+
 func TestIssueRootLocalCoversWildcard(t *testing.T) {
 	keyPEM, issued, err := IssueRoot(context.Background(), RootIssue{Domain: "abc.com", TestCA: true})
 	if err != nil {
@@ -116,6 +145,9 @@ func TestIssueRootLocalCoversWildcard(t *testing.T) {
 	leaf, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if pub, ok := leaf.PublicKey.(*ecdsa.PublicKey); !ok || pub.Curve != elliptic.P384() {
+		t.Fatalf("leaf public key is not ECDSA P-384: %T", leaf.PublicKey)
 	}
 	if err := leaf.VerifyHostname("abc.com"); err != nil {
 		t.Fatal(err)

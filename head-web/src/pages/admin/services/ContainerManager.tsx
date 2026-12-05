@@ -188,7 +188,7 @@ export default function ContainerManager({
 
         {tab === 3 && (
           <Stack spacing={2}>
-            <Typography variant="body2" color="text.secondary">非交互式命令执行，不是交互式 PTY。</Typography>
+            <Typography variant="body2" color="text.secondary">以 JSON 数组填写命令及参数，执行后查看输出。</Typography>
             <TextField select size="small" fullWidth label="目标容器" value={target} onChange={e => setTarget(e.target.value)} slotProps={{ inputLabel: { shrink: true } }}>
               {rows.filter(c => !c.protected).map(c => <MenuItem key={c.id} value={c.id} className="enb-mono">{c.name}</MenuItem>)}
             </TextField>

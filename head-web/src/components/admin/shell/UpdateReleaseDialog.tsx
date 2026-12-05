@@ -304,11 +304,11 @@ export default function UpdateReleaseDialog({
           />
         </Stack>
         <Typography variant="body2" color="warning.main" sx={{ mb: 2 }}>
-          仅升级 Head，不升级 Node。Head 将短暂中断；失败时恢复旧镜像和停机数据快照，升级期间产生的数据可能丢失。这不是零停机热更新。
+          请在维护窗口升级 Head。Head 将短暂中断；回滚会恢复旧镜像和停机快照，升级期间产生的数据可能丢失。
         </Typography>
         <Button onClick={onCheck} disabled={updatePhase !== "idle"}>立即检查更新</Button>
         {releaseCheck?.checkedAt && <Typography variant="caption">上次检查：{new Date(releaseCheck.checkedAt).toLocaleString()}</Typography>}
-        {releaseCheck?.error && <Typography color="error">检查更新失败：{releaseCheck.error}（不能据此判断已是最新）</Typography>}
+        {releaseCheck?.error && <Typography color="error">检查更新失败：{releaseCheck.error}。点击「立即检查更新」重试。</Typography>}
         {latestRelease?.image ? <Typography variant="caption" sx={{ overflowWrap: "anywhere" }}>{latestRelease.image}</Typography> : null}
         {selfUpdate?.last_result ? <Typography variant="body2" sx={{ mt: 1 }}>
           更新任务：{selfUpdate.last_result.status} / {selfUpdate.last_result.stage} — {selfUpdate.last_result.message || selfUpdate.last_result.target_version}

@@ -10,7 +10,7 @@ test("Mesh topology renders observed direct links, never manufactures full mesh"
   assert.match(source, /admin:virtualnet\.network\.topology/);
   assert.match(source, /<EasyTierTopology topology=/);
   assert.match(topology, /visibleMeshLinks\(topology\.links/);
-  assert.match(source, /不把路由可达误画为全网直连/);
+  assert.match(source, /peer-center 最近一次观测到的直连/);
   assert.match(topology, /tabIndex=\{0\}/);
   assert.match(topology, /var\(--md-sys-color-primary/);
   assert.match(source, /materialSymbol\("Hub"\)/);
@@ -18,7 +18,7 @@ test("Mesh topology renders observed direct links, never manufactures full mesh"
 
 test("address planning distinguishes reservations from incomplete observations", () => {
   assert.match(source, /plan\?\.discovery_error/);
-  assert.match(source, /不保证与离线或未发现成员无冲突/);
+  assert.match(source, /建议地址仅依据面板预留记录生成/);
   assert.match(source, /plan\?\.conflicts/);
   assert.match(network, /ipv4: plan\.next/);
 });

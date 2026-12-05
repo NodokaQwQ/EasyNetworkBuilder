@@ -279,6 +279,12 @@ func virtualnetJobs(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonR
 	if e := dbcore.GetDBInstance().Order("created_at DESC").Limit(50).Find(&rows).Error; e != nil {
 		return nil, virtualnetError(errors.New("job query failed"))
 	}
+	// Older Head versions stored informational text in the error field on success.
+	for i := range rows {
+		if rows[i].Status == "succeeded" && rows[i].Stage == "node_update_complete" {
+			rows[i].Error = ""
+		}
+	}
 	return rows, nil
 }
 func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {

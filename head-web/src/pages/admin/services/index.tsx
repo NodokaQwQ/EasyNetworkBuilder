@@ -476,7 +476,7 @@ export default function ServiceManagement() {
             <Typography variant="h6" sx={{ fontWeight: 700 }}>版本保留</Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary">按此服务器的容器名独立保存，重建后继续生效。默认保留 1 个操作前版本，可设置 0–100；0 表示关闭。修改数量不立即删除已有版本，下次成功变更后轮换，失败时保留现场。</Typography>
-          <Typography variant="body2" color="text.secondary">版本包含原配置和实际镜像，不备份容器可写层、数据库或数据卷，不保证恢复成功。Compose 应用会分别为项目内各容器保存版本。</Typography>
+          <Typography variant="body2" color="text.secondary">每个版本保留容器配置和实际镜像。应用 Compose 配置时按容器分别保存版本；请另行备份可写层中的文件、数据库和数据卷。</Typography>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ alignItems: { sm: "flex-start" } }}>
             <TextField size="small" type="number" label="此容器保留版本数" value={retentionCount} disabled={blocked || protectedContainer} sx={{ width: { xs: "100%", sm: 220 }, ...monoInputSx }} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 0, max: 100, step: 1 } }} helperText={`当前策略：保留 ${retention[selected.id] ?? 1} 个版本`} onChange={e => setRetentionCount(e.target.value)} />
             <Button variant="outlined" startIcon={<SaveIcon />} sx={{ mt: { sm: 0.25 } }} disabled={blocked || protectedContainer || !retentionCount.trim() || !Number.isInteger(Number(retentionCount)) || Number(retentionCount) < 0 || Number(retentionCount) > 100} onClick={() => { if (Number(retentionCount) === 0) setDisableBackupOpen(true); else void run(() => saveRetention()); }}>保存版本策略</Button>

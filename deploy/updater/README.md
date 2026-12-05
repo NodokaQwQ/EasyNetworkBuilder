@@ -1,8 +1,8 @@
-# ENB Head Docker 更新器（源码首版，未部署）
+# 安装和使用 ENB Head 更新器
 
-> 正式版本与动态Git清单维护见 `releases/README.md`，Head/Node均从0.0.1起步；样例配置默认指向仓库master的head-stable.json。严格数字版本不可同版本不同hash覆盖，旧版发布契约示例不表示已发布。
+版本来源及发布清单格式见[发布目录](../../releases/README.md)。默认源为仓库中的 `releases/head-stable.json`。
 
-面板手动确认 → 宿主机独立 Python 服务 → 固定 Docker Hub digest → 停机快照 → Compose 重建 → 数据库就绪与版本检查 → 失败回滚。**不是零停机热更新**。不自动更新 Node、nginx、EasyTier、Docker 或其他 Compose 服务。
+在面板选择并确认 Head 版本后，宿主机更新器拉取固定镜像、创建停机快照、重建服务并检查数据库和版本。请预留维护窗口。
 
 ## 边界与首次接入
 
@@ -10,7 +10,7 @@
 - 配置/程序/Compose/.env/状态目录及其父目录必须由 root 控制，不能组/其他用户可写。现有用户家目录部署不满足时，不自动迁移；安排维护窗口人工迁移并核实原网络、端口、实例密钥和数据。**不要直接按样例覆盖现有部署**。
 - 首版只支持单实例 Head，主 SQLite、指标 SQLite、实例密钥及其他持久数据均在 `/app/data` 对应的一个 bind 目录。不能共享该数据目录给其他写入者。拒绝额外可写挂载、Compose build、特权容器、符号链接/特殊文件、外部数据库。操作人须确认无外部写入及此布局，再设置 `local_sqlite_layout_confirmed=true`。
 - Head 只挂载更新器 socket 所在目录（只读），**不挂 Docker Socket**。socket 有提交受管 Head 升级的权限，并非无权限接口，不能开放给其他应用或公网。
-- 首版发布源为管理员在 root 配置指定的 HTTPS JSON；其控制权属于软件供应链信任边界。只允许 `docker.io/nodokaqwq/enb@sha256:...`、stable、精确匹配平台及来源版本。HTTPS/digest 不等于发布者签名，当前未实现签名验证。
+- 在 root 控制的配置中指定可信的 HTTPS 发布清单。更新器按 stable 通道、平台和来源版本选择 `docker.io/nodokaqwq/enb@sha256:...` 镜像。
 - 更新器进程独立于 Head。持久 journal 在停机前写盘，更新器重启发现中断则尝试恢复旧镜像/数据；恢复失败进入 `rollback_failed` 并拒绝再次更新，需宿主机人工处理。
 - 快照含敏感数据，仅保存在宿主机受限目录，网页不返回原始配置/命令输出。**不会自动删除备份、旧镜像、失败数据或卷**，须定期人工管理磁盘。
 
@@ -19,7 +19,7 @@
 1. 构建并通过隔离验收包含此功能的 Head 镜像，人工接入现有 Compose；确认数据布局和 `/api/version` 的 `enb_update_ready=true`。这是首次引导，不由旧更新器执行。
 2. 将 `enb-updater.py` 安装至 `/usr/local/lib/enb-updater/enb-updater.py`，root:root、0755；配置复制至 `/etc/enb-updater/config.json`，root:root、0600。先建立 root 控制的项目目录和 `/var/lib/enb-updater`，逐项修改配置，尤其 Compose 项目名必须与现有项目一致。
 3. 配置有效 ENB HTTPS 发布源（下面格式）。示例 feed 故意为空，没有虚构可升级版本。
-4. 安装 `enb-updater.service` 至 `/etc/systemd/system/`，执行 `systemctl daemon-reload`、`systemctl enable --now enb-updater`。这些是部署步骤，本次开发不会自动执行。
+4. 安装 `enb-updater.service` 至 `/etc/systemd/system/`，执行 `systemctl daemon-reload`、`systemctl enable --now enb-updater`。
 5. 原 Head Compose 增加以下配置，不改动原端口/网络/启动参数/数据目录；非 root Head 需要配置专用 socket GID、socket 父目录组和 `group_add`，并核实权限。默认样例仅 root Head 可访问。
 
 ```yaml
@@ -82,5 +82,3 @@ docker compose -p enb-head -f /opt/enb/head/compose.yaml -f /opt/enb/head/enb-up
 ```sh
 python3 -m unittest discover -s deploy/updater -p 'test_*.py' -v
 ```
-
-模拟 Docker 事务测试不等同真实 Docker/线上验收。发布前还需隔离真实 Compose 测试成功、错误镜像、迁移失败、拉取失败、磁盘不足及更新器中断恢复；之后再做真实面板到宿主机维护窗口验收。

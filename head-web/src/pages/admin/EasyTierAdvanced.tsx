@@ -80,14 +80,14 @@ export default function EasyTierAdvanced({ network, hosts, onChanged }: { networ
     <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderRadius: "16px", bgcolor: "background.paper" }}>
       <Stack spacing={2}>
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}><HubIcon /><Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 700 }}>Mesh 拓扑与虚拟 IP 规划</Typography><Button variant="outlined" startIcon={<RefreshIcon />} disabled={busy} onClick={() => void action(refresh)}>刷新观测</Button></Stack>
-        <Typography variant="body2" color="text.secondary">只绘制 peer-center 报告的直连边，不把路由可达误画为全网直连。数据为快照，缺少连线不等于离线。</Typography>
+        <Typography variant="body2" color="text.secondary">连线表示 peer-center 最近一次观测到的直连。选择节点可查看相邻节点和延迟。</Typography>
         {topology?.warning && <Alert severity="warning">{topology.warning}</Alert>}
         <EasyTierTopology topology={topology || { nodes: [], links: [], partial: true }} />
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}><Chip size="small" className="enb-mono" label={`地址段 ${network.cidr}`} variant="outlined" /><Chip size="small" className="enb-mono" label={`已预留 ${Object.keys(plan?.reserved || {}).length}`} /><Chip size="small" className="enb-mono" label={`已观测 ${Object.keys(plan?.observed || {}).length}`} /><Chip size="small" className="enb-mono" label={`下一个建议地址 ${plan?.next || "无"}`} color="primary" variant="outlined" /></Stack>
-        {plan?.discovery_error && <Alert severity="warning">设备发现不可用，建议地址只排除了面板预留地址，不保证与离线或未发现成员无冲突。</Alert>}
+        {plan?.discovery_error && <Alert severity="warning">设备发现失败，建议地址仅依据面板预留记录生成。分配前请核对已有设备的地址。</Alert>}
         {!!plan?.conflicts.length && <Alert severity="error">检测到地址冲突：{plan.conflicts.join("、")}</Alert>}
         {!!Object.keys(plan?.reserved || {}).length && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 1, p: 1.5, borderRadius: "12px", border: "1px solid", borderColor: "divider", bgcolor: "var(--md-sys-color-surface-container-low)" }}>{Object.entries(plan?.reserved || {}).map(([ip, name]) => <Typography key={ip} variant="body2" sx={{ fontFamily: "var(--font-mono)", fontSize: 13, overflowWrap: "anywhere" }}>{ip} · {name}</Typography>)}</Box>}
-        <Typography variant="caption" color="text.secondary">静态 IPv4 规划；保存服务器会预留地址。建议不是全网 DHCP 租约，也无法保证未被发现的设备不占用该地址。</Typography>
+        <Typography variant="caption" color="text.secondary">根据预留记录和已发现的设备选择静态 IPv4。保存服务器时预留所选地址。</Typography>
       </Stack>
     </Paper>
 
@@ -96,7 +96,7 @@ export default function EasyTierAdvanced({ network, hosts, onChanged }: { networ
       {busy && !draft && <LinearProgress sx={{ borderRadius: "9999px" }} />}
       {network.template_review_required && <Alert severity="warning">当前网络包含未审核模板：请先点击下方“TOML 模板导入 / 编辑”核对并保存受支持的模板（需包含当前网络名称的 [network_identity] 段落），完成后即可返回上方补充密钥并启用部署。</Alert>}
       <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}><Button variant={network.template_review_required ? "contained" : "outlined"} color={network.template_review_required ? "warning" : "primary"} startIcon={<DescriptionIcon />} disabled={busy} onClick={() => { open("template"); setTemplateLoading(true); void action(async () => { try { const r = await request("admin:virtualnet.network.template", {}); setDraft(d => d ? { ...d, config: r.config } : null); } finally { setTemplateLoading(false); } }); }}>TOML 模板导入 / 编辑</Button><Button variant="outlined" color="warning" disabled={busy || !network.has_secret || network.needs_recovery} onClick={() => open("identity")}>身份替换 / 密钥轮换</Button>{network.needs_recovery && <Button variant="contained" color="warning" disabled={busy} onClick={() => open("recover")}>恢复未完成的身份变更</Button>}</Stack>
-      <Typography variant="body2" color="text.secondary">模板影响之后的新部署，不覆盖已有节点。已有节点 TOML 应用会短暂重启容器，并校验成员连通；失败请求回退。身份轮换不是无中断操作。</Typography>
+      <Typography variant="body2" color="text.secondary">模板用于新部署。要更新已有节点，请编辑并应用该节点的 TOML；容器将重启并检查成员连通性。请在维护窗口轮换身份。</Typography>
       {hosts.map(host => <Stack key={host.id} direction={{ xs: "column", md: "row" }} sx={{ gap: 1, p: 2, bgcolor: "var(--md-sys-color-surface-container-low)", border: "1px solid", borderColor: "divider", borderRadius: "12px", alignItems: { md: "center" } }}><Typography sx={{ flexGrow: 1, overflowWrap: "anywhere", fontWeight: 600 }}>{host.hostname} <Typography component="span" variant="body2" className="enb-mono" sx={{ color: "text.secondary" }}>{host.ipv4}</Typography></Typography><Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}><Button size="small" variant="outlined" disabled={busy || network.needs_recovery} onClick={() => open("environment", host)}>准备 Docker / 防火墙</Button>{host.state === "configured" ? <Button size="small" variant="outlined" disabled={busy || network.needs_recovery} onClick={() => open("adopt", host)}>接管已有实例</Button> : <Button size="small" variant="outlined" startIcon={<EditIcon />} disabled={busy || network.needs_recovery} onClick={() => open("config", host)}>编辑 TOML</Button>}</Stack></Stack>)}
       {message && <Alert severity="success">{message}</Alert>}{error && !draft && <Alert severity="error">{error}</Alert>}
     </Stack></Paper>

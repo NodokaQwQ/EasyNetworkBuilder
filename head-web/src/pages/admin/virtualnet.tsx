@@ -161,8 +161,7 @@ export default function VirtualNetwork() {
       </Stack>
     </Stack>
     <EasyTierNetwork onChanged={refresh} hasDiscoveredNetwork={!!discovery?.peers.length} />
-    <Alert severity="info">已发现设备可直接配置 SSH 和部署 Node，无需导入网络。需要托管组网时，可在上方复用当前发现配置并补全缺失信息；不会自动接管或修改已有 EasyTier。</Alert>
-    <Alert severity="info">Head 宿主机可单独配置 SSH 并部署 Node，无需先加入 EasyTier。容器管理通过授权后的 Node 执行；此入口不会自动部署或修改 EasyTier。</Alert>
+    <Alert severity="info">选择已发现设备或 Head 宿主机，配置 SSH 后即可部署 Node。要向已有 EasyTier 网络添加成员，请先点击「托管已发现网络」。</Alert>
     <Alert severity="info">{t("virtualnet.deletion_notice")}</Alert>
     {loaded && !settings && <Alert severity="warning">{t("virtualnet.load_failed")}</Alert>}
     {settings && !settings.control_url && <Alert severity="warning" action={<Button color="inherit" onClick={() => setSettingsForm({ ...settings })}>{t("virtualnet.deployment_settings")}</Button>}>{t("virtualnet.control_missing")}</Alert>}
@@ -209,7 +208,7 @@ export default function VirtualNetwork() {
       })}</TableBody>
     </Table></Paper>
     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
-    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={job.status} /><Typography variant="body2" color="text.secondary">{job.stage}</Typography></Stack>{job.error && <Alert severity="warning">{job.error}</Alert>}</Stack></Paper>)}
+    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={job.status} /><Typography variant="body2" color="text.secondary">{job.stage}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}</Stack></Paper>)}
     <Dialog className="enb-virtualnet-ssh-dialog" open={!!form} onClose={() => !busy && setForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{isHeadForm ? "Head 宿主机 SSH 配置" : t("virtualnet.configure")}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={{ pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { height: 40, minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0, mt: 0.75 }, "& .MuiFormControlLabel-root": { mx: 0, alignItems: "flex-start" }, "& .MuiFormControlLabel-label": { pt: 1, overflowWrap: "anywhere" } }}>

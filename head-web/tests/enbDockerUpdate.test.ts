@@ -15,7 +15,7 @@ test("ENB update uses host-approved releases, never the upstream release fetch",
 test("Docker update requires explicit risk acknowledgement", () => {
   assert.match(dialog, /deployment === "docker"/);
   assert.match(dialog, /disabled=\{!confirmed \|\| updatePhase !== "idle"\}/);
-  assert.match(dialog, /不是零停机热更新/);
+  assert.match(dialog, /Head 将短暂中断/);
   assert.match(dialog, /数据可能丢失/);
 });
 
@@ -32,5 +32,5 @@ test("Git catalog checks expose refresh, timestamps, and failure instead of late
   assert.match(hook, /30 \* 60_000/);
   assert.match(hook, /Math.random/);
   assert.match(dialog, /立即检查更新/);
-  assert.match(dialog, /不能据此判断已是最新/);
+  assert.match(dialog, /检查更新失败：\{releaseCheck.error\}/);
 });

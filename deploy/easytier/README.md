@@ -1,6 +1,6 @@
 # EasyTier 接入与受管 Node 部署
 
-ENB 保留已有 EasyTier RPC 发现和 Node 部署；新增源码支持**单一网络**创建/导入、SSH 部署新 EasyTier 成员和 SSH 观测点。新增流程与版本/验收边界见 [单一网络管理](NETWORK.md)，不自动接管或覆盖现有网络服务。
+通过已有 EasyTier RPC 发现设备并部署 Node。要创建网络、加入新成员或配置 SSH 观测点，见[单一网络管理](NETWORK.md)。
 
 ## Head 接入
 
@@ -24,7 +24,7 @@ ENB 保留已有 EasyTier RPC 发现和 Node 部署；新增源码支持**单一
 
 镜像获取先检查本地缓存，再尝试最多20秒拉取。失败后按当前发现的虚拟 IP 数值顺序尝试其他已授权设备；候选须有匹配当前地址的可信 SSH 凭据及 Node Docker 权限。命中镜像缓存直接传输，否则拉取也限20秒。
 
-传输通过 SSH 经 Head 流式协调，不开放 Docker API；单次5分钟、2GiB上限。核验发布 digest 对应的 amd64 manifest/config 和导入镜像ID，Head仍需能访问官方 registry 的元数据接口。导入可能不保留RepoDigests，故使用验明config ID运行，且启动禁止再次pull。全部失败在注册和停止旧服务前结束，不尝试次新版本。动态选择和中转已经包含在 Head 0.0.4 中，但真实跨节点传输尚未验收，不保证端到端可用性。
+传输通过 SSH 经 Head 流式协调，不开放 Docker API；单次5分钟、2GiB上限。核验发布 digest 对应的 amd64 manifest/config 和导入镜像ID，Head仍需能访问官方 registry 的元数据接口。导入可能不保留RepoDigests，故使用验明config ID运行，且启动禁止再次pull。全部失败在注册和停止旧服务前结束，不尝试次新版本。
 
 ## 宿主机流量
 

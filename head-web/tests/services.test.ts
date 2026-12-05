@@ -60,7 +60,7 @@ test("host Docker has an explicit permission and one-shot Node resource requests
   assert.match(permissions, /node_containers_warning/);
   const manager = readFileSync("src/pages/admin/services/ContainerManager.tsx", "utf8");
   assert.match(manager, /通过 Node 刷新容器清单/);
-  assert.match(manager, /不是交互式 PTY/);
+  assert.match(manager, /confirm\("container-exec", \{ id: target, command: args \}\)/);
   assert.match(manager, /void run\(op.action, op.payload, true\)/);
   const page = readFileSync("src/pages/admin/services/index.tsx", "utf8");
   assert.match(page, /admin:containers.operation/);

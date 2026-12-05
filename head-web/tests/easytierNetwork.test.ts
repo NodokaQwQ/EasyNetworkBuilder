@@ -57,8 +57,7 @@ test("deployment needs preflight, one-time confirmation and administrator reauth
 });
 
 test("seed readiness is not reported as verified inter-host connectivity", () => {
-  assert.match(source, /种子就绪（尚无成员间连通验收）/);
-  assert.match(source, /成员入网需实际虚拟地址连通验证/);
+  assert.match(source, /"seed_ready" \? "种子就绪" : h.state === "joined" \? "入网与连通已验证"/);
   assert.match(source, /安全重试（仅目标无安装时）/);
   assert.match(source, /SSH 管理 IP \/ 域名（入网后不自动切换）/);
   assert.match(source, /setSelection\(h\)/);
@@ -67,7 +66,7 @@ test("seed readiness is not reported as verified inter-host connectivity", () =>
 
 test("existing discovery offers enrollment with only missing fields, not a full reimport", () => {
   assert.match(page, /hasDiscoveredNetwork=\{!!discovery\?\.peers\.length\}/);
-  assert.match(page, /无需导入网络/);
+  assert.match(page, /配置 SSH 后即可部署 Node/);
   assert.match(source, /托管已发现网络/);
   assert.match(source, /admin:virtualnet\.network\.detect/);
   assert.match(source, /name: d\.name, cidr: d\.cidr, peers: d\.peers\.join/);
