@@ -1,0 +1,63 @@
+# ENB · Easy Network Builder — Head 服务 Compose 部署
+#
+# 范围说明：
+#   - 本文件只运行 Head（管理面板后端，镜像内嵌管理前端与公共主题）。
+#   - Node 由 Head 经 SSH 部署到目标机的 ~/enb/node，不属于本 Compose，见 docs/guide.md。
+#   - 接入已有 EasyTier 网络时，参考 deploy/easytier/compose.override.example.yaml
+#     的 overlay 示例，不要盲目套用（host 网络 EasyTier 布局不同）。
+#   - Head 更新器是宿主机上的独立 systemd 服务，安装见 deploy/updater/README.md；
+#     启用后需给 Head 挂载更新器 socket 目录（只读），不挂 Docker socket。
+#
+# 使用：
+#   mkdir -p data && chmod 700 data
+#   # 从稳定清单固定镜像 digest（不要运行可变 latest）：
+#   export ENB_HEAD_IMAGE="$(python3 -c 'import json; print(json.load(open("releases/head-stable.json"))["releases"][0]["image"])')"
+#   docker compose up -d
+#   # 宿主机浏览器访问 http://127.0.0.1:28777 完成首次初始化向导，再进入 /admin；
+#   # 远程初始化请使用 SSH 隧道，对外服务由管理员配置 HTTPS 反向代理。
+#
+# ENB_HEAD_IMAGE / ENB_TZ 也可写入同目录 .env 文件（已被 gitignore）。
+# 下方默认 digest 为当前稳定版 Head 0.2.21（releases/head-stable.json），升级时请同步。
+
+name: enb-head
+
+services:
+  head:
+    # 稳定通道只发布 linux/amd64 镜像。
+    platform: linux/amd64
+    image: ${ENB_HEAD_IMAGE:-docker.io/nodokaqwq/enb@sha256:c670ff017f3dfda0da56888cca340b38dd50e08f29d6cffe4d120f0ca572d515}
+    restart: unless-stopped
+    # bridge 网络内容器里的 127.0.0.1 指向 Head 自身；在面板配置「Head 宿主机」SSH 时
+    # 应填 host.docker.internal 或实际宿主机网关（见 docs/guide.md）。
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      TZ: ${ENB_TZ:-Asia/Shanghai}
+      # 反向代理部署时显式信任代理 IP / CIDR（逗号分隔），不要全网信任。
+      # 详见 releases/0.1.0.md「升级注意事项」。
+      # ENB_TRUSTED_PROXIES: "127.0.0.1"
+      # 安装宿主机更新器后取消注释（配套下方只读 socket 目录挂载）：
+      # ENB_UPDATER_SOCKET: /run/enb-updater/control.sock
+    ports:
+      # 默认只绑定回环地址；不要直接改为公网明文访问。
+      - "127.0.0.1:28777:28777"
+      # 内置 HTTPS 服务默认关闭；在面板启用并配置证书后可取消注释：
+      # - "127.0.0.1:37888:37888"
+    volumes:
+      # 持久数据目录：数据库、实例密钥及其他文件。备份须保留完整目录，
+      # 不要只复制 SQLite 主文件；已 gitignore，不要提交到仓库。
+      - ./data:/app/data
+      # 宿主机更新器 socket 目录（启用 ENB_UPDATER_SOCKET 时必需；
+      # 挂目录而非单个 socket，避免更新器重启后旧 inode 失效）：
+      # - /run/enb-updater:/run/enb-updater:ro
+    # 与 README 快速开始一致；镜像默认 CMD 为 /app/head server，同样监听 0.0.0.0:28777。
+    command: ["/app/Lite", "server", "--listen", "0.0.0.0:28777"]
+    healthcheck:
+      # /api/version 为公开端点；更新器就绪检查也使用同一地址。
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:28777/api/version"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      # 给首次数据库迁移和初始化向导留时间。
+      start_period: 60s
+    stop_grace_period: 30s
