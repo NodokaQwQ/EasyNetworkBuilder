@@ -1,0 +1,161 @@
+# ENB Docker 镜像自动发布（GHCR）
+#
+# 触发：推送版本标签 head-vX.Y.Z / node-vX.Y.Z（与 releases/ 版本约定一致）。
+# 构建：复用官方发布 Dockerfile（与 scripts/release.py 相同入口）——
+#   Head: deploy/easytier/Dockerfile（内嵌 head-web 管理前端与 enb-theme，需 EASYTIER_IMAGE）
+#   Node: deploy/easytier/Node.Dockerfile
+# 推送：ghcr.io/<owner>/enb，标签保留 Git 标签原样（head-v0.2.21）并附加
+#   head-0.2.21 形式；遵循仓库约定不移动 latest。平台仅 linux/amd64。
+#
+# 权限：使用内置 GITHUB_TOKEN（packages: write），无需配置任何 secrets。
+# 注意：GHCR 首次推送创建的包默认私有，如需公开请在
+#   https://github.com/users/<owner>/packages/container/enb/settings 中调整可见性。
+#
+# 发布后固定 digest 使用示例（配合根目录 docker-compose.yaml）：
+#   export ENB_HEAD_IMAGE="ghcr.io/<owner>/enb@$(docker buildx imagetools inspect ghcr.io/<owner>/enb:head-v0.2.21 --format '{{.Manifest.Digest}}')"
+#   docker compose up -d
+
+name: Publish ENB Docker images
+
+on:
+  push:
+    tags:
+      - 'head-v*'
+      - 'node-v*'
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  # 与 scripts/release.py 的 EASYTIER 固定 digest 保持一致；升级时两处同步。
+  EASYTIER_IMAGE: easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20
+
+jobs:
+  head:
+    if: startsWith(github.ref, 'refs/tags/head-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate tag and compute image metadata
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="${TAG#head-v}"
+          if ! printf '%s' "$version" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error::Invalid Head version in tag '$TAG'; expected head-vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          image="$REGISTRY/$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')/enb"
+          {
+            echo "version=$version"
+            echo "tags<<EOF"
+            echo "$image:head-v$version"
+            echo "$image:head-$version"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Head image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/easytier/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            ENB_VERSION=${{ steps.meta.outputs.version }}
+            ENB_REVISION=${{ github.sha }}
+            EASYTIER_IMAGE=${{ env.EASYTIER_IMAGE }}
+          cache-from: type=gha,scope=enb-head
+          cache-to: type=gha,scope=enb-head,mode=max
+
+      - name: Append digest to job summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "## ENB Head image published"
+            echo '```'
+            echo "$TAGS"
+            echo "digest: $DIGEST"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  node:
+    if: startsWith(github.ref, 'refs/tags/node-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate tag and compute image metadata
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="${TAG#node-v}"
+          if ! printf '%s' "$version" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error::Invalid Node version in tag '$TAG'; expected node-vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          image="$REGISTRY/$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')/enb"
+          {
+            echo "version=$version"
+            echo "tags<<EOF"
+            echo "$image:node-v$version"
+            echo "$image:node-$version"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Node image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/easytier/Node.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            ENB_VERSION=${{ steps.meta.outputs.version }}
+            ENB_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=enb-node
+          cache-to: type=gha,scope=enb-node,mode=max
+
+      - name: Append digest to job summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "## ENB Node image published"
+            echo '```'
+            echo "$TAGS"
+            echo "digest: $DIGEST"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
