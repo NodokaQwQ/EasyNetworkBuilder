@@ -180,7 +180,7 @@
 4. 为客户端选择合适的订阅模板，先预览生成结果，再用实际客户端连接测试协议、DNS、路由与用量。
 5. 调整测试用户的启停、额度或到期状态后，在客户端重新连接并查看用量记录。
 
-Hysteria2、TUIC、AnyTLS 使用 sing-box。订阅 URL 和二维码含访问凭据，请通过私密渠道交给对应用户。模板绑定与计量详见[订阅文档](../head/docs/subscription-templates.md)。
+Hysteria2、TUIC、AnyTLS 使用 sing-box。订阅 URL 和二维码含访问凭据，请通过私密渠道交给对应用户。模板绑定与计量详见[订阅文档](../head/backend/docs/subscription-templates.md)。
 
 ### 切换代理内核模式 / 版本
 

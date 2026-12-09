@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(root, "../../head-web");
+const web = path.resolve(root, "../../head/frontend");
 const theme = path.resolve(root, "../../enb-theme");
 const dependency = (name) => path.join(web, "node_modules", name);
 const { createServer } = await import(pathToFileURL(dependency("vite/dist/node/index.js")));

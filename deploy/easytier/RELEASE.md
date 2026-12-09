@@ -25,7 +25,7 @@ docker push nodokaqwq/enb:node-permissions-20261127-1
 docker buildx imagetools inspect nodokaqwq/enb:node-permissions-20261127-1
 ```
 
-本次 Node digest 为 `sha256:218003521e37d3b7bab117532447cbcd040f9a86fa4a0d6a7387d25c51ecd1bb`，已更新 `head/virtualnet/ssh.go` 的 `NodeImage`；`LegacyNodeImage` 保留旧安装兼容。此变更只影响未来部署和显式权限应用，不自动改动已有 Node。
+本次 Node digest 为 `sha256:218003521e37d3b7bab117532447cbcd040f9a86fa4a0d6a7387d25c51ecd1bb`，已更新 `NodeImage`（目前位于 `head/backend/virtualnet/ssh.go`）；`LegacyNodeImage` 保留旧安装兼容。此变更只影响未来部署和显式权限应用，不自动改动已有 Node。
 
 ```sh
 docker buildx build --platform linux/amd64 \

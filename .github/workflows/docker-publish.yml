@@ -2,7 +2,7 @@
 #
 # 触发：推送版本标签 head-vX.Y.Z / node-vX.Y.Z（与 releases/ 版本约定一致）。
 # 构建：复用官方发布 Dockerfile（与 scripts/release.py 相同入口）——
-#   Head: deploy/easytier/Dockerfile（内嵌 head-web 管理前端与 enb-theme，需 EASYTIER_IMAGE）
+#   Head: deploy/easytier/Dockerfile（内嵌 head/frontend 管理前端与 enb-theme，需 EASYTIER_IMAGE）
 #   Node: deploy/easytier/Node.Dockerfile
 # 推送：ghcr.io/<owner>/enb，标签保留 Git 标签原样（head-v0.2.21）并附加
 #   head-0.2.21 形式；遵循仓库约定不移动 latest。平台仅 linux/amd64。
