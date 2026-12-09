@@ -12,6 +12,7 @@ const previewPath = path.join(themeRoot, "preview.png");
 const bundledDest = path.join(
   repoRoot,
   "head",
+  "backend",
   "web",
   "public",
   "bundledThemes",
@@ -29,7 +30,7 @@ if (!existsSync(previewPath)) {
   throw new Error("Missing preview.png");
 }
 
-// 1. Sync into head/web/public/bundledThemes/enb-theme
+// 1. Sync into head/backend/web/public/bundledThemes/enb-theme
 rmSync(bundledDest, { recursive: true, force: true });
 mkdirSync(bundledDest, { recursive: true });
 cpSync(manifestPath, path.join(bundledDest, "Lite-theme.json"));
