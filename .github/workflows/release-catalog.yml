@@ -1,9 +1,9 @@
 name: Validate ENB release catalogs
 on:
   push:
-    paths: ['releases/**', 'scripts/**', 'head/**', 'head-web/**', 'node/**', 'deploy/easytier/*Dockerfile', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
+    paths: ['releases/**', 'scripts/**', 'head/**', 'node/**', 'deploy/easytier/*Dockerfile', 'enb-theme/script/package-theme.mjs', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
   pull_request:
-    paths: ['releases/**', 'scripts/**', 'head/**', 'head-web/**', 'node/**', 'deploy/easytier/*Dockerfile', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
+    paths: ['releases/**', 'scripts/**', 'head/**', 'node/**', 'deploy/easytier/*Dockerfile', 'enb-theme/script/package-theme.mjs', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
 permissions:
   contents: read
 jobs:

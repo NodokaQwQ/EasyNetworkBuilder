@@ -6,9 +6,9 @@ component and the provenance of each file.
 
 | Component | Directory | License |
 | --- | --- | --- |
-| Head backend | `head/` | MIT; see [head/LICENSE](head/LICENSE) |
+| Head backend | `head/backend/` | MIT; see [head/backend/LICENSE](head/backend/LICENSE) |
 | Node / Agent | `node/` | GNU GPL version 3; see [node/LICENSE](node/LICENSE) |
-| Head management frontend | `head-web/` | Imported upstream licensing requires confirmation; see [head-web/LICENSING.md](head-web/LICENSING.md) |
+| Head management frontend | `head/frontend/` | Imported upstream licensing requires confirmation; see [head/frontend/LICENSING.md](head/frontend/LICENSING.md) |
 | ENB-authored theme, documentation and root tooling | `enb-theme/`, `docs/`, `scripts/`, `deploy/` | MIT for ENB-authored material; see [LICENSES/MIT.txt](LICENSES/MIT.txt). Third-party material is excluded. |
 
 ENB 是**分组件授权**项目，而非整个仓库统一 MIT、统一 GPLv3，或任选其一的双重授权：

@@ -43,7 +43,7 @@
 仓库根目录执行（仅安装管理前端依赖即可）：
 
 ```sh
-npm --prefix head-web ci
+npm --prefix head/frontend ci
 node docs/preview/server.mjs
 ```
 

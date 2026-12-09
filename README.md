@@ -10,7 +10,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 [项目特点](#项目特点) · [界面预览](#界面预览) · [功能概览](#功能概览) · [快速开始](#快速开始) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [开发](#开发) · [上游与许可证](#上游与许可证)
 
-**分组件许可：[Head 后端 MIT](head/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
+**分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
 > 当前稳定版本：**Head 0.2.2 / Node 0.2.0**（Linux/amd64）。从[发布目录](releases/README.md)选择与现有版本兼容的镜像。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
@@ -51,7 +51,7 @@ Head 与 Node 独立发布，从受信 Git 清单发现版本，按不可变镜�
 
 ### 与 Lite / Lite-Plus 的关系
 
-ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。源码按组件命名为 `head/`、`head-web/`、`node/`，上游归属、导入基线及原许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与各组件声明中。
+ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。控制端源码位于 `head/`，分为 `backend/` 和 `frontend/`，节点端位于 `node/`。上游归属、导入基线及原许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与各组件声明中。
 
 ## 界面预览
 
@@ -132,7 +132,7 @@ ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统�
 | 证书 | 代理入站相关证书管理与配置关联 |
 | 订阅 | 节点列表及 Clash / Mihomo、sing-box、Loon、Surge 等客户端模板；按系统、套餐和订阅绑定模板，支持客户端识别、预览与二维码 |
 
-Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板，在预览中核对节点与参数后导入客户端。详见[订阅文档](head/docs/subscription-templates.md)。
+Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板，在预览中核对节点与参数后导入客户端。详见[订阅文档](head/backend/docs/subscription-templates.md)。
 
 ### 虚拟内网与受控运维
 
@@ -267,8 +267,9 @@ docker run -d \
 ## 开发
 
 ```text
-head/             Head 后端（Go、Gin、GORM）
-head-web/         管理前端（React、TypeScript、MUI、Vite）
+head/             Head 控制端
+  backend/        后端（Go、Gin、GORM）
+  frontend/       管理前端（React、TypeScript、MUI、Vite）
 node/             Node 与 Xray / sing-box 集成
 enb-theme/         ENB Material You 公共监控主题
 deploy/easytier/   接入、受管部署、镜像构建与验收工具
@@ -278,7 +279,7 @@ scripts/          ENB 版本验证、构建与发布工具
 docs/images/      仅含虚构数据的文档图片
 ```
 
-`head/`、`head-web/`、`node/` 均为根仓库管理的普通源码目录，并非子模块。Head 与 Node 使用独立 Go 模块，通过网络协议通信，不互相导入实现。构建以各目录的依赖文件和 Dockerfile 为准：Head 的 `go.mod` 要求 Go 1.26.10，Node 要求 Go 1.27；当前镜像使用 Go 1.27.3 与 Node.js 26。部分前端测试依赖较新的 Node.js API，建议使用镜像一致的工具链。
+`head/` 和 `node/` 均为根仓库管理的普通源码目录，并非子模块。`head/backend/` 和 `node/` 使用独立 Go 模块，通过网络协议通信，不互相导入实现。构建以各目录的依赖文件和 Dockerfile 为准：Head 的 `go.mod` 要求 Go 1.26.10，Node 要求 Go 1.27；当前镜像使用 Go 1.27.3 与 Node.js 26。部分前端测试依赖较新的 Node.js API，建议使用镜像一致的工具链。
 
 在仓库根目录验证发布清单与更新器：
 
@@ -287,7 +288,7 @@ python3 scripts/release.py validate
 python3 -m unittest discover -s deploy/updater -p 'test_*.py'
 ```
 
-在 `head-web/` 中验证管理前端：
+在 `head/frontend/` 中验证管理前端：
 
 ```sh
 npm ci
@@ -295,7 +296,7 @@ npm test
 npm run build
 ```
 
-在 Head、Node 目录分别执行 Go 测试和 `go vet`；Node 的内核测试使用对应 build tags。GeoIP、系统防火墙、Docker 和远程设备相关测试需要相应环境。Head 镜像内嵌管理前端和公共主题，详见[发布流程](releases/README.md)。
+在 `head/backend/` 和 `node/` 中分别执行 Go 测试和 `go vet`；Node 的内核测试使用对应 build tags。GeoIP、系统防火墙、Docker 和远程设备相关测试需要相应环境。Head 镜像内嵌管理前端和公共主题，详见[发布流程](releases/README.md)。
 
 ## 上游与许可证
 
@@ -305,9 +306,9 @@ npm run build
 
 | 组件 | 目录 | 许可 |
 | --- | --- | --- |
-| Head 后端 | `head/` | [MIT](head/LICENSE) |
+| Head 后端 | `head/backend/` | [MIT](head/backend/LICENSE) |
 | Node / Agent（含内嵌内核集成） | `node/` | [GPLv3](node/LICENSE) |
-| Head 管理前端 | `head-web/` | [上游授权待确认](head-web/LICENSING.md)，不擅自宣称整体 MIT |
+| Head 管理前端 | `head/frontend/` | [上游授权待确认](head/frontend/LICENSING.md)，不擅自宣称整体 MIT |
 | ENB 自有主题、文档和工具 | `enb-theme/`、`docs/`、`scripts/`、`deploy/` | [MIT](LICENSES/MIT.txt)，第三方内容除外 |
 
 导入基线及来源见 [UPSTREAM.md](UPSTREAM.md)。分发时保留上游版权、NOTICE 和依赖许可证；提供 Node 对应源码，并遵循 EasyTier、sing-box、Xray 等捆绑程序各自的许可证。
