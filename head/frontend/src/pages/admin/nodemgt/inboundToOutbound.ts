@@ -320,6 +320,7 @@ const NODEMGT_RPC_ERROR_RULES: Array<[RegExp, string]> = [
   [/user extra links/i, "nodemgt.tpl_remote_in_template"],
   [/sing-box template requires an outbounds array|invalid sing-box outbound/i, "nodemgt.tpl_singbox_outbounds"],
   [/native template requires/i, "nodemgt.tpl_native_sections"],
+  [/Shadowrocket configuration requires/i, "nodemgt.rules_invalid_config"],
   [/unknown outbound reference|unknown final outbound|unknown proxy reference|unknown rule policy|unknown route outbound|unknown native policy|invalid proxy group/i, "nodemgt.tpl_unknown_ref"],
   [/duplicate or missing outbound tag|duplicate or missing proxy/i, "nodemgt.outbound_tag_duplicate"],
   [/ids required/i, "nodemgt.ids_required"],

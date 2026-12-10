@@ -20,6 +20,7 @@ import { parseShareLink } from "./shareLink";
 export type SubPreview = {
   name: string;
   url: string;
+  shadowrocketConfigURL?: string;
   links: string[];
   subscriptionID?: string;
   target?: string;
@@ -177,6 +178,7 @@ function QrPanel({
           {t("nodemgt.preview_empty")}
         </Typography>
       )}
+      <Typography component="code" color="text.secondary" sx={{ display: "block", mt: 1.25, fontSize: 12, overflowWrap: "anywhere" }}>{value}</Typography>
     </Box>
   );
 }
@@ -248,6 +250,17 @@ export function SubPreviewBody({ preview }: { preview: SubPreview }) {
           chip: `${preview.name} — ${t("nodemgt.preview_sub_info")}`,
           meta: null as ReturnType<typeof linkMeta> | null,
           defaultExpanded: true,
+        }
+      : null,
+    preview.shadowrocketConfigURL
+      ? {
+          key: "shadowrocket-config",
+          title: t("nodemgt.rules_config_url"),
+          value: preview.shadowrocketConfigURL,
+          label: `${preview.name} — Shadowrocket .conf`,
+          chip: "Shadowrocket .conf",
+          meta: null as ReturnType<typeof linkMeta> | null,
+          defaultExpanded: false,
         }
       : null,
     ...preview.links.map((link, index) => {
