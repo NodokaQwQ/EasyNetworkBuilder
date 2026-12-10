@@ -3,7 +3,8 @@ import { Alert, Button, Chip, LinearProgress, Paper, Stack, Typography } from "@
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { nginxActionLabels } from "./messages";
 import NginxProxyManager from "./NginxProxyManager";
-import type { NginxAction, NginxProxyOperation, NginxResult } from "./types";
+import NginxSyncManager from "./NginxSyncManager";
+import type { NginxAction, NginxConfigOperation, NginxConfigResult, NginxProxyOperation, NginxResult } from "./types";
 
 const serviceStates: Record<string, string> = {
   active: "运行中",
@@ -14,12 +15,13 @@ const serviceStates: Record<string, string> = {
   reloading: "正在重载",
 };
 
-export default function NginxManager({ hostID, busy, refresh, proxySaved, onAction }: {
+export default function NginxManager({ hostID, busy, refresh, proxySaved, onAction, onConfig }: {
   hostID: string;
   busy: boolean;
   refresh: number;
   proxySaved: number;
   onAction: (action: NginxAction | NginxProxyOperation) => void;
+  onConfig: (operation: NginxConfigOperation, complete: (result: NginxConfigResult) => void) => void;
 }) {
   const { callViaHTTP } = useRPC2Call();
   const [result, setResult] = useState<NginxResult>();
@@ -101,6 +103,9 @@ export default function NginxManager({ hostID, busy, refresh, proxySaved, onActi
         )}
       </Stack>
     </Paper>
+    {(status?.package === "apt" || result?.error) && (
+      <NginxSyncManager hostID={hostID} busy={disabled} canSync={status?.can_manage === true} canApply={status?.service === "active"} onConfig={onConfig} />
+    )}
     {status?.package === "apt" && (
       <NginxProxyManager key={proxySaved} hostID={hostID} refresh={refresh} disabled={disabled || !status.can_manage || status.service !== "active"} onAction={onAction} />
     )}

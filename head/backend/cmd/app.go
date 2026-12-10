@@ -904,6 +904,11 @@ func registerScheduledWork() {
 	}); err != nil {
 		logger.ErrorArgs("server", "Failed to add service scan task:", err)
 	}
+	if err := corn.AddContextFunc("nginx:sync", "@every 30s", true, func(ctx context.Context) {
+		virtualnet.ScanDueNginx(ctx, dbcore.GetDBInstance(), remote.RemoteManagementEnabled)
+	}); err != nil {
+		logger.ErrorArgs("server", "Failed to add Nginx sync task:", err)
+	}
 
 	if err := corn.AddFunc("records:cleanup", "@every 30m", cleanupScheduledData); err != nil {
 		logger.ErrorArgs("server", "Failed to add cleanup scheduled task:", err)

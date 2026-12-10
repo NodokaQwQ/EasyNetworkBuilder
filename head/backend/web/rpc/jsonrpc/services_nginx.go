@@ -3,7 +3,6 @@ package jsonrpc
 import (
 	"context"
 	"errors"
-	"net/url"
 	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/accounts"
@@ -57,19 +56,9 @@ func servicesNginx(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Json
 	}
 	var protected []string
 	if proxy && in.Action != "proxy-list" {
-		policy, err := virtualnet.LoadServicePolicy(db, p.PeerID)
+		protected, err = virtualnet.NginxProtectedDomains(db, p.PeerID, meta.RequestHost)
 		if err != nil {
 			return nil, virtualnetError(err)
-		}
-		settings, err := virtualnet.LoadSettings(db)
-		if err != nil {
-			return nil, virtualnetError(err)
-		}
-		protected = append(protected, policy.ProtectedDomains...)
-		for _, raw := range []string{settings.ControlURL, "//" + meta.RequestHost} {
-			if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
-				protected = append(protected, u.Hostname())
-			}
 		}
 		if in.Action == "proxy-preview" {
 			site, config, err := virtualnet.PreviewNginxProxy(in.Site, protected)

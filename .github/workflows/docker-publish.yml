@@ -84,6 +84,25 @@ jobs:
           cache-from: type=gha,scope=enb-head
           cache-to: type=gha,scope=enb-head,mode=max
 
+      - name: Smoke test and export the Head image
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          image="$REGISTRY/${OWNER,,}/enb@$IMAGE_DIGEST"
+          docker pull --platform linux/amd64 "$image"
+          python3 deploy/easytier/smoke-images.py head "$image"
+          docker tag "$image" enb-head-release:verified
+          docker save enb-head-release:verified | gzip -1 > "$RUNNER_TEMP/enb-head-image.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enb-head-docker-image
+          path: ${{ runner.temp }}/enb-head-image.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
       - name: Append digest to job summary
         env:
           DIGEST: ${{ steps.build.outputs.digest }}

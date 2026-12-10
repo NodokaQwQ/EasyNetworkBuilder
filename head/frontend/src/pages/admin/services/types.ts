@@ -9,6 +9,25 @@ export type Snapshot = { policy: Policy; targets: Target[]; tasks: Task[] };
 export type NginxAction = "install" | "test" | "start" | "reload";
 export type NginxProxy = { domain: string; upstream: string; digest?: string; tls: "off" | "library" | "upload"; cert_id?: string };
 export type NginxProxyOperation = { action: "proxy-save" | "proxy-remove"; profile_id: string; site: NginxProxy; pem?: { chain: string; key: string } };
+export type NginxConfigFile = {
+  path: string;
+  digest: string;
+  sites: { names: string[]; listen: string[]; upstream: string; tls: boolean }[];
+  form: boolean;
+  read_only?: string;
+};
+export type NginxSync = { files: NginxConfigFile[] | null; minutes: number; synced_at?: string; error?: string };
+export type NginxConfigResult = { sync?: NginxSync; content?: string; error?: string; next_grant?: string };
+export type NginxConfigOperation = {
+  action: "read" | "save" | "schedule";
+  profile_id: string;
+  path?: string;
+  digest?: string;
+  content?: string;
+  domain?: string;
+  upstream?: string;
+  minutes?: number;
+};
 export type NginxResult = {
   status?: {
     package: "apt" | "missing" | "incomplete" | "other";

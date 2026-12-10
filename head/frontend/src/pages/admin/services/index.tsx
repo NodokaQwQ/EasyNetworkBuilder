@@ -6,7 +6,7 @@ import { useRPC2Call } from "@/contexts/RPC2Context";
 import { createRandomId } from "@/utils/randomId";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import { bytes, imageParts, portBindings, portRows, type PortRow } from "./containerUtils";
-import { sourceDiff, type ConfigFile, type Container, type NginxAction, type NginxProxyOperation, type NginxResult, type Preview } from "./types";
+import { sourceDiff, type ConfigFile, type Container, type NginxAction, type NginxConfigOperation, type NginxConfigResult, type NginxProxyOperation, type NginxResult, type Preview } from "./types";
 import ContainerManager from "./ContainerManager";
 import NginxManager from "./NginxManager";
 import { nginxActionLabels } from "./messages";
@@ -34,7 +34,7 @@ const TerminalIcon = materialSymbol("Terminal");
 
 type Host = { id: string; name: string; address: string };
 type Result = { data: unknown; notes?: Record<string, string>; retention?: Record<string, number>; protected_ids?: string[]; next_grant?: string; error?: string };
-type PendingOperation = { action: string; payload: Record<string, unknown>; label: string } | { nginx: NginxAction | NginxProxyOperation; label: string };
+type PendingOperation = { action: string; payload: Record<string, unknown>; label: string } | { nginx: NginxAction | NginxProxyOperation; label: string } | { config: NginxConfigOperation; complete: (result: NginxConfigResult) => void; label: string };
 
 const sectionCardSx = {
   p: { xs: 2, md: 3 },
@@ -225,7 +225,27 @@ export default function ServiceManagement() {
     queuedPending.current = { nginx, label };
     setAuth(true);
   }
+  function confirmConfig(config: NginxConfigOperation, complete: (result: NginxConfigResult) => void) {
+    if (config.profile_id !== currentHost.current) return;
+    setError("");
+    setNotice("");
+    const labels = { read: "读取 Nginx 源码", save: "应用 Nginx 配置", schedule: "保存定期同步设置" };
+    queuedPending.current = { config, complete, label: labels[config.action] };
+    setAuth(true);
+  }
   async function applyPending(operation: PendingOperation) {
+    if ("config" in operation) {
+      setPending(undefined);
+      if (operation.config.profile_id !== hostID) throw Error("所选服务器已变化，请重新确认操作");
+      const result = await callViaHTTP<unknown, NginxConfigResult>("admin:services.nginx_config", {
+        ...operation.config, confirmed: true, grant: grant.current, page_id: pageID.current,
+      }, { timeout: 100_000 });
+      if (result.next_grant) grant.current = result.next_grant;
+      operation.complete(result);
+      if (result.error) throw Error(result.error);
+      if (operation.config.action !== "read") setNotice(`${operation.label}成功`);
+      return;
+    }
     if ("nginx" in operation) {
       setPending(undefined);
       const proxy = typeof operation.nginx !== "string";
@@ -481,7 +501,7 @@ export default function ServiceManagement() {
             />
           )}
           {tab === 2 && (hostID ? (
-            <NginxManager key={hostID} hostID={hostID} busy={busy} refresh={nginxRefresh} proxySaved={proxySaved} onAction={confirmNginx} />
+            <NginxManager key={hostID} hostID={hostID} busy={busy} refresh={nginxRefresh} proxySaved={proxySaved} onAction={confirmNginx} onConfig={confirmConfig} />
           ) : <Alert severity="info">请先在虚拟内网配置服务器的 SSH 连接。</Alert>)}
         </Stack>
       </Box>
@@ -635,6 +655,9 @@ export default function ServiceManagement() {
           )}
           {pending && "nginx" in pending && typeof pending.nginx !== "string" && (
             <Typography variant="body2" color="text.secondary">站点：{pending.nginx.site.domain}。操作将校验并重载所选服务器上的 Nginx。</Typography>
+          )}
+          {pending && "config" in pending && (
+            <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>{pending.config.path || "按服务器保存定期同步设置"}{pending.config.action === "save" && " · 校验并重载所选服务器的 Nginx"}</Typography>
           )}
         </Stack>
       </DialogContent>
