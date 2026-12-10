@@ -39,7 +39,7 @@ test("virtual network refreshes server associations when returning and while job
   assert.match(source, /window.addEventListener\("focus", onReturn\)/);
   assert.match(source, /document.addEventListener\("visibilitychange", onReturn\)/);
   assert.match(source, /window.setInterval\(onReturn, 5000\)/);
-  assert.match(source, /virtualnet.deletion_notice/);
+  assert.doesNotMatch(source, /<Alert severity="info">\{t\("virtualnet.deletion_notice"\)\}/);
   assert.match(source, /setProfiles\(p \|\| \[\]\); setJobs\(j \|\| \[\]\)/);
 });
 

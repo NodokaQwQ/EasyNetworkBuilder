@@ -29,6 +29,7 @@ import {
   type VersionInfo,
 } from "./adminShellModel";
 import { materialSymbol } from "@/theme/MaterialSymbol";
+import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 
 const ArrowForward = materialSymbol("ArrowForward");
 const OpenInNew = materialSymbol("OpenInNew");
@@ -310,10 +311,15 @@ export default function UpdateReleaseDialog({
         {releaseCheck?.checkedAt && <Typography variant="caption">上次检查：{new Date(releaseCheck.checkedAt).toLocaleString()}</Typography>}
         {releaseCheck?.error && <Typography color="error">检查更新失败：{releaseCheck.error}。点击「立即检查更新」重试。</Typography>}
         {latestRelease?.image ? <Typography variant="caption" sx={{ overflowWrap: "anywhere" }}>{latestRelease.image}</Typography> : null}
-        {selfUpdate?.last_result ? <Typography variant="body2" sx={{ mt: 1 }}>
-          更新任务：{selfUpdate.last_result.status} / {selfUpdate.last_result.stage} — {selfUpdate.last_result.message || selfUpdate.last_result.target_version}
-        </Typography> : null}
-        {!selfUpdate?.supported ? <Typography variant="body2" sx={{ mt: 1 }}>宿主机更新器未配置或当前数据布局不支持升级：{selfUpdate?.reason || "unavailable"}</Typography> : null}
+        {selfUpdate?.last_result ? <Box sx={{ mt: 1 }}>
+          <Typography variant="body2">更新任务：{taskStatusLabel(selfUpdate.last_result.status)} · {taskStageLabel(selfUpdate.last_result.stage || "")} · {selfUpdate.last_result.target_version}</Typography>
+          <details><summary>任务详情</summary>{selfUpdate.last_result.status} / {selfUpdate.last_result.stage}{selfUpdate.last_result.message && ` — ${selfUpdate.last_result.message}`}</details>
+        </Box> : null}
+        {!selfUpdate?.supported ? <Box sx={{ mt: 1 }}>
+          <Typography variant="body2">{selfUpdate && selfUpdate.deployment !== "docker" ? "原生安装请按原生更新步骤更新 Head。" : selfUpdate?.reason === "unsupported_database_layout" ? "当前数据布局需手动更新，请先备份完整数据目录。" : selfUpdate?.reason === "enb_host_updater_not_configured" ? "请先在宿主机配置 Head 更新器，并检查 Socket 连接。" : "面板更新暂不可用，请查看更新说明。"}</Typography>
+          <Link href={selfUpdate && selfUpdate.deployment !== "docker" ? "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/native/README.md" : "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/updater/README.md"} target="_blank" rel="noreferrer">更新说明</Link>
+          {selfUpdate?.reason && <details><summary>诊断详情</summary>{selfUpdate.reason}</details>}
+        </Box> : null}
         {!releaseCheck?.error && releaseCheck?.checkedAt && !latestRelease ? <Typography variant="body2" sx={{ mt: 1 }}>当前没有已发布的兼容 ENB 更新。</Typography> : null}
         {releasesSince.map((release, index) => (
           <Box key={release.html_url} data-testid="admin-update-release">

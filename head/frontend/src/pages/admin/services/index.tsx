@@ -10,6 +10,7 @@ import { sourceDiff, type ConfigFile, type Container, type NginxAction, type Ngi
 import ContainerManager from "./ContainerManager";
 import NginxManager from "./NginxManager";
 import { nginxActionLabels } from "./messages";
+import { containerStateLabel } from "@/utils/operationLabels";
 
 const ArrowBackIcon = materialSymbol("ArrowBack");
 const ArrowForwardIcon = materialSymbol("ArrowForward");
@@ -276,7 +277,7 @@ export default function ServiceManagement() {
 
   return <Stack spacing={2.5} sx={{ minWidth: 0 }}>
     {!selected ? <>
-      <AdminPageTitle description="选择服务器，点开容器即可管理。普通容器无需重复验证身份；ENB 控制组件始终强制保护。">容器与服务</AdminPageTitle>
+      <AdminPageTitle description="选择服务器，点击容器卡片查看状态、编辑配置或执行操作。">容器与服务</AdminPageTitle>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "260px minmax(0, 1fr)" }, gap: 2.5, alignItems: "start" }}>
         <Paper component="aside" variant="outlined" sx={{ borderRadius: "16px", bgcolor: "background.paper", overflow: "hidden", position: { md: "sticky" }, top: 16 }}>
           <Stack direction="row" spacing={1} sx={{ px: 2, py: 1.5, alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid", borderColor: "divider" }}>
@@ -419,7 +420,7 @@ export default function ServiceManagement() {
                           <Typography variant="subtitle1" sx={{ flex: 1, fontWeight: 700, overflowWrap: "anywhere", lineHeight: 1.35 }}>
                             {notes[c.id] || c.name}
                           </Typography>
-                          <Chip size="small" color={containerStateColor(c.state)} label={c.state} sx={{ flexShrink: 0 }} />
+                          <Chip size="small" color={containerStateColor(c.state)} label={containerStateLabel(c.state)} sx={{ flexShrink: 0 }} />
                         </Stack>
 
                         <Stack spacing={0.35}>
@@ -475,11 +476,12 @@ export default function ServiceManagement() {
               </Paper>
             )}
 
-            {!filtered.length && !loading && (
+            {!filtered.length && !loading && !error && (
               <Paper variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: "16px", bgcolor: "background.paper" }}>
                 <Stack spacing={1} sx={{ alignItems: "center" }}>
                   <LayersIcon sx={{ fontSize: 32, color: "text.secondary" }} />
-                  <Typography variant="body2" color="text.secondary">没有匹配的容器。请确认 Node 在线并已启用宿主机容器权限。</Typography>
+                  <Typography variant="body2" color="text.secondary">{query.trim() ? "没有匹配的容器，请清空搜索重试。" : hostID ? "此服务器暂无容器。" : "请先选择服务器。"}</Typography>
+                  {query.trim() && <Button onClick={() => setQuery("")}>清空搜索</Button>}
                 </Stack>
               </Paper>
             )}
@@ -513,7 +515,7 @@ export default function ServiceManagement() {
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
           <Chip size="small" variant="outlined" className="enb-mono" label={selected.name} />
           <Chip size="small" variant="outlined" className="enb-mono" label={selected.image} />
-          <Chip size="small" color={containerStateColor(selected.state)} label={selected.state} />
+          <Chip size="small" color={containerStateColor(selected.state)} label={containerStateLabel(selected.state)} />
           {protectedContainer && <Chip size="small" color="warning" label={selected.forced_protected ? "强制保护 · 不可解除" : "用户保护 · 解除需验证身份"} />}
           {selected.project && <Chip size="small" color="secondary" label={`Compose · ${selected.project}`} />}
         </Stack>
@@ -550,8 +552,7 @@ export default function ServiceManagement() {
             <HistoryIcon sx={{ fontSize: 20, color: "primary.main" }} />
             <Typography variant="h6" sx={{ fontWeight: 700 }}>版本保留</Typography>
           </Stack>
-          <Typography variant="body2" color="text.secondary">按此服务器的容器名独立保存，重建后继续生效。默认保留 1 个操作前版本，可设置 0–100；0 表示关闭。修改数量不立即删除已有版本，下次成功变更后轮换，失败时保留现场。</Typography>
-          <Typography variant="body2" color="text.secondary">每个版本保留容器配置和实际镜像。应用 Compose 配置时按容器分别保存版本；请另行备份可写层中的文件、数据库和数据卷。</Typography>
+          <Typography variant="body2" color="text.secondary">保存此容器操作前的配置和镜像。默认 1 份，可设置 0–100；0 表示关闭。数量调整在下次成功变更后清理生效。</Typography>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ alignItems: { sm: "flex-start" } }}>
             <TextField size="small" type="number" label="此容器保留版本数" value={retentionCount} disabled={blocked || protectedContainer} sx={{ width: { xs: "100%", sm: 220 }, ...monoInputSx }} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: 0, max: 100, step: 1 } }} helperText={`当前策略：保留 ${retention[selected.id] ?? 1} 个版本`} onChange={e => setRetentionCount(e.target.value)} />
             <Button variant="outlined" startIcon={<SaveIcon />} sx={{ mt: { sm: 0.25 } }} disabled={blocked || protectedContainer || !retentionCount.trim() || !Number.isInteger(Number(retentionCount)) || Number(retentionCount) < 0 || Number(retentionCount) > 100} onClick={() => { if (Number(retentionCount) === 0) setDisableBackupOpen(true); else void run(() => saveRetention()); }}>保存版本策略</Button>

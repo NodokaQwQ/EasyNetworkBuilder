@@ -110,7 +110,7 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
       <Chip size="small" color="secondary" className="enb-mono" label={peer.hostname || peer.id} />
     </DialogTitle>
     <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { minHeight: 40 } }}>
-      <Alert severity="warning">{t("hostctl.boundary")}</Alert>
+      <Typography variant="body2" color="text.secondary">{t("hostctl.boundary")}</Typography>
       {busy && <LinearProgress sx={{ borderRadius: "9999px" }} />}
       {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
       {!authorized ? (
@@ -169,13 +169,13 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
             </Stack>
           </Paper>
 
-          <Alert severity="warning">{t("hostctl.apply_notice")}</Alert>
+          {applyNode && <Alert severity="warning">{t("hostctl.apply_notice")}</Alert>}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
             <FormControlLabel control={<Checkbox checked={confirmed} disabled={busy} onChange={(_, v) => setConfirmed(v)} />} label={t("hostctl.confirm")} />
             <Button variant="contained" sx={{ flexShrink: 0 }} disabled={busy || !confirmed || (!!dirty && !applyNode)} onClick={() => void action(async () => {
               const parsed = projects.split("\n").filter(s => s.trim()).map(line => { const match = line.trim().match(/^(\S+)\s+(.+)$/); if (!match) throw Error(t("hostctl.projects_hint")); return { name: match[1], directory: match[2] }; });
-              await authorizedCall("admin:virtualnet.permissions.save", { ...policy, projects: parsed, confirmed, apply_node: applyNode }); setTicket(""); await load(); setConfirmed(false); setMessage(t("hostctl.saved"));
-            })}>{t("hostctl.apply")}</Button>
+              await authorizedCall("admin:virtualnet.permissions.save", { ...policy, projects: parsed, confirmed, apply_node: applyNode }); setTicket(""); await load(); setConfirmed(false); setMessage(t(applyNode ? "hostctl.applied" : "hostctl.saved"));
+            })}>{t(applyNode ? "hostctl.apply" : "virtualnet.save_settings")}</Button>
           </Stack>
         </Stack>}
         {tab === 1 && <Stack spacing={2}>
@@ -198,8 +198,7 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
           <Button variant="contained" color="warning" startIcon={<PlayArrowIcon />} sx={{ alignSelf: "flex-start" }} disabled={busy || !saved?.host_exec || !command.trim()} onClick={() => void action(async () => { const result = await host({ operation: "exec", command }); setOutput(`${result.output}\nexit=${result.exit_code}${result.truncated ? " (truncated)" : ""}`); setCommand(""); })}>{t("hostctl.execute")}</Button>
         </Stack></Paper>}
         {tab === 4 && <Paper variant="outlined" sx={sectionCardSx}><Stack spacing={2}>
-          <Alert severity="info">日常容器和 Compose 操作已迁移至「服务管理 → 容器与资源」，通过 Node 执行。Node 自身启停、升级和恢复属于部署维护，避免由 Node 停止自身切断控制链路。</Alert>
-          <Alert severity="warning">{t("hostctl.docker_notice")}</Alert>
+          <Typography variant="body2" color="text.secondary">日常容器操作请打开「服务管理 → 容器」，新建 Compose 和管理资源请打开「部署与资源」。此处可查看和启停已授权的其他 Compose 项目。</Typography>
           <TextField size="small" fullWidth select label={t("hostctl.project")} value={project} onChange={e => setProject(e.target.value)}><MenuItem value="enb-managed-node">enb-managed-node</MenuItem>{saved?.projects?.map(p => <MenuItem key={p.name} value={p.name}>{p.name} · {p.directory}</MenuItem>)}</TextField>
           <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>{["status", "logs", "start", "restart", "stop"].map(kind => <Button size="small" variant="outlined" key={kind} color={kind === "stop" ? "warning" : "primary"} disabled={busy || !saved?.node_containers || project === "enb-managed-node" || !saved?.projects.some(p => p.name === project)} onClick={() => void action(async () => { const result = await host({ operation: "docker", project, action: kind }); setOutput(`${result.output}\nexit=${result.exit_code}`); })}>{t(`hostctl.${kind}`)}</Button>)}</Stack>
         </Stack></Paper>}

@@ -5,6 +5,7 @@ import { materialSymbol } from "@/theme/MaterialSymbol";
 import { createRandomId } from "@/utils/randomId";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import EasyTierAdvanced from "./EasyTierAdvanced";
+import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 
 const HubIcon = materialSymbol("Hub");
 const AddIcon = materialSymbol("Add");
@@ -111,7 +112,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
       <Button variant="contained" startIcon={<AddIcon />} disabled={blocked || !network?.has_secret} onClick={() => editHost()}>添加服务器</Button>
     </Stack>
     {blocked && <LinearProgress sx={{ borderRadius: "9999px" }} />}
-    <Alert severity="info">仅管理一个网络。创建、导入不会修改已有 EasyTier；新服务器使用独立 SSH 管理地址。部署 EasyTier 与部署 ENB Node 分开进行。Docker 安装、防火墙放行、已有实例接管和 TOML 更新需在高级维护中单独预检确认。</Alert>
+    <Typography variant="body2" color="text.secondary">每个 Head 管理一个 EasyTier 网络。创建或导入网络，规划地址并部署成员；已有网络可直接登记管理。ENB Node 在设备列表中单独部署。</Typography>
     {loading && !network ? (
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", py: 0.5 }}>
         <CircularProgress size={16} />
@@ -130,7 +131,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
       </Stack>
       {!network.has_secret && <Alert severity="info">只读模式通过原 RPC 发现设备。要添加成员，请在网络设置中填写共享密钥。</Alert>}
       {network.template_review_required && <Alert severity="warning">发现配置包含不支持的字段；请先在高级维护中核对并保存受支持模板，再补充密钥以启用部署。</Alert>}
-    </> : <Typography color="text.secondary">{hasDiscoveredNetwork ? "已发现现有网络，尚未托管组网配置。无需重新导入即可使用下方设备与 Node 管理；托管时优先复用已发现配置，仅补全缺失项。" : "尚未托管组网配置；原有设备发现和 Node 功能不要求导入网络。"}</Typography>}
+    </> : <Typography color="text.secondary">{hasDiscoveredNetwork ? "已发现网络。可在下方管理设备和 Node，或点击「托管已发现网络」补全配置并添加成员。" : "创建或导入网络后可部署成员。已有 RPC 发现的设备可在下方管理。"}</Typography>}
     {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
     {hosts.map(h => <Paper key={h.id} variant="outlined" sx={{ p: 2, borderRadius: "12px", bgcolor: "var(--md-sys-color-surface-container-low)" }}><Stack spacing={1.25}>
       <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
@@ -155,31 +156,31 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
         <Button size="small" variant="text" color="warning" disabled={blocked || !h.ssh.has_credentials} onClick={() => { setError(""); setForgetHost(h); }}>忘记 SSH 凭据</Button>
       </Stack>
     </Stack></Paper>)}
-    {jobs.map(j => <Alert key={j.id} severity={j.status === "succeeded" ? "success" : j.status === "running" ? "info" : "warning"}>{hosts.find(h => `host:${h.id}` === j.peer_id)?.hostname || j.peer_id} · {j.status} / {j.stage}{j.error && ` · ${j.error}`}</Alert>)}
+    {jobs.map(j => <Alert key={j.id} severity={j.status === "succeeded" ? "success" : j.status === "running" ? "info" : "warning"}>{hosts.find(h => `host:${h.id}` === j.peer_id)?.hostname || j.peer_id} · {taskStatusLabel(j.status)} · {taskStageLabel(j.stage)}{j.error && ` · ${j.error}`}<details><summary>任务详情</summary><span className="enb-mono">{j.id} · {j.status} / {j.stage}</span></details></Alert>)}
 
     {network?.name && <EasyTierAdvanced network={network} hosts={hosts} onChanged={async () => { await refresh(); await onChanged(); }} />}
 
     <Dialog open={!!networkForm} onClose={() => !busy && setNetworkForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{detected ? "托管已发现网络 · 补全配置" : network?.name ? "单一网络配置" : "创建 / 导入 EasyTier 网络"}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={dialogStyles}>
-        <Alert severity="warning">仅支持共享密钥组网；受支持的高级配置会保留为后续部署模板。此处网络身份与地址范围保存后不可替换；不轮换已有密钥，不修改已部署成员。连接入口变更仅用于后续部署。</Alert>
+        <Typography variant="body2" color="text.secondary">使用共享密钥组网。网络身份与地址范围保存后固定；连接入口和模板用于后续部署。修改已有成员或轮换密钥，请使用高级维护。</Typography>
         {error && <Alert severity="error">{error}</Alert>}
         {detected && <>
-          <Alert severity="info" action={<Button color="inherit" size="small" startIcon={<RefreshIcon />} disabled={busy} onClick={() => void action(enrollDiscovered)}>重新探测</Button>}>复用当前发现来源：{detected.rpc} · {detected.instance || "默认实例"} · {detected.peer_count} 台设备。只填写尚未读取到的信息；实例名不作为网络名，设备 IP 不猜测网段，RPC 地址不作为入网入口。保存仅建立托管记录，不修改或重启现有实例。</Alert>
+          <Alert severity="info" action={<Button color="inherit" size="small" startIcon={<RefreshIcon />} disabled={busy} onClick={() => void action(enrollDiscovered)}>重新探测</Button>}>发现来源：{detected.rpc} · {detected.instance || "默认实例"} · {detected.peer_count} 台设备。核对已识别信息，并补全下方缺失字段后保存。</Alert>
           <Typography variant="body2">待补全：{detected.missing.filter(key => detected.can_deploy || key !== "secret").map(key => ({ name: "共享网络名称", cidr: "IPv4 网段", peers: "可达连接入口", secret: "网络密钥（可选择只读）" })[key]).join("、") || "无；请核对已识别信息"}</Typography>
           {detected.warnings.map(w => <Alert key={w} severity="warning">{w}</Alert>)}
           {detected.has_secret && detected.can_deploy && <FormControlLabel control={<Checkbox checked={reuseSecret} disabled={networkForm?.read_only} onChange={(_, v) => { setReuseSecret(v); if (v) setNetworkForm(current => current ? { ...current, secret: "" } : null); }} />} label="复用发现来源中的现有网络密钥（不显示明文，不生成新密钥）" />}
         </>}
         {networkForm && <>
           {!detected && <TextField size="small" select label="方式" value={networkForm.mode} disabled={!!network?.name} onChange={e => setNetworkForm({ ...networkForm, mode: e.target.value, config: "" })}><MenuItem value="create">创建新网络</MenuItem><MenuItem value="import">导入已有网络</MenuItem></TextField>}
-          <TextField size="small" label="网络名称（必须与已有网络一致）" value={networkForm.name} disabled={!!network?.name || !!detected?.name} onChange={e => setNetworkForm({ ...networkForm, name: e.target.value })} helperText={detected?.name ? "已从当前实例配置读取" : undefined} />
-          <TextField size="small" label="虚拟 IPv4 地址段" value={networkForm.cidr} disabled={!!network?.name || !!detected?.cidr} onChange={e => setNetworkForm({ ...networkForm, cidr: e.target.value })} helperText={detected?.cidr ? "已从明确报告的 IPv4 前缀读取；不根据单个设备地址猜测" : "使用私有地址段或 100.64.0.0/10 范围；缺失时请按现有配置核实。"} />
+          <TextField size="small" label="网络名称" value={networkForm.name} disabled={!!network?.name || !!detected?.name} onChange={e => setNetworkForm({ ...networkForm, name: e.target.value })} helperText={detected?.name ? "已从当前实例配置读取" : networkForm.mode === "import" ? "填写已有网络的共享名称。" : "为新网络设置共享名称。"} />
+          <TextField size="small" label="虚拟 IPv4 地址段" value={networkForm.cidr} disabled={!!network?.name || !!detected?.cidr} onChange={e => setNetworkForm({ ...networkForm, cidr: e.target.value })} helperText={detected?.cidr ? "已从当前实例配置读取" : "填写私有 IPv4 或 100.64.0.0/10 范围内的 CIDR，例如 10.144.144.0/24。导入时请核对原网络网段。"} />
           {!network?.has_secret && !reuseSecret && detected?.can_deploy !== false && !network?.template_review_required && !networkForm.read_only && <TextField size="small" type="password" autoComplete="new-password" label={networkForm.mode === "create" ? "网络密钥（留空随机生成并加密保存）" : "已有网络密钥"} value={networkForm.secret} onChange={e => setNetworkForm({ ...networkForm, secret: e.target.value })} />}
-          <TextField size="small" multiline minRows={3} label="连接入口（每行一个 协议://host:port）" value={networkForm.peers} onChange={e => setNetworkForm({ ...networkForm, peers: e.target.value })} helperText="支持 TCP、UDP、WS、WSS、QUIC、FakeTCP；必须填写端口，可带末尾 /，不支持自定义路径、凭据、查询参数或片段。新网络先部署首台再填写可达入口；不会自动放行云安全组或防火墙。" />
+          <TextField size="small" multiline minRows={3} label="连接入口（每行一个 协议://host:port）" value={networkForm.peers} onChange={e => setNetworkForm({ ...networkForm, peers: e.target.value })} helperText="支持 TCP、UDP、WS、WSS、QUIC、FakeTCP，例如 tcp://host.example.com:11010。使用主机和端口，可带末尾 /。新网络可先部署首台，再填写其可达入口。" />
           {!network?.has_secret && networkForm.mode === "import" && <>
             <FormControlLabel control={<Checkbox checked={networkForm.read_only} disabled={detected?.can_deploy === false || network?.template_review_required} onChange={(_, v) => { setNetworkForm({ ...networkForm, read_only: v, secret: v ? "" : networkForm.secret }); if (v) setReuseSecret(false); }} />} label="仅登记为只读（不保存密钥，不允许部署新成员）" />
             {!detected && !network?.name && <>
-            <TextField size="small" multiline minRows={4} label="可选：粘贴 EasyTier TOML" value={networkForm.config} onChange={e => setNetworkForm({ ...networkForm, config: e.target.value })} helperText={networkForm.advanced_template ? "保留 ACL、routes、IPv6 公网地址、VPN、SOCKS5、转发、安全模式及 41 项 flags；本机身份、地址和监听由规划覆盖，节点私钥不复制。netns / credential_file / 日志路径仍不支持。" : "只提取网络身份和 peer；本机名称、地址和监听不复用。含 ACL、路由、安全模式等高级配置将拒绝导入，不静默降级。"} />
+            <TextField size="small" multiline minRows={4} label="EasyTier TOML（可选）" value={networkForm.config} onChange={e => setNetworkForm({ ...networkForm, config: e.target.value })} helperText={networkForm.advanced_template ? "保留受支持的高级配置作为部署模板；新成员的身份、地址和监听使用服务器规划，节点密钥由内核生成。" : "提取网络身份和连接入口。包含 ACL、路由或安全模式时，请勾选高级模板导入。"} />
             <FormControlLabel control={<Checkbox checked={networkForm.advanced_template} onChange={(_,v) => setNetworkForm({ ...networkForm, advanced_template: v })} />} label="高级模板导入：我理解 ACL／路由配置可能导致断网，并确认保留支持的高级段落" />
             <Button variant="outlined" component="label" disabled={busy}>导入 TOML 文件<input hidden disabled={busy} type="file" accept=".toml,text/plain" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; if (file.size > 65536) { setError("配置文件不能超过 64 KiB"); return; } void file.text().then(config => setNetworkForm(current => current ? { ...current, config } : null)).catch(e => setError(String(e))); }} /></Button>
             </>}
@@ -225,7 +226,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
     <Dialog open={!!confirmation} onClose={() => !busy && setConfirmation(null)} maxWidth="sm" fullWidth>
       <DialogTitle>确认部署 EasyTier — {confirmation?.host.hostname}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={dialogStyles}>
-        <Alert severity="warning">将在目标服务器创建 {confirmation?.check.directory} 并启动 host 网络容器，授予 NET_ADMIN 和 TUN 访问。不会接管已有 EasyTier，不修改 SSH、防火墙或默认路由；保留原 SSH 连接路径。安装失败保留现场，不自动覆盖重试。</Alert>
+        <Alert severity="warning">将在目标服务器的 {confirmation?.check.directory} 部署 EasyTier，使用 host 网络并授予 NET_ADMIN 和 TUN 访问。请保留独立 SSH 连接，并放行下方监听端口。安装失败后请先检查任务结果和目标状态。</Alert>
         <Typography className="enb-mono">虚拟 IPv4：{confirmation?.check.ipv4} · TCP/UDP {confirmation?.check.listen_port} · 本机 RPC {confirmation?.check.rpc_port}</Typography>
         <Typography className="enb-mono" sx={{ overflowWrap: "anywhere" }}>全部监听：{confirmation?.check.listeners?.join(" · ")}</Typography>
         <Typography variant="caption" className="enb-mono" sx={{ overflowWrap: "anywhere", color: "text.secondary" }}>{confirmation?.check.image}</Typography>
@@ -252,12 +253,12 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
 
     <Dialog open={!!selection} onClose={() => !busy && setSelection(null)} maxWidth="sm" fullWidth>
       <DialogTitle>切换当前单一网络的发现来源</DialogTitle>
-      <DialogContent><Stack spacing={2}><Alert severity="warning">此操作只切换设备列表的数据来源，不创建第二个网络。请确认所选来源属于当前网络；现有 Node 关联不会被覆盖。</Alert><Typography>{selection === "rpc" ? "原有 Head RPC" : selection?.hostname}</Typography>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
+      <DialogContent><Stack spacing={2}><Typography>设备列表将从以下来源读取。请确认它属于当前网络。</Typography><Typography>{selection === "rpc" ? "原有 Head RPC" : selection?.hostname}</Typography>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={() => setSelection(null)}>取消</Button><Button variant="contained" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => network && selection && void action(async () => { await mutate("admin:virtualnet.network.observe", { host_id: selection === "rpc" ? "" : selection.id, revision: network.revision, confirmed: true }); setSelection(null); await refresh(); await onChanged(); })}>确认切换</Button></DialogActions>
     </Dialog>
     <Dialog open={!!forgetHost} onClose={() => !busy && setForgetHost(null)} maxWidth="sm" fullWidth>
       <DialogTitle>忘记 SSH 凭据 — {forgetHost?.hostname}</DialogTitle>
-      <DialogContent><Stack spacing={2}><Alert severity="warning">将清除这台服务器及已关联设备的 SSH 密码、私钥、sudo 凭据，并撤销宿主机授权。不会卸载 EasyTier 或 Node，不删除数据；若它是发现来源，设备发现将暂时不可用，直到重新配置凭据或切回原 RPC。</Alert>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
+      <DialogContent><Stack spacing={2}><Alert severity="warning">清除这台服务器及已关联设备的 SSH 和 sudo 凭据，撤销宿主机授权，保留远端程序和数据。若它是发现来源，请重新配置凭据或切回 Head RPC 以恢复设备发现。</Alert>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={() => setForgetHost(null)}>取消</Button><Button variant="contained" color="warning" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => forgetHost && void action(async () => { await mutate("admin:virtualnet.network.host.forget", { host_id: forgetHost.id, confirmed: true }); setForgetHost(null); await refresh(); await onChanged(); })}>确认忘记凭据</Button></DialogActions>
     </Dialog>
   </Stack></Paper>;

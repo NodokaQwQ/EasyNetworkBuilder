@@ -7,6 +7,7 @@ import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import { virtualnetErrorKey } from "@/utils/virtualnet";
 import NodePermissions from "./NodePermissions";
+import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 import EasyTierNetwork from "./EasyTierNetwork";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import { createRandomId } from "@/utils/randomId";
@@ -162,7 +163,6 @@ export default function VirtualNetwork() {
     </Stack>
     <EasyTierNetwork onChanged={refresh} hasDiscoveredNetwork={!!discovery?.peers.length} />
     <Alert severity="info">选择已发现设备或 Head 宿主机，配置 SSH 后即可部署 Node。要向已有 EasyTier 网络添加成员，请先点击「托管已发现网络」。</Alert>
-    <Alert severity="info">{t("virtualnet.deletion_notice")}</Alert>
     {loaded && !settings && <Alert severity="warning">{t("virtualnet.load_failed")}</Alert>}
     {settings && !settings.control_url && <Alert severity="warning" action={<Button color="inherit" onClick={() => setSettingsForm({ ...settings })}>{t("virtualnet.deployment_settings")}</Button>}>{t("virtualnet.control_missing")}</Alert>}
     {error && <Alert severity="error">{error}</Alert>}
@@ -208,7 +208,7 @@ export default function VirtualNetwork() {
       })}</TableBody>
     </Table></Paper>
     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
-    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={job.status} /><Typography variant="body2" color="text.secondary">{job.stage}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}</Stack></Paper>)}
+    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={taskStatusLabel(job.status)} /><Typography variant="body2" color="text.secondary">{taskStageLabel(job.stage)}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}<details><summary>任务详情</summary><span className="enb-mono">{job.id} · {job.status} / {job.stage}</span></details></Stack></Paper>)}
     <Dialog className="enb-virtualnet-ssh-dialog" open={!!form} onClose={() => !busy && setForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{isHeadForm ? "Head 宿主机 SSH 配置" : t("virtualnet.configure")}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={{ pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { height: 40, minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0, mt: 0.75 }, "& .MuiFormControlLabel-root": { mx: 0, alignItems: "flex-start" }, "& .MuiFormControlLabel-label": { pt: 1, overflowWrap: "anywhere" } }}>
@@ -216,7 +216,7 @@ export default function VirtualNetwork() {
         {error && <Alert severity="error">{error}</Alert>}
         {form && <>
           {isHeadForm ? <>
-            <Alert severity="warning">请确认目标确实是 Head 所在宿主机，并独立核实 SSH 指纹。host 网络可用 127.0.0.1；bridge 网络需填写宿主机网关或已配置的 host.docker.internal，127.0.0.1 只指向容器自身。SSH 登录及 Docker / sudo 通常具有很高权限；不会给 Head 挂载 Docker Socket。</Alert>
+            <Alert severity="info">填写 Head 所在宿主机的 SSH 地址，并独立核实主机指纹。host 网络可用 127.0.0.1；bridge 网络请使用宿主机网关或已配置的 host.docker.internal。</Alert>
             <FormControlLabel control={<Checkbox checked={headConfirmed} disabled={busy} onChange={(_, v) => setHeadConfirmed(v)} />} label="我确认这是 Head 宿主机，并授权通过 SSH 部署和维护独立 Node" />
             {!headAuthorized ? <>
               <TextField label={t("hostctl.password")} type="password" autoComplete="current-password" value={headPassword} onChange={e => setHeadPassword(e.target.value)} />
@@ -270,7 +270,7 @@ export default function VirtualNetwork() {
     <Dialog open={!!confirm} onClose={() => !busy && setConfirm(null)}>
       <DialogTitle>{t("virtualnet.deploy")} — {confirm?.hostname}</DialogTitle>
       <DialogContent><Stack spacing={2}>
-        <Alert severity="warning">{t("virtualnet.deploy_notice")}</Alert>
+        <Alert severity="info" sx={{ whiteSpace: "pre-line" }}>{t("virtualnet.deploy_notice")}</Alert>
         <Typography sx={{ overflowWrap: "anywhere" }}>{t("virtualnet.control_url")}: {settings?.control_url}{settings?.control_ip && ` → ${settings.control_ip}`}</Typography>
         <Typography>{t("virtualnet.installation_detected", { directory: installationCheck?.installation.directory ? t("virtualnet.detected_yes") : t("virtualnet.detected_no"), compose: installationCheck?.installation.compose ? t("virtualnet.detected_yes") : t("virtualnet.detected_no"), running: installationCheck?.installation.running ? t("virtualnet.detected_yes") : t("virtualnet.detected_no") })}</Typography>
         {installationCheck?.requires_overwrite && <>
@@ -284,7 +284,7 @@ export default function VirtualNetwork() {
     <Dialog open={!!forgetConfirm} onClose={() => !busy && setForgetConfirm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{t("virtualnet.forget")} — {forgetConfirm?.hostname || forgetConfirm?.id}</DialogTitle>
       <DialogContent><Stack spacing={2}>
-        <Alert severity="warning">{t("virtualnet.credentials_notice")}</Alert>
+        <Alert severity="warning">{t("virtualnet.forget_notice")}</Alert>
         {error && <Alert severity="error">{error}</Alert>}
       </Stack></DialogContent>
       <DialogActions>
