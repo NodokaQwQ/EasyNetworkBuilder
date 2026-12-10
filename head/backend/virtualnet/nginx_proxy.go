@@ -241,7 +241,7 @@ func NginxProxyOperation(ctx context.Context, p Profile, action string, site Ngi
 	if err != nil {
 		return result, err
 	}
-	script := nginxProbe + "\nprobe\n[ \"$package\" = apt ] || exit 92\nexec /usr/bin/python3 -I -c " + quote(nginxProxyHelper)
+	script := nginxProbe + "\nprobe\n[ \"$package\" = apt ] || exit 92\nexec /usr/bin/python3 -I -c " + quote(nginxProxyHelper+"\nserve()\n")
 	output, err := serviceRemote(ctx, p, script, string(payload))
 	if err != nil {
 		var exit remoteExitError

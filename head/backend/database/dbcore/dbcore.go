@@ -1066,7 +1066,7 @@ func doInitialize() error {
 	if err := nodemgtstore.New(instance).Migrate(); err != nil {
 		return fmt.Errorf("failed to create nodemgt tables: %w", err)
 	}
-	if err := instance.AutoMigrate(&virtualnet.Profile{}, &virtualnet.Job{}, &virtualnet.Settings{}, &virtualnet.Policy{}, &virtualnet.Network{}, &virtualnet.NetworkHost{}, &virtualnet.ServicePolicy{}, &virtualnet.ServiceTarget{}, &virtualnet.ServiceTask{}); err != nil {
+	if err := instance.AutoMigrate(&virtualnet.Profile{}, &virtualnet.Job{}, &virtualnet.Settings{}, &virtualnet.Policy{}, &virtualnet.Network{}, &virtualnet.NetworkHost{}, &virtualnet.ServicePolicy{}, &virtualnet.ServiceTarget{}, &virtualnet.ServiceTask{}, &virtualnet.NginxSync{}); err != nil {
 		return fmt.Errorf("failed to create virtual network tables: %w", err)
 	}
 	virtualnet.DiscoverySettings = func() (virtualnet.Settings, error) { return virtualnet.LoadSettings(instance) }
