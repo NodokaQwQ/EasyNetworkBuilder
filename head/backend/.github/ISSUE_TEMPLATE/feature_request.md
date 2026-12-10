@@ -7,5 +7,5 @@ assignees: ''
 ---
 
 ### 建议的解决方案/Proposed Solution
-简明扼要地描述你希望发生的事情。
-A clear and concise description of what you want to happen.
+说明使用场景、希望完成的操作和预期结果。
+Describe the use case, the action you need and its expected result.

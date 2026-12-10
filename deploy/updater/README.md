@@ -4,21 +4,21 @@
 
 在面板选择并确认 Head 版本后，宿主机更新器拉取固定镜像、创建停机快照、重建服务并检查数据库和版本。请预留维护窗口。
 
-## 边界与首次接入
+## 环境与数据布局
 
-- Linux + systemd + Python 3.10+ + Docker Compose v2。需人工首次安装；旧 Head 必须先升级到包含本功能的镜像，不能通过旧 Lite 更新入口引导。
-- 配置/程序/Compose/.env/状态目录及其父目录必须由 root 控制，不能组/其他用户可写。现有用户家目录部署不满足时，不自动迁移；安排维护窗口人工迁移并核实原网络、端口、实例密钥和数据。**不要直接按样例覆盖现有部署**。
-- 首版只支持单实例 Head，主 SQLite、指标 SQLite、实例密钥及其他持久数据均在 `/app/data` 对应的一个 bind 目录。不能共享该数据目录给其他写入者。拒绝额外可写挂载、Compose build、特权容器、符号链接/特殊文件、外部数据库。操作人须确认无外部写入及此布局，再设置 `local_sqlite_layout_confirmed=true`。
-- Head 只挂载更新器 socket 所在目录（只读），**不挂 Docker Socket**。socket 有提交受管 Head 升级的权限，并非无权限接口，不能开放给其他应用或公网。
+- Linux、systemd、Python 3.10+ 和 Docker Compose v2。首次接入需安装更新器，并使用支持 ENB 更新协议的 Head。
+- 程序、配置、Compose、`.env`、状态目录及其父目录由 root 控制，仅允许 root 写入。现有布局不满足时，先备份并迁移，再核对网络、端口、实例密钥和数据。
+- 使用单实例 Head，主 SQLite、指标 SQLite、实例密钥及其他持久数据位于 `/app/data` 对应的单个 bind 目录。维护期间暂停其他写入者。额外可写挂载、Compose build、特权容器、符号链接、特殊文件及外部数据库需手动更新。核实布局后设置 `local_sqlite_layout_confirmed=true`。
+- Head 只读挂载更新器 Socket 目录。该 Socket 可提交 Head 升级任务，请限制为 Head 和更新器使用。
 - 在 root 控制的配置中指定可信的 HTTPS 发布清单。更新器按 stable 通道、平台和来源版本选择 `docker.io/nodokaqwq/enb@sha256:...` 镜像。
 - 更新器进程独立于 Head。持久 journal 在停机前写盘，更新器重启发现中断则尝试恢复旧镜像/数据；恢复失败进入 `rollback_failed` 并拒绝再次更新，需宿主机人工处理。
-- 快照含敏感数据，仅保存在宿主机受限目录，网页不返回原始配置/命令输出。**不会自动删除备份、旧镜像、失败数据或卷**，须定期人工管理磁盘。
+- 快照可能含凭据，保存在宿主机受限目录。备份、旧镜像和失败数据需定期检查并手动清理。
 
-## 安装（人工核对后执行）
+## 安装
 
-1. 构建并通过隔离验收包含此功能的 Head 镜像，人工接入现有 Compose；确认数据布局和 `/api/version` 的 `enb_update_ready=true`。这是首次引导，不由旧更新器执行。
+1. 使用支持 ENB 更新协议的 Head 镜像，核对现有 Compose 数据布局，以及 `/api/version` 的 `enb_update_ready=true`。
 2. 将 `enb-updater.py` 安装至 `/usr/local/lib/enb-updater/enb-updater.py`，root:root、0755；配置复制至 `/etc/enb-updater/config.json`，root:root、0600。先建立 root 控制的项目目录和 `/var/lib/enb-updater`，逐项修改配置，尤其 Compose 项目名必须与现有项目一致。
-3. 配置有效 ENB HTTPS 发布源（下面格式）。示例 feed 故意为空，没有虚构可升级版本。
+3. 配置信任的 ENB HTTPS 发布源，默认使用仓库的稳定清单。
 4. 安装 `enb-updater.service` 至 `/etc/systemd/system/`，执行 `systemctl daemon-reload`、`systemctl enable --now enb-updater`。
 5. 原 Head Compose 增加以下配置，不改动原端口/网络/启动参数/数据目录；非 root Head 需要配置专用 socket GID、socket 父目录组和 `group_add`，并核实权限。默认样例仅 root Head 可访问。
 
@@ -33,7 +33,7 @@ services:
 
 6. 挂载**目录**而不是单个 socket，避免更新器重启后旧 socket inode 失效。首次重建 Head 后在面板检查升级能力。更新弹窗要求显式勾选中断/回滚风险。
 
-## 发布契约
+## 发布清单格式
 
 构建镜像时，将 `utils.CurrentVersion` 和 `utils.VersionHash` 编入准确值。先推不可变版本标签并核对平台及 digest、验证迁移和回滚，再原子更新 HTTPS 清单；只有稳定版才移动 `head-latest`。Node 发布独立。
 
@@ -54,9 +54,9 @@ services:
 }
 ```
 
-上例含占位符，**不是可用发布记录**。`from_versions` 是显式迁移白名单，不做基于 Lite 版本号的推测。同版本但不同 hash 可以作为已审核修复；不要把降级放进来源白名单。列表按最新优先排序；不同架构分别列出，只发布实际验证过的平台。
+上例用于说明字段，使用前替换占位符。`from_versions` 填写已验证的升级来源，同版本不同 hash 的修复也需审核。列表按最新优先排序，各架构分别记录；降级通过恢复旧镜像和对应数据处理。
 
-拉取以清单固定 digest 为准，不直接将 mutable latest 用于运行。新镜像必须保留本更新协议和 socket 配置，且支持就绪报告；否则更新器会回退。超时检查失败也会回退。
+更新按清单中的固定 digest 拉取。新镜像需保留更新协议、Socket 配置和就绪报告；验证失败或超时会进入恢复流程。
 
 ## 事务与恢复
 
@@ -73,7 +73,7 @@ services:
 docker compose -p enb-head -f /opt/enb/head/compose.yaml -f /opt/enb/head/enb-update.override.json up -d --no-deps head
 ```
 
-否则原 compose 的旧镜像会被重新使用。不要在更新时运行其他 Compose 操作、镜像 prune 或修改配置。升级健康检查期间新 Head 可能接受写入；回滚恢复停机快照会丢失这些写入，面板明确提示此风险。长连接会断开，需要客户端重连；不保证 Node 业务零影响。
+该覆盖文件记录当前镜像。维护期间暂停其他 Compose 操作、镜像清理和配置编辑。更新会中断长连接；回滚恢复停机快照，快照之后的写入会丢失。完成后检查 Head、Node 回连与代理业务。
 
 `rollback_failed` 时保留现场，从 `/var/lib/enb-updater/task.json` 核对原 image ID 和任务 ID、备份目录及 `.enb-failed-*`。停止 Head 后人工恢复完整数据与镜像并检查；不要在运行时复制 SQLite，不要直接删除 journal 来绕过失败门槛。恢复确认后将 journal 归档再启动更新器。
 

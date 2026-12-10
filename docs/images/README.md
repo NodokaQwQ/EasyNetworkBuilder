@@ -26,7 +26,7 @@
 | [container-resources.png](container-resources.png) | 镜像、网络、数据卷清单及当前组件的 JSON 输出 |
 | [container-compose-create.png](container-compose-create.png) | 新项目表单与 YAML 示例，未部署 |
 | [container-command.png](container-command.png) | 已选虚构容器的非交互式 argv 命令，未执行 |
-| [service-inventory.png](service-inventory.png) | 与新版容器卡片相同，保留文件名兼容旧文档引用，不再展示旧扫描 / 接管界面 |
+| [service-inventory.png](service-inventory.png) | 容器卡片预览，文件名用于兼容旧文档引用 |
 
 ### 代理内核
 
@@ -65,4 +65,4 @@ node docs/preview/server.mjs
 | 同上 → 容器命令 | 选择 `demo-web-1`，命令填 `["id"]`；不执行，完整截图 → `container-command.png` |
 | `/?view=cores&dark=1` | 完整截图 → `proxy-core-manager.png` |
 
-预览没有真实认证，**不要输入真实凭据**，也不要把预览入口部署为管理站点。完成截图后关闭浏览器预览标签并停止本地服务。更新时核对全部图片与指南，不再保留冒充当前界面的历史截图。
+预览使用模拟认证和虚构数据，请使用示例值操作，仅在本地生成文档截图。完成后关闭预览标签并停止服务；更新界面时同步核对截图、图片索引和指南。

@@ -1,6 +1,10 @@
 # ENB Head 管理前端
 
-对应的 Go 后端位于 [`../backend/`](../backend/)；正式 Head 镜像内嵌本目录的构建产物。
+管理前端使用 React、TypeScript、MUI 和 Vite，Go 后端位于 [`../backend/`](../backend/)。正式 Head 镜像内嵌本目录的构建产物。
+
+## 开发与检查
+
+使用根 README 推荐的 Node.js 工具链，在本目录执行：
 
 ```sh
 npm ci
@@ -8,4 +12,8 @@ npm test
 npm run build
 ```
 
-上游来源与授权边界见 [LICENSING.md](LICENSING.md)；不能仅凭 Head 后端的 MIT 许可证推定整个前端已获 MIT 授权。
+构建输出为 `dist/`。本地连接后端和资源复制方式见 [Web 资源说明](../backend/web/public/readme.md)。
+
+## 来源与许可
+
+管理前端的上游授权仍待确认，ENB 自有改动和依赖分别遵循各自许可。详情见 [LICENSING.md](LICENSING.md)。

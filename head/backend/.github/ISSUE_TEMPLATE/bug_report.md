@@ -6,9 +6,9 @@ labels: bug
 assignees: ''
 ---
 
-### 描述BUG/Describe the Bug
-简明扼要地描述BUG是什么。
-A clear and concise description of what the bug is.
+### 问题 / Problem
+说明实际现象及其影响。
+Describe what happened and how it affects use.
 
 ### 复现步骤/To Reproduce
 1. Go to '...'
@@ -16,9 +16,9 @@ A clear and concise description of what the bug is.
 3. Scroll down to '...'
 4. See error
 
-### 预期行为/Expected Behavior
-简明扼要地描述您期望发生的事情。
-A clear and concise description of what you expected to happen.
+### 预期结果 / Expected result
+说明希望得到的结果。
+Describe the result you expected.
 
 ### 截图/Screenshots
 可选/Optional
@@ -30,5 +30,5 @@ A clear and concise description of what you expected to happen.
 - 其他/Other relevant details:
 
 ### 其他信息/Additional Context
-在此添加有关问题的任何其他背景信息，如日志或相关问题。
-Add any other context about the problem here, such as logs or related issues.
+提供相关任务阶段、错误摘要或问题链接。分享前移除 Token、密码、私钥和业务数据。
+Include task stages, error summaries or related issues. Remove tokens, passwords, private keys and business data before sharing.

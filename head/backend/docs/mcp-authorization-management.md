@@ -1,8 +1,8 @@
 # MCP authorization editing and dynamic server scope
 
-The companion Lite-web UI adds **Edit authorization** to active grant details and
-**All servers (including future additions)** to approval and editing dialogs.
-The frontend and backend changes must be released together.
+Open an active grant's details and select **Edit authorization** to change its
+server scope, note or expiry. **All servers (including future additions)** selects
+a dynamic scope. Update the Head frontend and backend together.
 
 ## Server scope
 
@@ -11,10 +11,10 @@ The frontend and backend changes must be released together.
 - `all_nodes: false` requires a non-empty `target_uuids` list of eligible nodes,
   preserving the existing allowlist behavior.
 - `all_nodes: true` stores an empty target list and dynamically includes current
-  and future eligible nodes. It is not a snapshot or the result of a search.
+  and future eligible nodes, independently of the current search or list filters.
   It can be chosen even before any eligible servers exist.
-- Dynamic scope does not bypass Agent remote-control switches, remote protocol
-  requirements, MCP capability/version checks, or site-wide switches.
+- Dynamic scope applies to nodes with the required remote-control switches,
+  protocol version, MCP capabilities and site-wide permissions enabled.
 - Grant list/detail responses and the MCP `get_authorization` tool expose
   `all_nodes`, so an empty target list cannot be mistaken for an implicit wildcard.
 - Explicit revocation also reaches nodes used by previous operations, including
@@ -79,5 +79,5 @@ administrator selects **Change expiry**.
 go test ./web/mcp ./web/api/remote ./database/auditlog
 ```
 
-The companion UI includes `tests/mcpAuthorization.test.ts` for request policy,
+The Head frontend includes `tests/mcpAuthorization.test.ts` for request policy,
 explicit opt-in, expiry preservation, scope narrowing, and locale coverage.

@@ -1,6 +1,6 @@
 # RPC2 内部架构
 
-本目录是 Lite 前端 RPC（JSON-RPC 2.0）的服务端实现。所有对外接口最终都收敛为一条统一管道：
+本目录实现 Head 的 JSON-RPC 2.0 服务。RPC 请求及 REST 路由桥通过统一分发入口处理：
 
 ```
 对外接口 (REST / WebSocket / 内部调用)
@@ -29,7 +29,7 @@
 
 权限采用**声明式 ACL**：一组规则 `(pattern, minRole)`，pattern 支持 `*` 通配符，匹配完整方法名。
 判权时在所有匹配规则中取**特异性最高**者：精确匹配 > 字面前缀更长的通配 > 全局 `*`；
-特异性相同时取更严格（等级更高）的角色，偏向安全。
+特异性相同时取等级更高的角色。
 
 角色等级：`guest (0) < client (1) < admin (2)`。
 
@@ -93,11 +93,11 @@ func GetClient(c *gin.Context) {
 }
 ```
 
-handler 退化为薄适配层：解析 gin 参数 → 调 RPC → 把响应映射回原 REST JSON 形状（保持前端契约不变）。
+REST 适配层负责解析 Gin 参数、调用 RPC，并将结果映射为对应 REST 响应。
 
-## 插件扩展点（地基已就位，插件本身待实现）
+## 插件接口
 
-`pkg/rpc` 已提供供插件运行时使用的接口：
+`pkg/rpc` 提供以下注册接口，插件运行时仍待实现：
 
 - `rpc.Register(method, handler)` / `rpc.MustRegister` — 注册方法（禁止 `rpc.` 保留前缀，重复注册报错）。
 - `rpc.Unregister(method) bool` — 动态注销方法并清理元数据（供插件卸载），保留前缀不可注销。
@@ -108,8 +108,7 @@ handler 退化为薄适配层：解析 gin 参数 → 调 RPC → 把响应映�
 
 ## 已迁移接口（REST → RPC2）
 
-几乎所有 JSON 类接口已迁移为 RPC2 方法，router 通过声明式路由桥 `Bind` 直接绑定，
-不再有 per-resource gin handler 层。
+JSON 类管理与公共查询接口主要通过 RPC2 方法实现，router 使用 `Bind` 绑定 REST 路由。
 
 | 命名空间 | 方法（文件） |
 | --- | --- |

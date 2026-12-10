@@ -11,4 +11,12 @@
 | 日志 | `journalctl -u enb-head` | 标准输出、标准错误 |
 | 环境变量 | `/etc/enb-head.env`（如 `ENB_EASYTIER_CLI=/usr/local/bin/easytier-cli`） | 启动程序前设置 |
 
-原生部署不使用 [Compose 更新器](../updater/README.md)。升级前核对目标版本说明，再停止程序（systemd 为 `sudo systemctl stop enb-head`），备份整个 `data/` 和旧程序。按[快速开始](../../README.md#快速开始)下载、校验并解压新版本，运行 `enb-head version` 核对版本，替换旧程序后从原工作目录启动。systemd 部署应以 root 安装新程序为 `0755`，同时将新版本号写入 `/opt/enb-head/.installed-version`，再运行 `sudo systemctl start enb-head`。如果升级需要回退，保留失败现场并从停机备份恢复旧程序和数据。
+## 更新与恢复
+
+1. 阅读目标版本说明，安排维护窗口。
+2. 停止程序；systemd 部署执行 `sudo systemctl stop enb-head`。备份整个 `data/` 和旧程序。
+3. 按[快速开始](../../README.md#快速开始)下载、校验并解压新版本，运行 `enb-head version` 核对版本。
+4. 替换程序，从原工作目录启动。systemd 部署以 root 安装新程序为 `0755`，将新版本号写入 `/opt/enb-head/.installed-version`，再执行 `sudo systemctl start enb-head`。
+5. 检查登录、数据库、Node 连接和常用功能。需要回退时，保留失败数据，从停机备份恢复旧程序和完整数据。
+
+[Compose 更新器](../updater/README.md)适用于 Docker Compose 部署；原生安装按以上步骤更新。
