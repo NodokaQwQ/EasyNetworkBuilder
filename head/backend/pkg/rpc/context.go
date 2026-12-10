@@ -32,6 +32,10 @@ type ContextMeta struct {
 	SessionToken string
 	// RemoteIP 请求来源 IP（可选）
 	RemoteIP string
+	// RequestHost is the HTTP Host used to access the control panel.
+	RequestHost string
+	// RequestHTTPS reports TLS or HTTPS forwarded by a trusted local proxy.
+	RequestHTTPS bool
 	// UserAgent 请求 UA（可选）
 	UserAgent string
 	// TempShareValid 临时分享访问许可是否有效（基于 temp_key cookie 校验，由传输层填充）

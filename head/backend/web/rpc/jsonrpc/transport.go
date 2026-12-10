@@ -7,12 +7,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/accounts"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/config"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/requestscheme"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/api"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/connection"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/security"
@@ -185,10 +187,17 @@ func buildContextMeta(c *gin.Context) *rpc.ContextMeta {
 	}
 
 	meta := &rpc.ContextMeta{
-		Principal:  p,
-		Permission: p.PrimaryRole(), // 兼容现有 handler 与 Dispatch
-		RemoteIP:   c.ClientIP(),
-		UserAgent:  c.GetHeader("User-Agent"),
+		Principal:    p,
+		Permission:   p.PrimaryRole(), // 兼容现有 handler 与 Dispatch
+		RemoteIP:     c.ClientIP(),
+		RequestHost:  c.Request.Host,
+		RequestHTTPS: requestscheme.IsHTTPS(c.Request),
+		UserAgent:    c.GetHeader("User-Agent"),
+	}
+	if origin := c.GetHeader("Origin"); security.OriginMatchesRequest(origin, c.Request) {
+		if parsed, err := url.Parse(origin); err == nil {
+			meta.RequestHost = parsed.Host
+		}
 	}
 
 	// 根据主体类型填充具体字段。

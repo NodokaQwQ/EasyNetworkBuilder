@@ -13,7 +13,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
-> 当前稳定版本：**Head 0.2.2 / Node 0.2.0**（Linux/amd64）。从[发布目录](releases/README.md)选择与现有版本兼容的镜像。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
+> 当前稳定版本见[发布目录](releases/README.md)（Linux/amd64）。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
 
 ## 项目特点
 
@@ -184,37 +184,53 @@ EasyTier 是可选接入能力，不是所有监控功能的前置依赖。原�
 ### 环境要求
 
 - 官方稳定镜像平台：**Linux / amd64**。
-- 运行 Head 需要 Docker；受管 Node 部署需要目标机预先安装 Docker 和 Compose v2。
+- Head 支持 systemd 安装脚本、原生可执行程序和 Docker Compose。受管 Node 仍通过 SSH 部署，目标机需要 Docker 和 Compose v2。
 - 使用已有 EasyTier RPC 发现时，应先由管理员完成组网、RPC 访问控制及 Head 到 RPC 的连通性配置。
 - 0.1.0 也可经 SSH 创建种子和部署成员；需 Docker Compose/TUN 等环境，不要求先入网或让 Head 接入。支持的系统可显式确认安装缺失依赖和放行端口，云安全组与入口可达性仍需人工处理。见[单一网络管理](deploy/easytier/NETWORK.md)。
 - 正式访问需配置可信 HTTPS；内网映射不替代 TLS 证书和 DNS / 反向代理配置。
 
-### 启动一个基础 Head
+### 部署 Head（三选一）
 
-首次安装时，在仓库根目录运行以下命令。需要 Git、Python 3 和 Docker；已有实例请使用[更新流程](#部署与更新)。
+**方式一：一键安装（推荐，systemd）**
+
+自动选择稳定 Head 版本（Linux/amd64，需要 Python 3）：
+
+```sh
+curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
+```
+
+安装脚本已上线；原生安装包将随下一次 Head Release 提供。
+
+也可指定 [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases) 中已提供原生附件的版本：
+
+```sh
+curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version X.Y.Z
+```
+
+脚本下载并校验该版本的压缩包，安装并启动 `enb-head.service`，数据位于 `/var/lib/enb-head/data`。同版本可重跑；已有其他版本或部署冲突时会停止。
+
+**方式二：原生可执行程序**。从同一 Release 下载 `enb-head-linux-amd64.tar.gz` 和对应的 `.sha256`，在下载目录运行：
+
+```sh
+sha256sum -c enb-head-linux-amd64.tar.gz.sha256
+mkdir -m 700 enb-head
+tar -xzf enb-head-linux-amd64.tar.gz -C enb-head
+cd enb-head
+./enb-head server --listen 127.0.0.1:28777
+```
+
+管理前端和公共主题已内嵌。需要 EasyTier 功能时，在宿主机另装 `easytier-cli`，可通过 `ENB_EASYTIER_CLI` 指定绝对路径；systemd 部署在 `/etc/enb-head.env` 配置后重启服务。
+
+**方式三：Docker Compose**。在仓库根目录用 Compose v2 启动；默认镜像已固定到官方 digest，也可通过 `ENB_HEAD_IMAGE` 指定[稳定清单](releases/head-stable.json)中的镜像。
 
 ```sh
 git clone https://github.com/NodokaQwQ/EasyNetworkBuilder.git
 cd EasyNetworkBuilder
-
-# 从已检出的稳定清单读取精确镜像 digest，不运行可变 latest。
-export ENB_HEAD_IMAGE="$(python3 -c 'import json; print(json.load(open("releases/head-stable.json"))["releases"][0]["image"])')"
-
-mkdir -p data
-chmod 700 data
-docker run -d \
-  --name enb-head \
-  --restart unless-stopped \
-  --platform linux/amd64 \
-  -p 127.0.0.1:28777:28777 \
-  -v "$(pwd)/data:/app/data" \
-  "$ENB_HEAD_IMAGE" \
-  /app/Lite server --listen 0.0.0.0:28777
+mkdir -p data && chmod 700 data
+docker compose up -d
 ```
 
-从宿主机访问 `http://127.0.0.1:28777`，按首次安装向导初始化，再进入 `/admin`。远程初始化应使用 SSH 隧道；对外服务时，由管理员配置 HTTPS 反向代理。此示例只绑定回环地址，不应直接改为公网明文访问。
-
-`data/` 保存数据库、实例密钥及其他持久数据。备份与恢复应保留完整目录，不要只复制主 SQLite 文件，也不要将它提交到仓库。
+三种方式都从 `http://127.0.0.1:28777` 打开首次配置向导，再进入 `/admin`。远程初始化使用 SSH 隧道，对外服务配置 HTTPS 反向代理。备份时保留完整 `data/`（数据库、实例密钥及其他持久数据）。原生部署按[原生运行与升级说明](deploy/native/README.md)操作，Compose 实例使用[镜像更新流程](#部署与更新)。
 
 ### 接入受管 Node
 
@@ -231,6 +247,7 @@ docker run -d \
 | 场景 | 文档 |
 | --- | --- |
 | 首次使用、配置入口、常用运维流程与排障 | [使用与配置指南](docs/guide.md) |
+| 原生 Head 的服务、数据位置和手工升级 | [原生 Head](deploy/native/README.md) |
 | EasyTier 接入、SSH 部署、暂停 / 恢复与流量口径 | [接入与受管部署](deploy/easytier/README.md) |
 | 单一网络创建 / 导入、未入网服务器接入与验证 | [单一网络管理](deploy/easytier/NETWORK.md) |
 | Node 与宿主机授权、Compose 白名单及限制 | [权限边界](deploy/easytier/PERMISSIONS.md) |
@@ -241,7 +258,7 @@ docker run -d \
 | 查看 Head / Node 0.1.0 的版本变更与兼容路径 | [0.1.0 发布说明](releases/0.1.0.md) |
 | 此前已发布 Head 基线及验证范围 | [Head 0.0.5](releases/0.0.5.md) |
 
-- 在面板检查更新，从稳定清单选择兼容版本并确认。先更新 Head，待就绪后再单独更新 Node。
+- 受管 Compose 部署可在面板检查更新，从稳定清单选择兼容版本。先更新 Head，待就绪后再单独更新 Node。
 - Head 更新器需安装在宿主机上。使用单实例、本地 SQLite 和持久数据 bind 挂载；将更新器 Socket 目录挂给 Head。
 - 升级会短暂中断服务。请安排维护窗口并备份完整持久目录；回滚恢复停机快照，快照后的写入可能丢失。
 - 恢复已暂停的 Node 使用原 Compose、镜像和数据。要更换版本，请使用「升级 Node」。
@@ -256,7 +273,7 @@ docker run -d \
 | SSH 账号、端口、凭据、指纹及部署 sudo | 虚拟内网 → 对应设备 SSH 配置 |
 | Node 权限、宿主机入口与 Compose 目录授权 | 对应设备 → 权限与宿主机管理 |
 | 代理入站、出站、路由、用户与订阅 | 节点管理对应页面 |
-| Head 监听、持久数据、网络模式及 CLI 路径 | 宿主机 Compose / 环境变量 |
+| Head 监听、持久数据、网络模式及 CLI 路径 | Compose 配置、原生启动参数或 systemd 环境文件 |
 | 更新器路径、Socket 与 systemd | root 控制的宿主机配置 |
 
 ## 部署前检查

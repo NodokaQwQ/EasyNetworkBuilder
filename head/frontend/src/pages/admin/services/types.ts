@@ -6,6 +6,24 @@ export type ConfigFile = { path: string; content: string };
 export type Preview = { files: ConfigFile[]; digest: string; warnings: string[]; service_fields?: Record<string, { image?: string; command?: string[]; ports?: { target: number; published?: string; host_ip?: string; protocol?: string }[]; networks?: Record<string, unknown> }> };
 export type Snapshot = { policy: Policy; targets: Target[]; tasks: Task[] };
 
+export type NginxAction = "install" | "test" | "start" | "reload";
+export type NginxProxy = { domain: string; upstream: string; digest?: string; tls: "off" | "library" | "upload"; cert_id?: string };
+export type NginxProxyOperation = { action: "proxy-save" | "proxy-remove"; profile_id: string; site: NginxProxy; pem?: { chain: string; key: string } };
+export type NginxResult = {
+  status?: {
+    package: "apt" | "missing" | "incomplete" | "other";
+    version: string;
+    service: string;
+    apt_available: boolean;
+    can_manage: boolean;
+  };
+  task?: { status: string; message: string };
+  error?: string;
+  next_grant?: string;
+  sites?: NginxProxy[];
+  warning?: string;
+};
+
 export function sourceDiff(before: ConfigFile[], after: ConfigFile[]) {
   return after.map(file => {
     const old = before.find(f => f.path === file.path)?.content || "";

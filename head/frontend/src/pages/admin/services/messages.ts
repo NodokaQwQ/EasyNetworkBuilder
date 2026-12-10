@@ -1,3 +1,12 @@
+import type { NginxAction } from "./types";
+
+export const nginxActionLabels: Record<NginxAction, string> = {
+  install: "通过 APT 安装 Nginx",
+  test: "校验 Nginx 配置",
+  start: "启动 Nginx",
+  reload: "重载 Nginx",
+};
+
 // Shared defaults keep this new module usable in every existing console locale.
 // Explicit per-language bundles are registered without rewriting other locale keys.
 export const serviceMessages = {

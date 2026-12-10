@@ -63,22 +63,23 @@ Compose 应用先校验并拉取镜像，再备份、原子替换源文件，执
 - Compose 由 Node 使用自身本地不可变镜像启动短时 helper，仅把选中的项目目录挂到原绝对路径及 Docker Socket，不挂载整个宿主根目录。依赖官方镜像内的 Docker CLI／Compose 插件。
 - 变更请求执行前写入本地接受标记，避免相同请求在 Node 重启后重做；这不是持久任务结果或自动恢复。新资源操作目前只有审计元数据，不提供可恢复的完整任务历史。
 
-## Nginx
+## 本机 Nginx
 
-新版卡片入口不再展示宿主机 Nginx 接管界面；以下仅描述保留的旧后端适配器，不是当前页面操作流程。
+在「服务管理」选择服务器，再打开「本机 Nginx」。这里的本机指所选服务器的宿主机。页面通过虚拟内网中已保存且核验指纹的 SSH 连接读取 dpkg 包版本和 `nginx.service` 状态，不依赖 Node 容器或 Docker Socket。
 
-- Docker 定时扫描不再打开 SSH，不检查宿主机 nginx 安装状态；容器 Nginx 随 Docker 容器展示。
-- 宿主机站点明确接管一个 `/etc/nginx/` 下 `.conf` 真文件，禁止全局 `nginx.conf`。
-- 必须先登记面板入口域名，并填写部署后 HTTP(S) 健康检查 URL（不含凭据/查询参数）。
-- 控制站点、include / 动态模块等复杂配置保守拒绝网页编辑。
-- 候选文件在 `unshare --mount` 私有命名空间 bind 到原路径进行 `nginx -t`，不临时改写线上文件；
-  应用后再次 `nginx -t`、reload、健康检查。失败恢复站点文件并尝试 reload 原配置。
-- 容器内的 Nginx：在 Compose 中管理容器生命周期，通过 SSH 编辑配置。
+- 未检测到 Nginx 且服务器支持 APT 时，页面提供「通过 APT 安装 Nginx」。管理员重新验证并确认目标后，Head 在宿主机执行 `apt-get update` 和 `apt-get install nginx`。安装任务会在后台运行，页面自动刷新结果；软件包安装脚本可能启动服务并监听 80 端口。
+- 已安装的 APT Nginx 可校验配置、启动或重载。启动与重载前先执行 `nginx -t`，需要目标服务器使用 systemd 管理 Nginx。安装和这些服务操作需要 root SSH 或已配置的 sudo。
+- 检测到非 APT 安装或 dpkg 状态异常时，页面提示在宿主机处理。容器中的 Nginx 仍在「容器」标签页管理。
+
+### 反向代理与 TLS
+
+1. 在「本机 Nginx → 反向代理」填写完整站点域名和上游地址，例如 `app.example.com` → `http://127.0.0.1:8080`。上游地址从所选宿主机访问；站点的 DNS 需指向该服务器。支持 WebSocket，HTTPS 上游使用目标机器的系统 CA 验证证书。
+2. 选择 HTTP（80 端口）或 HTTPS（443 端口）。HTTPS 可选用「节点管理 → 证书」中已签发、由 Head 持有私钥的证书，也可通过 HTTPS 控制台上传 PEM 证书链和未加密私钥。只保存在 Node 内的私钥不可直接选择。证书须覆盖站点域名并处于有效期内；证书续期后需重新应用到 Nginx。
+3. 预览配置、重新验证管理员身份并确认应用。宿主机需有 Python 3、运行中的 `nginx.service` 和已配置的 root SSH 或 sudo。页面只创建、编辑和删除 `/etc/nginx/conf.d/enb-proxy-*.conf` 中由 ENB 生成的站点；现有站点或面板入口域名受保护。配置校验或重载失败时尝试恢复原配置。私钥仅下发到目标宿主机，保存在 root 专用目录内。
 
 ## 依赖及限制
 
 - Docker 管理当前面向 Linux Docker 容器化 Node，需 Docker Socket 及新版官方镜像；Compose helper 通过本地 Engine 中唯一的 `AGENT_TOKEN` 环境值和 `/app/nodemgt` 挂载识别 Node 镜像，仅在本地比较，不上报 Token。
-  宿主机 Nginx 另需 SSH、python3、nginx、unshare、mount 及足够的提权权限，保留单独 Python helper。
 - 每主机串行，后台最多每批 16 台、每台 40 秒；间隔 30–3600 秒，失败最少退避五分钟。
   主机失联保留最后成功快照，并标为陈旧/不可达，不把服务显示为停止。
 - 涉及高级特权、build 或外部上下文的项目请使用 CLI 管理。

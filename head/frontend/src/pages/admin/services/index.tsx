@@ -6,8 +6,10 @@ import { useRPC2Call } from "@/contexts/RPC2Context";
 import { createRandomId } from "@/utils/randomId";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import { bytes, imageParts, portBindings, portRows, type PortRow } from "./containerUtils";
-import { sourceDiff, type ConfigFile, type Container, type Preview } from "./types";
+import { sourceDiff, type ConfigFile, type Container, type NginxAction, type NginxProxyOperation, type NginxResult, type Preview } from "./types";
 import ContainerManager from "./ContainerManager";
+import NginxManager from "./NginxManager";
+import { nginxActionLabels } from "./messages";
 
 const ArrowBackIcon = materialSymbol("ArrowBack");
 const ArrowForwardIcon = materialSymbol("ArrowForward");
@@ -32,6 +34,7 @@ const TerminalIcon = materialSymbol("Terminal");
 
 type Host = { id: string; name: string; address: string };
 type Result = { data: unknown; notes?: Record<string, string>; retention?: Record<string, number>; protected_ids?: string[]; next_grant?: string; error?: string };
+type PendingOperation = { action: string; payload: Record<string, unknown>; label: string } | { nginx: NginxAction | NginxProxyOperation; label: string };
 
 const sectionCardSx = {
   p: { xs: 2, md: 3 },
@@ -73,7 +76,7 @@ function containerStateColor(state: string): "success" | "warning" | "default" {
 }
 
 export default function ServiceManagement() {
-  const { call } = useRPC2Call();
+  const { call, callViaHTTP } = useRPC2Call();
   const [hosts, setHosts] = useState<Host[]>([]), [hostID, setHostID] = useState("");
   const [rows, setRows] = useState<Container[]>([]), [notes, setNotes] = useState<Record<string, string>>({});
   const [query, setQuery] = useState(""), [tab, setTab] = useState(0), [busy, setBusy] = useState(false), [loading, setLoading] = useState(false);
@@ -84,10 +87,15 @@ export default function ServiceManagement() {
   const [retention, setRetention] = useState<Record<string, number>>({}), [retentionCount, setRetentionCount] = useState("1"), [disableBackupOpen, setDisableBackupOpen] = useState(false);
   const formBaseline = useRef<Record<string, string>>({});
   const [preview, setPreview] = useState<Preview>(), [files, setFiles] = useState<ConfigFile[]>([]), [validated, setValidated] = useState(false);
-  const [pending, setPending] = useState<{ action: string; payload: Record<string, unknown>; label: string }>();
-  const queuedPending = useRef<{ action: string; payload: Record<string, unknown>; label: string } | undefined>(undefined);
+  const [pending, setPending] = useState<PendingOperation>();
+  const queuedPending = useRef<PendingOperation | undefined>(undefined);
   const [auth, setAuth] = useState(false), [password, setPassword] = useState(""), [otp, setOTP] = useState("");
+  const [nginxRefresh, setNginxRefresh] = useState(0);
+  const [proxySaved, setProxySaved] = useState(0);
+  const showContainers = tab !== 2;
+  const containersVisible = useRef(showContainers);
   const grant = useRef(""), pageID = useRef(createRandomId()), currentHost = useRef(hostID), active = useRef(""), paused = useRef(false);
+  containersVisible.current = showContainers;
   currentHost.current = hostID;
   paused.current = busy || !!selected;
 
@@ -109,13 +117,20 @@ export default function ServiceManagement() {
     try {
       const result = await operate("inventory");
       if (currentHost.current !== hostID) return;
-      setRows(result.data as Container[]); setNotes(result.notes || {}); setRetention(result.retention || {}); setUpdated(new Date().toLocaleTimeString()); setError("");
-    } catch (e) { if (currentHost.current === hostID) setError(String(e)); }
+      setRows(result.data as Container[]); setNotes(result.notes || {}); setRetention(result.retention || {}); setUpdated(new Date().toLocaleTimeString());
+      if (containersVisible.current) setError("");
+    } catch (e) { if (currentHost.current === hostID && containersVisible.current) setError(String(e)); }
     finally { if (active.current === hostID) active.current = ""; if (currentHost.current === hostID) setLoading(false); }
   }, [hostID, operate]);
 
   useEffect(() => { let live = true; void call("admin:services.list", {}).then(data => { if (live) { setHosts(data.hosts || []); setHostID(data.hosts?.[0]?.id || ""); } }).catch(e => live && setError(String(e))); return () => { live = false; }; }, [call]);
-  useEffect(() => { setRows([]); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); void reload(); const timer = window.setInterval(() => { if (document.visibilityState === "visible" && !paused.current) void reload(); }, 15000); return () => window.clearInterval(timer); }, [reload]);
+  useEffect(() => { setRows([]); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); }, [hostID]);
+  useEffect(() => {
+    if (!showContainers) return;
+    void reload();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible" && !paused.current) void reload(); }, 15000);
+    return () => window.clearInterval(timer);
+  }, [reload, showContainers]);
   useEffect(() => () => { if (grant.current) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: grant.current }), keepalive: true }); }, []);
 
   async function run(fn: () => Promise<void>) { setBusy(true); setError(""); try { await fn(); } catch (e) { setError(String(e)); } finally { setBusy(false); } }
@@ -144,7 +159,7 @@ export default function ServiceManagement() {
     const r = await operate("container-compose-fields", { id: c.id, files, file: files[0].path, service: c.service, fields }); setFiles((r.data as { files: ConfigFile[] }).files); setValidated(false);
   }
   function basicFields() { const config = { command, ports: portBindings(ports), networks: networks.split(/[\n,]/).map(x => x.trim()).filter(Boolean) }; if (!config.networks.length) throw Error("至少选择一个网络"); return config; }
-  const blocked = busy || loading, protectedContainer = !!selected?.protected;
+  const blocked = busy || (showContainers && loading), protectedContainer = !!selected?.protected;
 
   const configurationForm = (
     <Stack spacing={2}>
@@ -201,6 +216,40 @@ export default function ServiceManagement() {
     if (busy) return;
     setAuth(false);
     queuedPending.current = undefined;
+  }
+  function confirmNginx(nginx: NginxAction | NginxProxyOperation) {
+    if (typeof nginx !== "string" && nginx.profile_id !== currentHost.current) return;
+    setError("");
+    setNotice("");
+    const label = typeof nginx === "string" ? nginxActionLabels[nginx] : nginx.action === "proxy-save" ? "应用反向代理" : "删除反向代理";
+    queuedPending.current = { nginx, label };
+    setAuth(true);
+  }
+  async function applyPending(operation: PendingOperation) {
+    if ("nginx" in operation) {
+      setPending(undefined);
+      const proxy = typeof operation.nginx !== "string";
+      const input = typeof operation.nginx === "string" ? { action: operation.nginx } : operation.nginx;
+      if ("profile_id" in input && input.profile_id !== hostID) throw Error("所选服务器已变化，请重新确认操作");
+      try {
+        const result = await callViaHTTP<unknown, NginxResult>("admin:services.nginx", {
+          ...input, profile_id: hostID, confirmed: true, grant: grant.current, page_id: pageID.current,
+        }, { timeout: proxy ? 70_000 : 40_000 });
+        if (result.next_grant) grant.current = result.next_grant;
+        if (result.error) throw Error(result.error);
+        if (proxy) setProxySaved(n => n + 1);
+        if (operation.nginx !== "install") setNotice([`${operation.label}成功`, result.warning].filter(Boolean).join("\n"));
+      } finally {
+        setNginxRefresh(n => n + 1);
+      }
+      return;
+    }
+    const r = await operate(operation.action, operation.payload, true);
+    const data = r.data as { backup_id?: string; retention_warning?: string };
+    setPending(undefined);
+    setSelected(undefined);
+    setNotice([data?.backup_id ? `操作完成 · 保留项 ID：${data.backup_id}` : "操作完成", data?.retention_warning].filter(Boolean).join("\n"));
+    await reload();
   }
   const host = hosts.find(h => h.id === hostID), filtered = rows.filter(c => `${notes[c.id] || ""} ${c.name} ${c.image}`.toLowerCase().includes(query.toLowerCase()));
   const diffText = preview ? sourceDiff(preview.files, files) : "";
@@ -283,19 +332,22 @@ export default function ServiceManagement() {
 
         <Stack spacing={2} sx={{ minWidth: 0 }}>
           {busy && <LinearProgress sx={{ borderRadius: "9999px" }} />}
-          {error && <Alert severity="error">{error}{updated && "（保留上次清单，当前状态可能已过期）"}</Alert>}
+          {error && <Alert severity="error">{error}{showContainers && updated && "（保留上次清单，当前状态可能已过期）"}</Alert>}
           {notice && <Alert severity="info" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{notice}</Alert>}
           <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
             <Typography variant="h6" sx={{ flex: 1, fontWeight: 700 }}>{host?.name || "选择服务器"}</Typography>
-            <Chip size="small" color="secondary" className="enb-mono" label={`${rows.length} 个容器`} />
-            <Button size="small" variant="outlined" startIcon={<RefreshIcon />} disabled={blocked || !hostID} onClick={() => void reload()}>
-              {loading ? "正在读取…" : "刷新"}
-            </Button>
+            {showContainers && <>
+              <Chip size="small" color="secondary" className="enb-mono" label={`${rows.length} 个容器`} />
+              <Button size="small" variant="outlined" startIcon={<RefreshIcon />} disabled={blocked || !hostID} onClick={() => void reload()}>
+                {loading ? "正在读取…" : "刷新"}
+              </Button>
+            </>}
           </Stack>
           <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
-            <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-              <Tab label="容器" />
-              <Tab label="部署与资源" />
+            <Tabs value={tab} variant="scrollable" scrollButtons="auto" onChange={(_, v) => { setTab(v); setNotice(""); setError(""); }}>
+              <Tab label="容器" disabled={busy} />
+              <Tab label="部署与资源" disabled={busy} />
+              <Tab label="本机 Nginx" disabled={busy} />
             </Tabs>
           </Box>
 
@@ -428,6 +480,9 @@ export default function ServiceManagement() {
               operate={async (action, payload, confirmed) => { setBusy(true); try { const result = await operate(action, payload, confirmed); return result.data; } finally { setBusy(false); } }}
             />
           )}
+          {tab === 2 && (hostID ? (
+            <NginxManager key={hostID} hostID={hostID} busy={busy} refresh={nginxRefresh} proxySaved={proxySaved} onAction={confirmNginx} />
+          ) : <Alert severity="info">请先在虚拟内网配置服务器的 SSH 连接。</Alert>)}
         </Stack>
       </Box>
     </> : <Stack component="section" aria-label="容器详情" spacing={2.5} sx={{ minWidth: 0 }}>
@@ -573,13 +628,19 @@ export default function ServiceManagement() {
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
           <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-            <Typography className="enb-mono" variant="body2">{selected?.name} · {host?.name}</Typography>
+            <Typography className="enb-mono" variant="body2">{pending && "nginx" in pending ? "nginx.service" : selected?.name} · {host?.name}{pending && "nginx" in pending && ` (${host?.address})`}</Typography>
           </Box>
+          {pending && "nginx" in pending && pending.nginx === "install" && (
+            <Typography variant="body2" color="text.secondary">将在此服务器上更新 APT 软件包索引并安装 nginx。安装完成后，系统可能自动启动 nginx.service 并监听 80 端口。</Typography>
+          )}
+          {pending && "nginx" in pending && typeof pending.nginx !== "string" && (
+            <Typography variant="body2" color="text.secondary">站点：{pending.nginx.site.domain}。操作将校验并重载所选服务器上的 Nginx。</Typography>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button disabled={busy} onClick={() => setPending(undefined)}>取消</Button>
-        <Button variant="contained" disabled={blocked} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => void run(async () => { if (!pending) return; const r = await operate(pending.action, pending.payload, true); const data = r.data as { backup_id?: string; retention_warning?: string }; setPending(undefined); setSelected(undefined); setNotice([data?.backup_id ? `操作完成 · 保留项 ID：${data.backup_id}` : "操作完成", data?.retention_warning].filter(Boolean).join("\n")); await reload(); })}>确认操作</Button>
+        <Button variant="contained" disabled={blocked} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => { if (pending) void run(() => applyPending(pending)); }}>确认操作</Button>
       </DialogActions>
     </Dialog>
 
