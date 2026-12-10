@@ -231,6 +231,8 @@ def change(request):
 
 
 def main(request):
+    if request["action"] in ("sync", "read", "save"):
+        return sync_config(request)
     if not os.path.isfile(NGINX):
         raise OperationError("请先在宿主机安装 Nginx")
     info = os.stat(DIRECTORY, follow_symlinks=False)
@@ -243,7 +245,7 @@ def main(request):
     return change(request)
 
 
-if __name__ == "__main__":
+def serve():
     try:
         print(json.dumps(main(json.load(sys.stdin))))
     except OperationError as error:
