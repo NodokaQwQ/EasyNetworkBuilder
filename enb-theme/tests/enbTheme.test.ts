@@ -32,6 +32,16 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const themeRoot = path.resolve(__dirname, "..");
 
+test("public labels describe current ratios, probe results and the empty fleet", () => {
+  const locale = fs.readFileSync(path.join(themeRoot, "src/i18n/locales.ts"), "utf8");
+  assert.ok(locale.includes('onlineRate: "Online Ratio"'));
+  assert.ok(locale.includes('availability: "平均探测成功率"'));
+  assert.ok(locale.includes('bestProbe: "最低平均延迟目标"'));
+  assert.equal((locale.match(/noServers:/g) || []).length, 4);
+  const hero = fs.readFileSync(path.join(themeRoot, "src/components/OverviewHero.tsx"), "utf8");
+  assert.match(hero, /summary.totalNodes === 0\s*\? t\("noServers"\)/);
+});
+
 test("enb-theme manifest and MD3 design tokens match the Material You specification", () => {
   const manifestRaw = fs.readFileSync(path.join(themeRoot, "Lite-theme.json"), "utf8");
   const manifest = JSON.parse(manifestRaw) as {

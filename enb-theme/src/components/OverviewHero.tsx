@@ -130,7 +130,9 @@ export const OverviewHero: React.FC = () => {
         : "enb-pill enb-pill-warning";
 
   const statusPillLabel =
-    summary.totalNodes === 0 || summary.onlineCount === summary.totalNodes
+    summary.totalNodes === 0
+      ? t("noServers")
+      : summary.onlineCount === summary.totalNodes
       ? t("allOnline")
       : summary.onlineCount === 0
         ? t("allOffline")
