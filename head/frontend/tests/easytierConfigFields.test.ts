@@ -15,12 +15,15 @@ test("extra protocol listeners have explicit per-host fields, default off and fr
   assert.match(network, /state !== "configured"\} value=\{hostForm\[key\]\}/);
 });
 
-test("editor documents actual schema names, credential masking and separately authorized service exposure", () => {
-  assert.match(advanced, /全部 41 项 flags/);
-  assert.match(advanced, /acl\.acl_v1，而非 default_policy/);
-  assert.match(advanced, /routes，不是 manual_routes/);
-  assert.match(advanced, /私钥／ACL 组密钥用占位符保留/);
-  assert.match(advanced, /节点私钥／公钥不会复制到新成员/);
-  assert.match(advanced, /不包含 SOCKS5、VPN 和端口转发/);
-  assert.match(advanced, /netns、credential_file/);
+test("editor links the field reference and explains secrets and service ports at the point of use", () => {
+  assert.match(advanced, /deploy\/easytier\/CONFIG\.md/);
+  assert.match(advanced, /密钥使用占位符保留/);
+  assert.match(advanced, /重命名 ACL 组时请填写新密钥/);
+  assert.match(advanced, /节点密钥由内核生成/);
+  assert.match(advanced, /请核对绑定地址并放行服务端口/);
+  const config = readFileSync(new URL("../../../deploy/easytier/CONFIG.md", import.meta.url), "utf8");
+  assert.match(config, /acl_v1/);
+  assert.match(config, /manual_routes/);
+  assert.match(config, /netns/);
+  assert.match(config, /credential_file/);
 });

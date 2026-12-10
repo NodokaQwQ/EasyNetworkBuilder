@@ -122,7 +122,7 @@ export function ReturnRouteServerDialog({ tasks = [], nodes, templates, onSaved,
           {mainland && <><label className="flex items-center justify-between">发送疑似被墙通知<Switch checked={mainlandNotify} onCheckedChange={setMainlandNotify} /></label>
             <label className="flex items-center justify-between">发送可达性恢复通知<Switch checked={mainlandRecovery} onCheckedChange={setMainlandRecovery} /></label></>}
         </div>
-        <p className="text-sm text-muted-foreground">疑似被墙判定需要同一地址类型下至少两个不同运营商的目标，不会将同运营商多个 IP 当成多个运营商。</p>
+        <p className="text-sm text-muted-foreground">参与疑似被墙判定时，请为同一地址类型配置至少两个不同运营商的目标。</p>
         <div className="flex justify-end gap-2"><Button type="button" variant="soft" disabled={saving} onClick={() => setOpen(false)}>取消</Button><Button type="submit" disabled={saving || !client}>{saving ? "保存中…" : "保存任务"}</Button></div>
       </form>
     </AppDialogContent>

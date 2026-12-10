@@ -38,8 +38,8 @@ test("TOML editing requires reauthentication, digest, inspect token and risk con
 test("advanced import is explicit and host preparation does not expose RPC", () => {
   assert.match(network, /advanced_template: false/);
   assert.match(network, /高级模板导入/);
-  assert.match(source, /不改 SSH／默认策略、不开放 RPC/);
-  assert.match(source, /systemd、自定义启动参数或未知挂载将拒绝/);
+  assert.match(source, /向已启用的 UFW／firewalld 添加监听规则/);
+  assert.match(source, /登记符合 ENB 受管布局的 Docker 实例/);
   assert.match(source, /needs_recovery/);
   assert.match(source, /kind === "recover"/);
 });
