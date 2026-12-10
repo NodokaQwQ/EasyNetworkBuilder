@@ -1,5 +1,9 @@
 # ENB 版本目录
 
+## Head 0.2.23（2026-12-10）
+
+新增规则管理、基础配置与匹配规则表单、在线和自定义规则集，以及 Shadowrocket 用户节点 / 配置订阅和二维码。同步控制台文案与公共主题 1.2.2。升级路径为 **Head 0.2.22 → 0.2.23**，配套 Node 为 0.2.1。镜像身份、原生附件及升级回滚验证见 [0.2.23.md](0.2.23.md)。
+
 ## Head 0.2.22（2026-12-10）
 
 仅发布 Head，Node 保持 0.2.1。新增远程工作台入口、宿主机 Nginx APT 安装、反向代理/TLS 与配置同步和编辑；原生安装附件随 [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.2.22) 发布。仅开放 **Head 0.2.21 → 0.2.22**，镜像与验证边界见 [0.2.22.md](0.2.22.md)。
@@ -56,7 +60,7 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 ## 文件与发现
 
-- 当前版本为 Head `0.2.22` / Node `0.2.1`。面板从 stable 清单读取适用版本，历史镜像身份与升级路径见对应版本说明。
+- 当前版本为 Head `0.2.23` / Node `0.2.1`。面板从 stable 清单读取适用版本，历史镜像身份与升级路径见对应版本说明。
 
 - `versions.json`：下一次构建的 Head/Node 版本，各自递增。
 - `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，最新版本优先。
