@@ -94,7 +94,7 @@ export default function NginxProxyManager({ hostID, refresh, disabled, onAction 
     <Paper component="section" aria-label="反向代理" variant="outlined" sx={{ borderRadius: "16px", p: { xs: 2, md: 3 } }}>
       <Stack spacing={2}>
         <Typography variant="h6">反向代理</Typography>
-        <Typography variant="body2" color="text.secondary">按域名把流量转发到上游服务。这里只管理由 ENB 创建的站点。</Typography>
+        <Typography variant="body2" color="text.secondary">按域名配置反向代理。此处列出 ENB 创建的站点；已有站点请在「同步现有配置」中查看和编辑。</Typography>
         {loading && <LinearProgress />}
         {error && <Alert severity="error">{error}</Alert>}
         {sites.map(row => (
@@ -108,7 +108,7 @@ export default function NginxProxyManager({ hostID, refresh, disabled, onAction 
             <Button disabled={locked} size="small" color="error" onClick={() => onAction({ action: "proxy-remove", profile_id: hostID, site: row })}>删除</Button>
           </Stack>
         ))}
-        {!loading && !sites.length && !error && <Typography variant="body2" color="text.secondary">还没有由 ENB 管理的站点。</Typography>}
+        {!loading && !sites.length && !error && <Typography variant="body2" color="text.secondary">暂无 ENB 创建的站点，填写下方表单添加。</Typography>}
         {disabled && !loading && <Typography variant="body2" color="text.secondary">需要运行中的 nginx.service 和 root SSH 或 sudo 权限才能应用配置。</Typography>}
         <Stack component="form" spacing={2} onSubmit={event => { event.preventDefault(); if (!locked) void prepare(false); }}>
           <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>

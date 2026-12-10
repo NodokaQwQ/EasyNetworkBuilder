@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
+import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 
 const RefreshIcon = materialSymbol("Refresh");
 const ArrowUpwardIcon = materialSymbol("ArrowUpward");
@@ -58,18 +59,18 @@ export default function NodeUpgrade({ peerID, enabled, busy, submit }: {
           <Button size="small" variant="outlined" startIcon={<RefreshIcon />} disabled={busy || blocked} onClick={() => setCheckGeneration(value => value + 1)}>立即检查 Node 更新</Button>
         </Stack>
         <Alert severity="warning">升级会重启 Node 和代理内核，现有连接会断开。若需回滚，系统会尝试恢复旧镜像与停机快照，升级期间的本地新增数据可能丢失。</Alert>
-        <Alert severity="info">此处升级通过 SSH 管理的 ~/enb/node。先启用“受管 Node Docker”权限并验证身份，再点击“立即检查 Node 更新”，从兼容版本中选择目标。</Alert>
+        {!enabled && <Alert severity="info">请先在「权限与宿主机管理」启用「受管 Node Docker 操作」并保存，再选择兼容版本升级。</Alert>}
         <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: "var(--md-sys-color-surface-container-low)", border: "1px solid", borderColor: "divider" }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            <Typography variant="body2" color="text.secondary">当前 Agent：</Typography>
+            <Typography variant="body2" color="text.secondary">当前 Node：</Typography>
             <Chip size="small" variant="outlined" className="enb-mono" label={current} />
-            {checkedAt && <Typography variant="caption" color="text.secondary" sx={{ ml: { sm: "auto" } }}>上次检查：<span className="enb-mono">{new Date(checkedAt).toLocaleString()}</span>（自动检查缓存30分钟）</Typography>}
+            {checkedAt && <Typography variant="caption" color="text.secondary" sx={{ ml: { sm: "auto" } }}>上次检查：<span className="enb-mono">{new Date(checkedAt).toLocaleString()}</span></Typography>}
           </Stack>
         </Box>
         {error && <Alert severity="error">{error}</Alert>}
         {!error && checkedAt && releases.length === 0 && <Alert severity="info">当前没有已发布的兼容 Node 更新。</Alert>}
         {!supported && checkedAt && <Alert severity="info">请先关联并启动受管 Node，保存设备的 SSH 凭据。</Alert>}
-        {job && <Alert severity={job.status === "succeeded" ? "success" : job.status === "running" ? "info" : "warning"}>任务 <span className="enb-mono">{job.id}</span>：{job.status} / {job.stage} {job.status !== "succeeded" && job.error}</Alert>}
+        {job && <Alert severity={job.status === "succeeded" ? "success" : job.status === "running" ? "info" : "warning"}>{taskStatusLabel(job.status)} · {taskStageLabel(job.stage)}{job.status !== "succeeded" && job.error && ` · ${job.error}`}<details><summary>任务详情</summary><span className="enb-mono">{job.id} · {job.status} / {job.stage}</span></details></Alert>}
         <TextField select size="small" fullWidth label="目标版本" value={selected} disabled={busy || blocked} onChange={event => { setSelected(event.target.value); setConfirmedImage(""); }}>
           {releases.map(release => <MenuItem key={release.image} value={release.image} className="enb-mono">{release.version} · {release.platform}</MenuItem>)}
         </TextField>

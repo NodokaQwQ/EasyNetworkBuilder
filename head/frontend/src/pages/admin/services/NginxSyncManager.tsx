@@ -90,7 +90,7 @@ export default function NginxSyncManager({ hostID, busy, canSync, canApply, onCo
           <Typography variant="h6">同步现有配置</Typography>
           <Button variant="outlined" disabled={locked} onClick={() => void sync()}>立即同步</Button>
         </Stack>
-        <Typography variant="body2" color="text.secondary">来源：所选服务器的 nginx -T（磁盘上的可加载配置）。同步不会重载 Nginx。</Typography>
+        <Typography variant="body2" color="text.secondary">通过 nginx -T 读取所选服务器磁盘上的配置，更新文件与站点清单。编辑后点击「校验并应用」生效。</Typography>
         {reading && <LinearProgress />}
         {error && <Alert severity="error">{error}</Alert>}
         {listError && <Alert severity="warning">无法读取最新同步状态：{listError}</Alert>}
@@ -102,7 +102,7 @@ export default function NginxSyncManager({ hostID, busy, canSync, canApply, onCo
             if (result.sync) setState(result.sync);
             if (!result.error) setMinutes(undefined);
           })}>保存间隔</Button>
-          <Typography variant="caption" color="text.secondary">0 表示关闭；由 Head 在后台同步。</Typography>
+          <Typography variant="caption" color="text.secondary">1–1440 分钟，0 表示关闭。请先完成一次手动同步。</Typography>
         </Stack>
         {!https && <Typography variant="caption" color="text.secondary">配置源码可能含凭据，请通过 HTTPS 控制台读取或编辑源码。</Typography>}
         {!state?.synced_at && <Typography variant="body2" color="text.secondary">点击「立即同步」读取宿主机配置。</Typography>}

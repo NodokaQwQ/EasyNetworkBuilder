@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import type { Container } from "./types";
+import { containerActionLabel, containerStateLabel } from "@/utils/operationLabels";
 
 const RefreshIcon = materialSymbol("Refresh");
 const DeleteIcon = materialSymbol("Delete");
@@ -45,6 +46,8 @@ export default function ContainerManager({
   const [error, setError] = useState(""); const [output, setOutput] = useState(""); const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ action: string; payload: Record<string, unknown> }>();
   const [name, setName] = useState(""); const [directory, setDirectory] = useState("/srv/my-app");
+  const [resourceAction, setResourceAction] = useState("image-pull");
+  const [resourcesLoaded, setResourcesLoaded] = useState(false);
   const [yaml, setYAML] = useState("services:\n  app:\n    image: nginx:alpine\n    ports:\n      - '8080:80'\n    restart: unless-stopped\n");
   const [target, setTarget] = useState(""); const [command, setCommand] = useState('["sh", "-c", "id"]');
 
@@ -53,7 +56,7 @@ export default function ContainerManager({
     try {
       const data = await operate(action, payload, confirmed);
       setOutput(JSON.stringify(data, (key, value) => key === "warning" || key === "warnings" ? undefined : value, 2));
-      if (action === "resources") setResources(data as Record<string, unknown>);
+      if (action === "resources") { setResources(data as Record<string, unknown>); setResourcesLoaded(true); }
       if (action === "inventory") setInventory(data as Container[]);
       if (confirmed) { setInventory(await operate("inventory") as Container[]); await refresh(); }
       return true;
@@ -89,7 +92,7 @@ export default function ContainerManager({
                 <Stack spacing={1.25}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                     <Typography className="enb-mono" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{c.name}</Typography>
-                    <Chip size="small" color={c.state === "running" ? "success" : "default"} label={c.state} />
+                    <Chip size="small" color={c.state === "running" ? "success" : "default"} label={containerStateLabel(c.state)} />
                     {c.protected && <Chip size="small" color="warning" label={`受保护：${c.protected}`} />}
                   </Stack>
                   <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
@@ -115,13 +118,16 @@ export default function ContainerManager({
                     读取镜像、网络和数据卷
                   </Button>
                 </Stack>
-                <TextField size="small" fullWidth label="镜像引用 / 新网络名 / 新卷名" value={name} onChange={e => setName(e.target.value)} sx={monoFieldSx} />
+                <TextField select size="small" label="资源操作" value={resourceAction} onChange={e => { setResourceAction(e.target.value); setName(""); }}>
+                  <MenuItem value="image-pull">拉取镜像</MenuItem><MenuItem value="network-create">创建 bridge 网络</MenuItem><MenuItem value="volume-create">创建本地卷</MenuItem>
+                </TextField>
+                <TextField size="small" fullWidth label={resourceAction === "image-pull" ? "镜像地址" : resourceAction === "network-create" ? "网络名称" : "数据卷名称"} placeholder={resourceAction === "image-pull" ? "nginx:alpine" : "my-app"} value={name} onChange={e => setName(e.target.value)} sx={monoFieldSx} />
                 <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
                   {([
                     ["image-pull", "拉取镜像", DownloadIcon],
                     ["network-create", "创建 bridge 网络", AddIcon],
                     ["volume-create", "创建本地卷", AddIcon],
-                  ] as const).map(([action, label, Icon]) => (
+                  ] as const).filter(([action]) => action === resourceAction).map(([action, label, Icon]) => (
                     <Button key={action} size="small" variant="outlined" startIcon={<Icon />} disabled={blocked || !name} onClick={() => confirm(action, { name })}>
                       {label}
                     </Button>
@@ -161,7 +167,7 @@ export default function ContainerManager({
                         })}
                       </Stack>
                     ) : (
-                      <Typography variant="caption" color="text.secondary">尚未读取或当前无条目。</Typography>
+                      <Typography variant="caption" color="text.secondary">{resourcesLoaded ? `暂无${meta.title}。` : "点击「读取镜像、网络和数据卷」查看资源。"}</Typography>
                     )}
                   </Paper>
                 );
@@ -220,7 +226,7 @@ export default function ContainerManager({
               {error && <Alert severity="error">{error}</Alert>}
               <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
                 <Typography className="enb-mono" variant="body2" sx={{ overflowWrap: "anywhere" }}>
-                  {pending?.action} · {String(pending?.payload.id || pending?.payload.name || directory)}
+                  {pending && containerActionLabel(pending.action)} · {String(pending?.payload.id || pending?.payload.name || directory)}
                 </Typography>
               </Box>
             </Stack>

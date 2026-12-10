@@ -18,7 +18,7 @@ test("Node upgrade confirms exact image and disruptive snapshot recovery", () =>
   assert.match(ui, /confirmedImage !== target.image/);
   assert.match(ui, /现有连接会断开/);
   assert.match(ui, /本地新增数据可能丢失/);
-  assert.match(ui, /SSH 管理的 ~\/enb\/node/);
+  assert.match(ui, /受管 Node Docker 操作/);
   assert.match(ui, /admin:virtualnet.node.releases/);
   assert.match(ui, /admin:virtualnet.jobs/);
   assert.match(ui, /rollback_failed/);

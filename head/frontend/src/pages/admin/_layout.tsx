@@ -100,7 +100,7 @@ const AdminAuthenticatedContent = () => {
   return (
     <>
       <Dialog open={open} maxWidth="md" fullWidth>
-        <DialogTitle>法律声明与合规指引</DialogTitle>
+        <DialogTitle>ENB 使用与许可说明</DialogTitle>
         <DialogContent>
           <Box sx={{ maxHeight: "70vh", overflowY: "auto" }}>
             <pre className="text-wrap">{Eula}</pre>
@@ -115,7 +115,7 @@ const AdminAuthenticatedContent = () => {
             disabled={accepting}
             onClick={() => void acceptEula()}
           >
-            我已详细阅读并接受
+            我已阅读并接受
           </Button>
         </DialogActions>
       </Dialog>

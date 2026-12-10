@@ -14,15 +14,15 @@ test("multi-protocol entry points and optional host listener ports are visible a
   assert.match(source, /0 关闭/);
   assert.match(source, /check\.listeners\?\.join/);
   const advanced = readFileSync(new URL("../src/pages/admin/EasyTierAdvanced.tsx", import.meta.url), "utf8");
-  assert.match(advanced, /ipv6_public_addr_auto（true \/ false）/);
+  assert.match(advanced, /模板用于后续新部署/);
   assert.match(advanced, /监听协议和端口须在服务器表单配置/);
-  assert.match(advanced, /显式监听计划/);
+  assert.match(advanced, /允许放行上述 EasyTier 监听计划端口/);
 });
 
 test("single EasyTier manager preserves legacy peer management and separates Node deployment", () => {
   assert.match(page, /<EasyTierNetwork onChanged=\{refresh\}/);
   assert.match(page, /admin:virtualnet\.deploy/);
-  assert.match(source, /仅管理一个网络/);
+  assert.match(source, /每个 Head 管理一个 EasyTier 网络/);
   assert.match(source, /admin:virtualnet\.network\.deploy/);
   assert.match(source, /admin:virtualnet\.network\.link/);
   assert.doesNotMatch(source, /call\("admin:virtualnet\.deploy/);
@@ -41,8 +41,8 @@ test("network imports do not display saved secrets and retain singleton identity
   assert.match(source, /secret: "", read_only:/);
   assert.match(source, /revision: network\.revision/);
   assert.match(source, /disabled=\{!!network\?\.name\}/);
-  assert.match(source, /ACL、路由、安全模式等高级配置将拒绝导入/);
-  assert.match(source, /网络身份与地址范围保存后不可替换/);
+  assert.match(source, /包含 ACL、路由或安全模式时，请勾选高级模板导入/);
+  assert.match(source, /网络身份与地址范围保存后固定/);
 });
 
 test("deployment needs preflight, one-time confirmation and administrator reauthentication", () => {
