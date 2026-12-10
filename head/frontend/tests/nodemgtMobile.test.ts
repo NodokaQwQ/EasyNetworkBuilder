@@ -38,7 +38,7 @@ test("node management mobile lists reuse the server-list card stack", () => {
 });
 
 test("inbound core column shows Xray instead of lowercase xray", () => {
-  assert.match(source, /function displayCore\(value: string\) \{\s*return value === "xray" \? "Xray" : value;/);
+  assert.match(source, /function displayCore\(value: string\) \{\s*return value === "xray" \? "Xray" :/);
   assert.match(source, /render: \(row\) => displayCore\(row\.core\)/);
   assert.match(source, /label: displayCore\(value\)/);
 });

@@ -11,6 +11,9 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import Accordion from "@mui/material/Accordion";
+import AccordionSummary from "@mui/material/AccordionSummary";
+import AccordionDetails from "@mui/material/AccordionDetails";
 import { toast } from "sonner";
 import {
   AdminListFiltersBar,
@@ -21,28 +24,29 @@ import {
 import { AdminMobileCardStack, AdminMobileListCard } from "@/components/admin/AdminMobileListCard";
 import SettingsSheetDialog, { SettingsSheetActions } from "@/components/admin/SettingsSheetDialog";
 import { SettingsAlert, settingsFieldSx } from "@/components/admin/SettingsChrome";
-import { Copy, Download, Eye, LinkIcon, Pencil, Plus, Trash, Upload } from "@/components/admin/muiIcons";
+import { ArrowDown, Copy, Download, Eye, LinkIcon, Pencil, Plus, Trash, Upload } from "@/components/admin/muiIcons";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { nodemgtErrorMessage, nodemgtWarningMessage } from "./inboundToOutbound";
 import { emptyNodemgtTemplates, hasNodemgtTemplates, type NodemgtTemplateList } from "./prefetch";
-import { TEMPLATE_CLIENTS } from "./subscriptionClients";
+import { TEMPLATE_CLIENTS, templateKindForClient as kindOf, subscriptionTargetURL } from "./subscriptionClients";
 import { materialSymbol } from "@/theme/MaterialSymbol";
+import RuleConfigEditor from "./RuleConfigEditor";
+import { useRuleMessages } from "./ruleMessages";
 
 const StarOutline = materialSymbol("StarBorder");
 const Star = materialSymbol("Star");
 
 type Template = { id: string; name: string; kind: string; content: string; revision?: number };
-type Row = { id: string; name?: string; username?: string; user_id?: string };
+type Row = { id: string; name?: string; username?: string; user_id?: string; url?: string; path?: string };
 type TemplateList = NodemgtTemplateList;
 type Preview = { body: string; warnings: string[] };
 
-const kinds = ["clash", "surge", "loon", "sing-box"];
-const kindOf = (client: string) => ["mihomo", "clash", "stash"].includes(client) ? "clash" : client === "surge-mac" ? "surge" : client;
-const kindLabel = (kind: string) => ({ clash: "Clash", loon: "Loon", surge: "Surge", "sing-box": "sing-box" })[kind] || kind;
-const extension = (kind: string) => ({ clash: "yaml", loon: "lcf", surge: "conf", "sing-box": "json" })[kind] || "txt";
+const allKinds = ["clash", "surge", "loon", "sing-box", "shadowrocket"];
+const kindLabel = (kind: string) => ({ clash: "Mihomo / Clash", loon: "Loon", surge: "Surge", "sing-box": "sing-box", shadowrocket: "Shadowrocket" })[kind] || kind;
+const extension = (kind: string) => ({ clash: "yaml", loon: "lcf", surge: "conf", "sing-box": "json", shadowrocket: "conf" })[kind] || "txt";
 const rowLabel = (row: Row) => row.name || row.username || row.user_id || row.id;
-const clientLabel = (client: string) => ({ mihomo: "Mihomo / Clash Meta", clash: "Clash", stash: "Stash", loon: "Loon", surge: "Surge iOS", "surge-mac": "Surge macOS", "sing-box": "sing-box" })[client] || client;
+const clientLabel = (client: string) => ({ mihomo: "Mihomo / Clash Meta", clash: "Clash", stash: "Stash", loon: "Loon", surge: "Surge iOS", "surge-mac": "Surge macOS", "sing-box": "sing-box", "shadowrocket-config": "Shadowrocket .conf" })[client] || client;
 const draftKey = (value: Template) => JSON.stringify([value.name, value.kind, value.content]);
 const codeSx = {
   m: 0,
@@ -96,13 +100,17 @@ export default function SubscriptionTemplates({
   plans,
   initial,
   onChange,
+  allowedKinds = allKinds,
 }: {
   subs: Row[];
   plans: Row[];
   initial?: TemplateList;
   onChange?: (next: TemplateList) => void;
+  allowedKinds?: string[];
 }) {
+  const kinds = allowedKinds;
   const { t } = useTranslation();
+  const ruleTr = useRuleMessages();
   const { call } = useRPC2Call();
   const [data, setData] = useState<TemplateList>(() => initial ?? emptyNodemgtTemplates());
   const [filter, setFilter] = useState("all");
@@ -124,6 +132,10 @@ export default function SubscriptionTemplates({
   const [subscriptionID, setSubscriptionID] = useState("");
   const [previewClient, setPreviewClient] = useState("mihomo");
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [editorMode, setEditorMode] = useState<"form" | "source">("form");
+  const [formPending, setFormPending] = useState(false);
+  const [formWorking, setFormWorking] = useState(false);
+  const formSupported = draft.kind === "clash" || draft.kind === "shadowrocket";
 
   const applyList = useCallback((next: TemplateList) => {
     setData(next);
@@ -166,13 +178,15 @@ export default function SubscriptionTemplates({
   };
   const openTemplate = (value: Template, mode: "edit" | "preview", copy = false) => {
     const next = { ...value, id: copy ? "" : value.id };
-    const target = value.kind === "clash" ? "mihomo" : value.kind;
+    const target = value.kind === "clash" ? "mihomo" : value.kind === "shadowrocket" ? "shadowrocket-config" : value.kind;
     const subID = subs.some((row) => row.id === subscriptionID) ? subscriptionID : subs[0]?.id || "";
     setDraft(next);
     setDraftBaseline(draftKey(next));
     setPreviewClient(target);
     setSubscriptionID(subID);
     setPreview(null);
+    setFormPending(false);
+    setEditorMode(value.kind === "clash" || value.kind === "shadowrocket" ? "form" : "source");
     setError("");
     setDialog(mode);
     if (mode === "preview" && subID) void run(() => fetchPreview(next, subID, target));
@@ -191,7 +205,12 @@ export default function SubscriptionTemplates({
     }
     void run(async () => {
       const ext = file.name.split(".").pop()?.toLowerCase();
-      const kind = ext === "lcf" ? "loon" : ext === "conf" ? "surge" : ext === "json" ? "sing-box" : "clash";
+      const kind = ext === "conf" && ((dialog === "create" ? createKind === "shadowrocket" : filter === "shadowrocket") || !kinds.includes("surge"))
+        ? "shadowrocket" : ext === "lcf" ? "loon" : ext === "conf" ? "surge" : ext === "json" ? "sing-box" : "clash";
+      if (!kinds.includes(kind)) {
+        setError(t("nodemgt.rules_choose_kind"));
+        return;
+      }
       openTemplate({ id: "", name: file.name, kind, content: await file.text() }, "edit");
     });
   };
@@ -235,17 +254,18 @@ export default function SubscriptionTemplates({
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return data.templates.filter((row) => {
+      if (!kinds.includes(row.kind)) return false;
       if (filter !== "all" && row.kind !== filter) return false;
       if (query && !row.name.toLowerCase().includes(query)) return false;
       return true;
     });
-  }, [data.templates, filter, search]);
+  }, [data.templates, filter, search, kinds]);
   const confirmDiscard = (action: () => void) => {
-    if (dialog === "edit" && draftKey(draft) !== draftBaseline) setDiscardAction(() => action);
+    if (dialog === "edit" && (formPending || draftKey(draft) !== draftBaseline)) setDiscardAction(() => action);
     else action();
   };
   const closeDialog = () => {
-    if (!busy) confirmDiscard(() => {
+    if (!busy && !formWorking) confirmDiscard(() => {
       setDialog(null);
       setError("");
       setPreview(null);
@@ -330,8 +350,17 @@ export default function SubscriptionTemplates({
     <Stack spacing={1.5} sx={{ minWidth: 0 }}>
       <Typography sx={{ fontWeight: 600, fontSize: 13.5 }}>{t("nodemgt.tpl_preview_result")}</Typography>
       {previewControls}
+      {draft.kind === "shadowrocket" ? <Typography color="text.secondary" sx={{ fontSize: 13 }}>{t("nodemgt.rules_shadowrocket_help")}</Typography> : null}
+      {draft.kind === "shadowrocket" && subscriptionID ? <TextField
+        label={t("nodemgt.rules_config_url")}
+        value={subscriptionTargetURL(subs.find((row) => row.id === subscriptionID)?.url || subs.find((row) => row.id === subscriptionID)?.path || "", "shadowrocket-config")}
+        helperText={t("nodemgt.rules_config_url_help")}
+        slotProps={{ input: { readOnly: true } }}
+        onFocus={(event) => event.target.select()}
+        fullWidth
+      /> : null}
       <Box>
-        <Button variant="outlined" disabled={busy || !subscriptionID || !draft.content} onClick={() => void run(() => fetchPreview(draft, subscriptionID, previewClient))}>
+        <Button variant="outlined" disabled={busy || formWorking || formPending || !subscriptionID || !draft.content} onClick={() => void run(() => fetchPreview(draft, subscriptionID, previewClient))}>
           {t(preview ? "nodemgt.tpl_refresh_preview" : "nodemgt.tpl_generate_preview")}
         </Button>
       </Box>
@@ -361,7 +390,7 @@ export default function SubscriptionTemplates({
                 {t("nodemgt.tpl_upload")}
                 <input hidden type="file" accept=".yaml,.yml,.lcf,.conf,.json" onChange={importFile} />
               </Button>
-              <Button variant="contained" disabled={busy || loading || !data.builtins.length} startIcon={<Plus size={16} />} onClick={() => startCreate(filter === "all" ? "clash" : filter)}>
+              <Button variant="contained" disabled={busy || loading || !data.builtins.length} startIcon={<Plus size={16} />} onClick={() => startCreate(filter === "all" ? kinds[0] : filter)}>
                 {t("nodemgt.tpl_new")}
               </Button>
             </Stack>
@@ -488,13 +517,13 @@ export default function SubscriptionTemplates({
       <SettingsSheetDialog
         open={dialog === "edit" || dialog === "preview"}
         onClose={closeDialog}
-        disableClose={busy}
+        disableClose={busy || formWorking}
         maxWidth={1240}
         title={dialog === "preview" ? `${t("nodemgt.tpl_preview")} · ${draft.name}` : draft.id ? `${t("nodemgt.edit")} · ${draft.name}` : t("nodemgt.tpl_new")}
         headerAction={dialog === "edit" ? (
           <Stack direction="row" spacing={0.5}>
-            <IconButton size="small" aria-label={t("nodemgt.tpl_download")} disabled={!draft.content || busy} onClick={() => download(draft.content, filename(draft))}><Download size={18} /></IconButton>
-            <IconButton size="small" aria-label={t("nodemgt.tpl_copy")} disabled={!draft.id || busy} onClick={() => updateDraft({ ...draft, id: "", name: t("nodemgt.tpl_copy_name", { name: draft.name }) })}><Copy size={18} /></IconButton>
+            <IconButton size="small" aria-label={t("nodemgt.tpl_download")} disabled={!draft.content || busy || formWorking || formPending} onClick={() => download(draft.content, filename(draft))}><Download size={18} /></IconButton>
+            <IconButton size="small" aria-label={t("nodemgt.tpl_copy")} disabled={!draft.id || busy || formWorking || formPending} onClick={() => updateDraft({ ...draft, id: "", name: t("nodemgt.tpl_copy_name", { name: draft.name }) })}><Copy size={18} /></IconButton>
           </Stack>
         ) : undefined}
         actions={
@@ -512,7 +541,7 @@ export default function SubscriptionTemplates({
                 toast.success(t("nodemgt.saved"));
               })}
             confirmLabel={dialog === "preview" ? t("nodemgt.tpl_download_config") : t("nodemgt.tpl_save_template")}
-            confirmDisabled={dialog === "preview" ? !preview || busy : busy || !draft.name.trim() || !draft.content.trim()}
+            confirmDisabled={dialog === "preview" ? !preview || busy : busy || formWorking || formPending || !draft.name.trim() || !draft.content.trim()}
           />
         }
       >
@@ -520,15 +549,27 @@ export default function SubscriptionTemplates({
         {dialog === "edit" ? (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" } }}>
             <TextField size="small" label={t("nodemgt.tpl_name")} placeholder={t("nodemgt.tpl_name_hint")} value={draft.name} disabled={busy} fullWidth sx={settingsFieldSx} onChange={(e) => updateDraft({ ...draft, name: e.target.value })} />
-            <Typography color="text.secondary" sx={{ fontSize: 13, flexShrink: 0 }}>{kindLabel(draft.kind)}</Typography>
+            {draft.id ? <Typography color="text.secondary" sx={{ fontSize: 13, flexShrink: 0 }}>{kindLabel(draft.kind)}</Typography> : (
+              <TextField select size="small" label={t("nodemgt.tpl_kind")} value={draft.kind} disabled={busy || formWorking || formPending} sx={{ ...settingsFieldSx, minWidth: 200 }} onChange={(event) => {
+                const kind = event.target.value;
+                updateDraft({ ...draft, kind });
+                setPreviewClient(kind === "clash" ? "mihomo" : kind === "shadowrocket" ? "shadowrocket-config" : kind);
+              }}>
+                {kinds.map((kind) => <MenuItem key={kind} value={kind}>{kindLabel(kind)}</MenuItem>)}
+              </TextField>
+            )}
           </Stack>
         ) : (
           <Typography color="text.secondary" sx={{ fontSize: 13 }}>{t("nodemgt.tpl_compare_help")}</Typography>
         )}
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: 2.5, pb: 1 }}>
+        {dialog === "edit" && formSupported && <Stack direction="row" spacing={1}>
+          <Button variant={editorMode === "form" ? "contained" : "outlined"} disabled={busy || formWorking || formPending} onClick={() => setEditorMode("form")}>{ruleTr.form}</Button>
+          <Button variant={editorMode === "source" ? "contained" : "outlined"} disabled={busy || formWorking || formPending} onClick={() => setEditorMode("source")}>{ruleTr.source}</Button>
+        </Stack>}
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: dialog === "edit" && formSupported && editorMode === "form" ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" }, gap: 2.5, pb: 1 }}>
           <Stack spacing={1.5} sx={{ minWidth: 0 }}>
             <Typography sx={{ fontWeight: 600, fontSize: 13.5 }}>{t("nodemgt.tpl_content")}</Typography>
-            {dialog === "edit" ? (
+            {dialog === "edit" && formSupported && editorMode === "form" ? <RuleConfigEditor kind={draft.kind} content={draft.content} disabled={busy} onChange={content => updateDraft({ ...draft, content })} onPendingChange={setFormPending} onWorkingChange={setFormWorking} /> : dialog === "edit" ? (
               <TextField
                 multiline
                 minRows={15}
@@ -544,7 +585,7 @@ export default function SubscriptionTemplates({
             )}
             {draft.kind === "sing-box" ? <Typography color="text.secondary" sx={{ fontSize: 12 }}>{t("nodemgt.tpl_marker_help")}</Typography> : null}
           </Stack>
-          {previewResult}
+          {dialog === "edit" && formSupported && editorMode === "form" ? <Accordion disableGutters elevation={0} sx={{ border: "1px solid", borderColor: "divider", borderRadius: "12px", "&:before": { display: "none" } }}><AccordionSummary expandIcon={<ArrowDown size={16} />}>{t("nodemgt.tpl_preview_result")}</AccordionSummary><AccordionDetails>{previewResult}</AccordionDetails></Accordion> : previewResult}
         </Box>
       </SettingsSheetDialog>
 

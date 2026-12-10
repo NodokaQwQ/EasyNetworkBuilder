@@ -53,12 +53,23 @@ const singBoxDefault = `{
   "route": {"final": "PROXY"}
 }`
 
+const shadowrocketDefault = `[General]
+dns-server = system
+
+[Rule]
+IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+FINAL,PROXY
+`
+
 func BuiltinTemplates() []models.SubscriptionTemplate {
 	return []models.SubscriptionTemplate{
 		{ID: "builtin-clash", Name: "Mihomo / Clash", Kind: "clash", Content: clashDefault, Revision: 1},
 		{ID: "builtin-loon", Name: "Loon", Kind: "loon", Content: loonDefault, Revision: 1},
 		{ID: "builtin-surge", Name: "Surge", Kind: "surge", Content: surgeDefault, Revision: 1},
 		{ID: "builtin-sing-box", Name: "sing-box", Kind: "sing-box", Content: singBoxDefault, Revision: 1},
+		{ID: "builtin-shadowrocket", Name: "Shadowrocket", Kind: "shadowrocket", Content: shadowrocketDefault, Revision: 1},
 	}
 }
 

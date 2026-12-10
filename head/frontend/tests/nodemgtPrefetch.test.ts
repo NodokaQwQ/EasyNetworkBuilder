@@ -26,6 +26,17 @@ test("hovering forwarding prefetches chain list as the primary payload", () => {
   assert.equal(api.nodemgtPrimaryMethods("chains")[0], "admin:nodemgt.chain.list");
 });
 
+test("rule management routes prioritize the shared template, subscription and plan data", () => {
+  const { api } = loadPrefetch("ok");
+  for (const prefix of ["nodemgt", "plus", "nodes"]) {
+    assert.equal(api.nodemgtTabFromAdminPath(`/admin/${prefix}/rules`), "rules");
+  }
+  const methods = api.nodemgtPrimaryMethods("rules");
+  assert.ok(methods.includes("admin:nodemgt.template.list"));
+  assert.ok(methods.includes("admin:nodemgt.subscription.list"));
+  assert.ok(methods.includes("admin:nodemgt.plan.list"));
+});
+
 test("prefetch does not cache a failed RPC batch as a fresh snapshot", () => {
   assert.match(prefetchSource, /errors\.set\(request\.method, error\)/);
   assert.match(prefetchSource, /remember\(rest\.length === 0 && errors\.size === 0\)/);

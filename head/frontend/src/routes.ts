@@ -53,6 +53,7 @@ const NODEMGT_ADMIN_SEGMENTS = [
   "certificates",
   "certs",
   "subscriptions",
+  "rules",
   "templates",
   "audit",
   "diag",

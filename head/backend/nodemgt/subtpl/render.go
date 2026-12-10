@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/MMWOrg/mmwX-plugins/proxyparser"
 	"github.com/MMWOrg/mmwX-plugins/proxyparser/substore"
@@ -174,6 +175,14 @@ func Prepare(kind, content string) (string, error) {
 		return "", fmt.Errorf("template must be between 1 byte and 1 MiB")
 	}
 	switch kind {
+	case "shadowrocket":
+		// This is a separately maintained configuration file, not a node template.
+		// Preserve its sections and comments; never run scripts or fetch remote rules.
+		if !utf8.ValidString(content) || strings.ContainsRune(content, '\x00') ||
+			!hasSection(strings.TrimPrefix(content, "\ufeff"), "General") || !hasSection(content, "Rule") {
+			return "", fmt.Errorf("Shadowrocket configuration requires UTF-8 text with [General] and [Rule]")
+		}
+		return content, nil
 	case "clash":
 		var root map[string]any
 		if err := yaml.Unmarshal([]byte(content), &root); err != nil {
@@ -285,6 +294,13 @@ func Render(client string, tpl models.SubscriptionTemplate, nodes []sub.Node, ex
 	prepared, err := Prepare(tpl.Kind, tpl.Content)
 	if err != nil {
 		return doc, err
+	}
+	if tpl.Kind == "shadowrocket" {
+		if client != "shadowrocket-config" {
+			return doc, fmt.Errorf("template kind does not match client")
+		}
+		doc.Body, doc.ContentType = prepared, "text/plain; charset=utf-8"
+		return doc, nil
 	}
 	proxies, sources, warnings := proxiesWithNodes(nodes, extra)
 	doc.Warnings = append(doc.Warnings, warnings...)

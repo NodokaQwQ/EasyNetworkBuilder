@@ -26,6 +26,8 @@ func NormalizeClient(raw string) (string, error) {
 		return "stash", nil
 	case "sing-box", "singbox":
 		return "sing-box", nil
+	case "shadowrocket-config":
+		return "shadowrocket-config", nil
 	case "xray", "v2ray", "v2rayn", "base64", "shadowrocket":
 		return "v2ray", nil
 	}

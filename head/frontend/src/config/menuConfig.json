@@ -88,6 +88,11 @@
           "icon": "FileText"
         },
         {
+          "labelKey": "nodemgt.tab_rules",
+          "path": "/admin/nodemgt/rules",
+          "icon": "FileText"
+        },
+        {
           "labelKey": "nodemgt.tab_certs",
           "path": "/admin/nodemgt/certificates",
           "icon": "Globe"

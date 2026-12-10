@@ -107,6 +107,7 @@ const NODEMGT_PATH_TAB: Record<string, string> = {
   "/certs": "certs",
   "/subscriptions": "subscriptions",
   "/templates": "templates",
+  "/rules": "rules",
   "/diag": "overview",
 };
 
@@ -138,6 +139,7 @@ export function nodemgtPrimaryMethods(tab: string): string[] {
       return ["admin:nodemgt.cert.list", "admin:nodemgt.root_cert.list", "admin:nodemgt.settings.get"];
     case "subscriptions":
     case "templates":
+    case "rules":
       return [
         "admin:nodemgt.settings.get",
         "admin:nodemgt.subscription.list",

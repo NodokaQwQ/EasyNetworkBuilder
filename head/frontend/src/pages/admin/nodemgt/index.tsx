@@ -113,6 +113,7 @@ import { visibleChipCountFromRects } from "./overflowChips";
 import { previewCopyText, SubPreviewBody, type SubPreview } from "./subPreview";
 import { parsePreviewLinks, TEMPLATE_CLIENTS, subscriptionTargetURL } from "./subscriptionClients";
 import SubscriptionTemplates from "./subscriptionTemplates";
+import RuleManagement from "./RuleManagement";
 import CoreManager from "./CoreManager";
 
 type TabKey =
@@ -124,7 +125,8 @@ type TabKey =
   | "users"
   | "plans"
   | "certs"
-  | "subscriptions";
+  | "subscriptions"
+  | "rules";
 
 type SheetKind = "inbound" | "user" | "plan" | "cert" | "subscription" | "outbound" | "route" | "chain" | "node";
 type FormMap = Record<string, string>;
@@ -147,6 +149,7 @@ const NODE_TABS: Record<string, TabKey> = {
   "/certs": "certs",
   "/subscriptions": "subscriptions",
   "/templates": "subscriptions",
+  "/rules": "rules",
   "/diag": "overview",
 };
 
@@ -172,7 +175,7 @@ function inboundStacksForNode(node?: { ipv4?: string; ipv6?: string } | null) {
 const DIAL_STACKS = ["dual", "ipv4", "ipv6", "prefer_ipv4", "prefer_ipv6"] as const;
 const FLOWS = ["", "xtls-rprx-vision", "xtls-rprx-vision-udp443"] as const;
 const CORES = ["xray", "sing-box"] as const;
-const SUB_FORMATS = ["xray", "clash", "sing-box", "base64", "mihomo", "loon", "surge", "surge-mac", "stash"] as const;
+const SUB_FORMATS = ["xray", "clash", "sing-box", "base64", "mihomo", "loon", "surge", "surge-mac", "stash", "shadowrocket"] as const;
 const FINGERPRINTS = ["edge", "chrome", "firefox", "safari", "ios", "qq", "random"] as const;
 const DEFAULT_FINGERPRINT = "edge";
 const DEFAULT_REALITY_DEST = "addons.mozilla.org:443";
@@ -415,7 +418,7 @@ function protocolsForCore(core: string, protocols: readonly string[], current = 
 }
 
 function displayCore(value: string) {
-  return value === "xray" ? "Xray" : value;
+  return value === "xray" ? "Xray" : value === "shadowrocket" ? "Shadowrocket" : value;
 }
 
 function bytesToGiB(bytes: number) {
@@ -3888,6 +3891,7 @@ export default function PlusAdminPage() {
         target,
         name,
         url: subscriptionTargetURL(str(data?.url) || subURL(row), target),
+        shadowrocketConfigURL: subscriptionTargetURL(str(data?.url) || subURL(row), "shadowrocket-config"),
         links: data?.client === "v2ray" ? parsePreviewLinks(str(data?.body)) : [],
         body: str(data?.body),
         client: str(data?.client),
@@ -3918,7 +3922,7 @@ export default function PlusAdminPage() {
   return (
     <div
       className="flex flex-col gap-4 p-0 md:p-4"
-      data-testid={tab === "subscriptions" && subPage === "templates" ? "nodemgt-templates-page" : "nodemgt-admin-page"}
+      data-testid={tab === "rules" ? "nodemgt-rules-page" : tab === "subscriptions" && subPage === "templates" ? "nodemgt-templates-page" : "nodemgt-admin-page"}
       data-admin-route-pending={loading && !cached ? "true" : undefined}
     >
       <AdminPageTitle
@@ -4221,7 +4225,10 @@ export default function PlusAdminPage() {
           <SubscriptionTemplates subs={nonRelaySubs} plans={plans} initial={templates} onChange={rememberTemplates} />
         </Box>
       ) : null}
-      {(tab === "subscriptions" && (subPage === "access" || subPage === "templates")) || (tab === "certs" && certPage === "issuer") ? null : (
+      {tab === "rules" && (hasNodemgtTemplates(templates) || !loading) ? (
+        <RuleManagement subs={nonRelaySubs} plans={plans} initial={templates} onChange={rememberTemplates} />
+      ) : null}
+      {tab === "rules" || (tab === "subscriptions" && (subPage === "access" || subPage === "templates")) || (tab === "certs" && certPage === "issuer") ? null : (
       <AdminListShell>
           <AdminListFiltersBar>
             <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: { xs: "wrap", md: "nowrap" }, alignItems: "center" }}>
@@ -5938,7 +5945,7 @@ export default function PlusAdminPage() {
             onChange={(event) => void previewSub(preview.subscriptionID || "", event.target.value === "default" ? "" : event.target.value)}
           >
             <MenuItem value="default">{t("nodemgt.tpl_default")}</MenuItem>
-            {[...TEMPLATE_CLIENTS, "v2ray"].map((value) => <MenuItem key={value} value={value}>{value}</MenuItem>)}
+            {[...TEMPLATE_CLIENTS, "shadowrocket", "v2ray"].map((value) => <MenuItem key={value} value={value}>{value === "shadowrocket-config" ? t("nodemgt.rules_config_url") : value === "shadowrocket" ? "Shadowrocket" : value}</MenuItem>)}
           </TextField>
           <SubPreviewBody preview={preview} />
         </Stack> : null}

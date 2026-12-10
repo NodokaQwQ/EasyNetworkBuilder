@@ -120,6 +120,7 @@ test("keeps the admin navigation in the intended groups", () => {
       "/admin/nodemgt/users",
       "/admin/nodemgt/plans",
       "/admin/nodemgt/subscriptions",
+      "/admin/nodemgt/rules",
       "/admin/nodemgt/certificates",
     ],
   );

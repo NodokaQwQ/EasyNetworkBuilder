@@ -40,6 +40,29 @@ func Generate(st *store.Store, row models.Subscription, req GenerateRequest) (su
 	if err != nil {
 		return empty, fmt.Errorf("%w: %v", store.ErrInvalid, err)
 	}
+	// Configuration delivery has the same account/token checks as node delivery,
+	// but must not depend on node expansion or fetching external subscriptions.
+	if selection.Client == "shadowrocket-config" {
+		tpl := req.Template
+		if tpl == nil {
+			tpl, err = st.ResolveSubscriptionTemplate(row, selection.Client)
+			if err != nil {
+				return empty, err
+			}
+		}
+		if tpl == nil {
+			value := subtpl.DefaultTemplate("shadowrocket")
+			tpl = &value
+		}
+		if tpl.Kind != "shadowrocket" {
+			return empty, fmt.Errorf("%w: template kind does not match client", store.ErrInvalid)
+		}
+		expanded, err := st.ExpandClientRuleSets(*tpl)
+		if err != nil {
+			return empty, err
+		}
+		return subtpl.Render(selection.Client, expanded, nil, nil)
+	}
 	nodes, err := sub.ForUser(st, *user)
 	if err != nil {
 		return empty, err
@@ -73,5 +96,9 @@ func Generate(st *store.Store, row models.Subscription, req GenerateRequest) (su
 	if tpl.Kind != kind {
 		return empty, fmt.Errorf("%w: template kind does not match client", store.ErrInvalid)
 	}
-	return subtpl.Render(selection.Client, *tpl, nodes, extra)
+	expanded, err := st.ExpandClientRuleSets(*tpl)
+	if err != nil {
+		return empty, err
+	}
+	return subtpl.Render(selection.Client, expanded, nodes, extra)
 }

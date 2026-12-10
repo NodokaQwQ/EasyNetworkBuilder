@@ -220,7 +220,7 @@ type Subscription struct {
 	UserID     string    `json:"user_id" gorm:"type:varchar(36);index;not null"`
 	Token      string    `json:"token" gorm:"type:text;not null"`
 	TokenHash  string    `json:"-" gorm:"type:varchar(64);index"`
-	Format     string    `json:"format" gorm:"type:varchar(16);not null;default:'xray'"`
+	Format     string    `json:"format" gorm:"type:varchar(32);not null;default:'xray'"`
 	AutoDetect bool      `json:"auto_detect" gorm:"not null;default:false"`
 	ExtraURLs  string    `json:"extra_urls" gorm:"type:longtext"`
 	Enabled    bool      `json:"enabled" gorm:"not null;default:true"`
@@ -230,7 +230,8 @@ type Subscription struct {
 
 func (Subscription) TableName() string { return "nodemgt_subscriptions" }
 
-// Templates never contain user credentials. Nodes are injected after grants are resolved.
+// Node templates inject authorized nodes after grants are resolved. Shadowrocket
+// configuration files are delivered separately, without injecting user credentials.
 type SubscriptionTemplate struct {
 	ID        string    `json:"id" gorm:"type:varchar(36);primaryKey"`
 	Name      string    `json:"name" gorm:"type:varchar(100);not null"`
@@ -243,12 +244,26 @@ type SubscriptionTemplate struct {
 
 func (SubscriptionTemplate) TableName() string { return "nodemgt_subscription_templates" }
 
+// ClientRuleSet contains policy-free conditions shared by client templates.
+type ClientRuleSet struct {
+	ID        string    `json:"id" gorm:"type:varchar(36);primaryKey"`
+	Name      string    `json:"name" gorm:"type:varchar(100);not null"`
+	Behavior  string    `json:"behavior" gorm:"type:varchar(16);not null"`
+	Entries   []string  `json:"entries" gorm:"serializer:json;type:longtext;not null"`
+	SourceURL string    `json:"source_url" gorm:"type:text"`
+	Revision  uint64    `json:"revision" gorm:"not null;default:1"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (ClientRuleSet) TableName() string { return "nodemgt_client_rule_sets" }
+
 // One template per scope and client. Empty global scope_id is intentional.
 type SubscriptionTemplateBinding struct {
 	ID         string    `json:"id" gorm:"type:varchar(36);primaryKey"`
 	Scope      string    `json:"scope" gorm:"type:varchar(16);not null;uniqueIndex:subtpl_scope_client"`
 	ScopeID    string    `json:"scope_id" gorm:"type:varchar(36);not null;uniqueIndex:subtpl_scope_client"`
-	Client     string    `json:"client" gorm:"type:varchar(16);not null;uniqueIndex:subtpl_scope_client"`
+	Client     string    `json:"client" gorm:"type:varchar(32);not null;uniqueIndex:subtpl_scope_client"`
 	TemplateID string    `json:"template_id" gorm:"type:varchar(36);not null;index"`
 	UpdatedAt  time.Time `json:"updated_at"`
 }
@@ -389,6 +404,7 @@ func All() []any {
 		&QuotaLedger{},
 		&Subscription{},
 		&SubscriptionTemplate{},
+		&ClientRuleSet{},
 		&SubscriptionTemplateBinding{},
 		&UserExtraLink{},
 		&RootCertificate{},
