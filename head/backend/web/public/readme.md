@@ -1,43 +1,33 @@
-# Embedded Web Resources / 内嵌 Web 资源
+# 内嵌 Web 资源
 
-Lite packages two independent resource groups:
+Head 使用两组独立资源：
 
-- `systemUI`: administration, terminal, installation, recovery, upgrade, and management pages built from `Lite-Plus-web`.
-- `bundledThemes`: bundled public dashboard themes copied into `data/theme` (`Lite-theme` and `enb-theme`). Lite defaults to Lite-Theme. Other themes are installed independently. The same Lite-Theme copy is the fallback when the selected public theme is unavailable.
+- `systemUI`：从 `head/frontend/` 构建的管理后台、终端、初始化、恢复和更新页面，静态资源路径为 `/system-assets/`。
+- `bundledThemes`：内置公共监控主题，安装到 `data/theme`。主题选择与默认值由 Head 配置和对应构建版本决定。
 
-Public themes never provide system application pages or `/system-assets/*`. Custom Head and Body HTML is injected only into public dashboard documents.
+公共主题负责监控页；管理页面始终使用系统 UI。自定义 Head、Body HTML 只注入公共页面。
 
-Lite 内嵌两组相互独立的资源：
+## 正式构建
 
-- `systemUI`：由 `Lite-Plus-web` 构建的后台、终端、安装、恢复、升级和管理界面。
-- `bundledThemes`：安装到 `data/theme` 的内置大屏主题（含 `Lite-theme` 与 `enb-theme`）。Lite 默认使用 Lite-Theme。其他主题独立安装。当前大屏主题不可用时，也用这份 Lite-Theme 保底，不再另嵌一份 rescueTheme。
+根目录的 `deploy/easytier/Dockerfile` 构建管理前端和 ENB 主题，将产物复制到内嵌目录后编译 Head。
 
-大屏主题不能提供系统页面或 `/system-assets/*`。自定义 Head、Body HTML 也只会注入公开大屏页面。
+## 本地构建
 
-## Build System UI / 构建系统 UI
+在仓库根目录执行：
 
-GitHub Release and snapshot builds clone Lite-Plus-web and inject `systemUI/dist` in CI. Do not commit that compiled tree.
-
-GitHub 正式版和快照会在工作流里克隆 Lite-Plus-web 并写入 `systemUI/dist`，不要把这棵编译目录提交进仓。
-
-Local binaries still need the same copy step:
-
-本地要自己编二进制时，仍按同样步骤拷入：
-
-```bash
-cd Lite-Plus-web
-npm ci
-VITE_SYSTEM_UI_BUILD=1 VITE_BASE_URL=/system-assets/ npm run build
-
-rm -rf /path/to/Lite-Plus/web/public/systemUI/dist
-mkdir -p /path/to/Lite-Plus/web/public/systemUI
-cp -r dist /path/to/Lite-Plus/web/public/systemUI/dist
+```sh
+npm --prefix head/frontend ci
+npm --prefix head/frontend run build
+mkdir -p head/backend/web/public/systemUI/dist
+cp -a head/frontend/dist/. head/backend/web/public/systemUI/dist/
 ```
 
-Before building Lite locally, verify these files exist:
+确认以下资源存在，再在 `head/backend/` 编译程序：
 
 ```text
 web/public/systemUI/dist/index.html
 web/public/bundledThemes/Lite-theme/dist/index.html
 web/public/bundledThemes/enb-theme/dist/index.html
 ```
+
+修改 ENB 公共主题后，在 `enb-theme/` 构建；需要同步内嵌主题和生成安装包时运行 `npm run package`。该命令会替换对应的内嵌主题产物，执行前先检查工作区。系统 UI 的编译目录作为本地构建产物保留。

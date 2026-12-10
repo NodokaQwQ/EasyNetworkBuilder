@@ -21,10 +21,8 @@ Linux subprocess regressions reproduce two distinct failures in the old path:
 - A separate writer can truncate WAL despite an active server read transaction,
   because the raw backup has dropped the server's SHM read locks.
 
-This is an inherited upgrade-backup defect, not a new low-level index-writing
-operation in MCP grant editing. The tests prove the lock-loss mechanism; they
-do not uniquely establish the historical cause of any production incident or
-claim to reproduce every possible SQLite corruption error.
+These regressions cover lock loss in the upgrade-backup path. Diagnosing an
+existing incident also requires checking its database files and active connections.
 
 ## Safe backup behavior
 
@@ -40,9 +38,9 @@ An instance-key path that aliases an active SQLite file is rejected before it
 is read. Snapshot failures do not advance the version marker or prune previous
 upgrade backups.
 
-The automatic backup runs during startup, before the metrics store is opened;
-this change snapshots the already-open main database. It is not a general
-replacement for arbitrary hot backups of every database in `data/`.
+The automatic backup runs during startup, before the metrics store is opened,
+and snapshots the already-open main database. Other live databases need their
+own consistent backup procedure.
 
 ## Regression checks
 
@@ -62,8 +60,7 @@ and closing/reopening file-backed WAL databases.
 
 ## Existing damaged databases
 
-This prevents the confirmed unsafe backup path. It does not silently reindex
-or replace an already-damaged running database. If a process holds deleted
+Existing damage needs a separate recovery procedure. If a process holds deleted
 WAL/SHM descriptors, preserve its committed WAL state before stopping it;
 simply deleting sidefiles or restarting can lose recent data. Recover and
 validate a consistent snapshot offline, then reopen the service's connections

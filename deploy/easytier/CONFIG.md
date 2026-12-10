@@ -1,6 +1,6 @@
 # EasyTier 配置字段覆盖
 
-当前源码按 EasyTier **v2.6.4** 的 `common/config.rs`、`common.proto` 和 `acl.proto` 解析配置。导入或编辑高级 TOML 时，按下表填写字段。
+ENB 按 EasyTier **v2.6.4** 的 `common/config.rs`、`common.proto` 和 `acl.proto` 解析配置。导入或编辑高级 TOML 时，按下表填写字段。
 
 入口：虚拟内网 → 高级配置与网络维护 → TOML 模板／节点 TOML。基础导入仍只提取共享网络身份与 peer；要保留高级字段必须显式选择高级模板。
 
@@ -18,13 +18,13 @@
 | `mapped_listeners` | 显式映射入口 URL；不会据此自动放行端口 |
 | `peer` | `uri`、可选 Base64 32 字节 `peer_public_key`；模板仅将同 URI 的公钥保留到新部署 |
 | `proxy_network` | `cidr`、可选 `mapped_cidr`（相同前缀长度）和 `allow`（tcp/udp/icmp） |
-| `routes` | 规范 IPv4 CIDR 数组；`manual_routes` 是 CLI 名，会拒绝，不自动重命名旧配置 |
+| `routes` | 规范 IPv4 CIDR 数组；CLI 参数 `manual_routes` 对应的 TOML 字段为 `routes` |
 | `exit_nodes` | IP 地址数组；可能改变出口路由 |
 | `vpn_portal_config` | `client_cidr`（规范 IPv4 CIDR）、`wireguard_listen`（IP:端口） |
 | `socks5_proxy` | `socks5://IP:端口`，不含凭据／查询／路径，如 `socks5://127.0.0.1:1080` |
 | `port_forward` | 数组，每项 `bind_addr`、`dst_addr` 为 IP:端口（IPv6 用方括号），`proto` 为 tcp/udp |
 | `secure_mode` | 布尔 `enabled`，可选 Base64 32 字节 X25519 密钥对；节点私钥遮蔽，模板剥离节点公私钥、不跨成员复制 |
-| `flags` | 下方全部 41 项；未知键／错误类型拒绝，不采用子串黑名单 |
+| `flags` | 下方 41 项，按字段名称和类型校验 |
 | `acl` | `acl_v1.chains` / `acl_v1.group`，见下方；未知键拒绝 |
 | `tcp_whitelist`, `udp_whitelist` | 端口字符串数组，例如 `["80", "8000-9000"]`，不是 IP 白名单 |
 | `stun_servers`, `stun_servers_v6` | 字符串数组；空数组可显式不使用 STUN |
@@ -32,11 +32,11 @@
 | `netns` | **不支持**；当前 host 网络容器不能安全切换任意宿主命名空间 |
 | `credential_file` | **不支持**；当前单文件 bind 未提供凭据存储挂载和生命周期管理 |
 
-另：RPC／日志不是上述网络 Config 的可编辑字段；由固定启动参数和 Docker `none` 日志驱动管控，不能向 TOML 添加路径绕过。
+RPC 使用固定启动参数，Docker 日志驱动使用 `none`；这两项在受管容器启动配置中管理。
 
 URL 允许 tcp/udp/ws/wss/quic/faketcp，显式端口 1～65535，空路径或根路径；不允许 URL 凭据、非根路径、查询、片段。wg/ring、自定义 WebSocket 路径和隐式端口尚未适配。额外监听使用同一传输时端口不能重叠，不能占 RPC；QUIC/UDP 可和 WSS/TCP 同号。已有主机默认额外端口为 0，部署尝试后不能通过 SSH 凭据表单改变监听计划。
 
-安全模式未提供节点密钥时由上游运行时生成，不承诺重启后保持该密钥身份。需要稳定公钥固定时，应逐节点通过受控 TOML 编辑设置匹配密钥对并核对 peer 公钥；不要把一台节点的私钥放进全网共享模板。临时 credential 入网、凭据签发／撤销／持久存储不属于此次适配。
+安全模式未提供节点密钥时由内核在运行时生成。需要稳定公钥时，为每个节点单独设置匹配密钥对并核对 peer 公钥；共享模板保留公共配置。临时 credential 入网及凭据签发、撤销和持久化仍待实现。
 
 ## 41 项 flags
 
@@ -64,11 +64,11 @@ enable_udp_broadcast_relay
 | `data_compress_algo` | 整数枚举 0/1/2（Invalid/None/Zstd），实际选择 None=1 或 Zstd=2 |
 | `foreign_relay_bps_limit`, `instance_recv_bps_limit` | 非负整数，受 TOML 有符号 64 位整数范围限制 |
 
-“字段支持”不覆盖受管不变量：`dev_name` 必须保留、`no_tun` 不能启用；模板缺省 flags 与受管默认值合并，不因提供部分 flags 而丢弃禁用 UPnP 等缺省设置。Windows 专属功能不会因此在 Linux 生效。修改 `accept_dns`、出口、加密或转发策略仍需自行验收。
+受管节点保留 `dev_name` 并启用 TUN，`no_tun` 须保持关闭。模板 flags 与受管默认值合并，包括禁用 UPnP 等设置。Windows 专属字段仅在相应平台有效。修改 DNS、出口、加密或转发策略后，请检查连通性和流量路径。
 
-## ACL 示例（真实 acl_v1 schema）
+## ACL 示例
 
-将下面段落加入已有 TOML；仅示范拒绝入站并允许特定来源 SSH，**不要直接用于不匹配的实际网络**：
+以下示例默认拒绝入站，允许指定来源访问 SSH。应用前将网段和端口替换为自己的管理链路，并保留独立 SSH：
 
 ```toml
 [[acl.acl_v1.chains]]
@@ -89,4 +89,4 @@ action = 1
 
 链支持 `name`, `chain_type`, `description`, `enabled`, `rules`, `default_action`。规则支持 `name`, `description`, `priority`, `enabled`, `protocol`, `ports`, `source_ips`, `destination_ips`, `source_ports`, `action`, `rate_limit`, `burst_limit`, `stateful`, `source_groups`, `destination_groups`。组支持 `acl.acl_v1.group.members` 和 `declares` 数组（`group_name`, `group_secret`）。组密钥读出遮蔽；保留占位符才能沿用原值，组重命名需新密钥。
 
-旧 `[acl] default_policy = "deny"` 从未是此上游 schema 的有效拒绝策略，现会明确拒绝；不能仅凭 `--check-config` 返回成功判断规则生效。编辑仍有独立 SSH、二次认证、一次性确认、摘要冲突检查与回退流程。
+旧模板若使用 `[acl] default_policy = "deny"`，请改为 `acl.acl_v1` 的链和规则。配置校验通过后，测试允许与拒绝流量，再确认规则生效。网页编辑需管理员验证、变更预检和目标确认。

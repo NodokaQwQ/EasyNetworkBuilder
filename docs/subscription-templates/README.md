@@ -1,8 +1,8 @@
 # Nodoka subscription routing template
 
-`nodoka-mihomo.yaml` ports the previously deployed Shadowrocket routing profile
-to ENB's Clash/Mihomo template format. It contains no nodes or credentials; ENB
-injects only the nodes authorized for the requesting user.
+`nodoka-mihomo.yaml` provides a Clash/Mihomo template based on the existing
+Shadowrocket routing rules. ENB inserts nodes authorized for the requesting user
+when generating the subscription.
 
 Policy order:
 
@@ -18,8 +18,7 @@ The private, reject, gfw, telegramcidr and cncidr providers use the correspondin
 Loyalsoldier/clash-rules release lists and refresh every 24 hours through PROXY.
 The cncidr provider replaces the old `GEOIP,CN,DIRECT` rule to avoid requiring a
 separate GeoIP database; the two upstream databases may differ at their edges.
-This intentionally preserves the old IP-based mainland classification instead
-of adding a broader domestic-domain whitelist.
+Mainland classification uses IP ranges, matching the previous routing policy.
 
 ## Deployment and use
 
@@ -28,9 +27,8 @@ subscription, select it for the **Mihomo / Clash Meta** client on that subscript
 
 Update the ENB subscription in a Mihomo client and use rule mode. When specifying
 an explicit client, use `target=mihomo`; the legacy `format=clash` delivery path
-bypasses template rendering. Do not edit node credentials or server routes.
+bypasses template rendering. Node credentials are supplied by ENB.
 
-Shadowrocket is currently detected by ENB as a native node-list client, not a
-full-profile template client. Continue importing its separate existing `.conf`
-rules; refreshing the Shadowrocket node subscription alone does not install
-these Mihomo rules. Loon/Surge/sing-box require their own format-specific template.
+For Shadowrocket, import the existing `.conf` rules separately and use the ENB
+subscription for its node list. Loon, Surge and sing-box use their own
+format-specific templates.
