@@ -1,4 +1,12 @@
-export const TEMPLATE_CLIENTS = ["mihomo", "clash", "loon", "surge", "surge-mac", "stash", "sing-box"];
+export const TEMPLATE_CLIENTS = ["mihomo", "clash", "loon", "surge", "surge-mac", "stash", "sing-box", "shadowrocket-config"];
+export const RULE_TEMPLATE_KINDS = ["clash", "shadowrocket"];
+
+export function templateKindForClient(client: string): string {
+  if (["mihomo", "clash", "stash"].includes(client)) return "clash";
+  if (client === "surge-mac") return "surge";
+  if (client === "shadowrocket-config") return "shadowrocket";
+  return client;
+}
 
 export function parsePreviewLinks(body: string): string[] {
   let text = body;

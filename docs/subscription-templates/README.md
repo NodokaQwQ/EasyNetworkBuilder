@@ -29,6 +29,8 @@ Update the ENB subscription in a Mihomo client and use rule mode. When specifyin
 an explicit client, use `target=mihomo`; the legacy `format=clash` delivery path
 bypasses template rendering. Node credentials are supplied by ENB.
 
-For Shadowrocket, import the existing `.conf` rules separately and use the ENB
-subscription for its node list. Loon, Surge and sing-box use their own
-format-specific templates.
+For Shadowrocket, maintain `.conf` files in **Node management → Rule management**,
+set a default or bind one to a plan/subscription, and add the configuration link
+from the subscription QR dialog to Shadowrocket's Configuration page. Select
+**Shadowrocket** for its separate node subscription. See [Rule management](../rule-management.md).
+Loon, Surge and sing-box use their own format-specific templates.

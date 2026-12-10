@@ -27,13 +27,16 @@ func (s *Store) GetSubscriptionTemplate(id string) (*models.SubscriptionTemplate
 
 func (s *Store) UpsertSubscriptionTemplate(row *models.SubscriptionTemplate) error {
 	switch row.Kind {
-	case "clash", "loon", "surge", "sing-box":
+	case "clash", "loon", "surge", "sing-box", "shadowrocket":
 	default:
 		return fmt.Errorf("%w: unsupported template kind", ErrInvalid)
 	}
 	row.Name = strings.TrimSpace(row.Name)
 	if row.Name == "" || len(row.Name) > 100 || row.Content == "" || len(row.Content) > 1024*1024 {
 		return fmt.Errorf("%w: template name and content required (maximum 1 MiB)", ErrInvalid)
+	}
+	if _, err := s.ExpandClientRuleSets(*row); err != nil {
+		return err
 	}
 	if row.ID == "" {
 		row.ID, row.Revision, row.CreatedAt, row.UpdatedAt = newID(), 1, now(), now()
@@ -135,6 +138,8 @@ func TemplateKindForClient(client string) string {
 		return "loon"
 	case "sing-box":
 		return "sing-box"
+	case "shadowrocket-config":
+		return "shadowrocket"
 	}
 	return ""
 }
