@@ -130,6 +130,7 @@ test("keeps the admin navigation in the intended groups", () => {
   assert.deepEqual(
     remoteManagement?.children?.map((item) => item.path),
     [
+      "/terminal",
       "/admin/exec",
       "/admin/remote-management/schedules",
       "/admin/remote-management/firewall",
@@ -137,6 +138,8 @@ test("keeps the admin navigation in the intended groups", () => {
       "/admin/settings/xtermjs",
     ],
   );
+  assert.equal(remoteManagement?.children?.[0]?.labelKey, "terminal.session.workspace");
+  assert.equal(remoteManagement?.children?.[0]?.newTab, true);
   assert.equal(
     remoteManagement?.children?.some((item) => item.path === "/admin/terminal"),
     false,

@@ -103,6 +103,23 @@ python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEA
 7. 审阅生成diff，再提交并推送 `releases/` 到master；这是“让已部署实例发现新版”的发布动作。脚本不会自动Git提交/推送。等GitHub原始文件更新后，面板立即检查或等待周期检查。
 8. 可选在稳定验收后人工移动 `head-latest` / `node-latest`。实际升级从清单固定digest读取，不依赖latest；本脚本故意不自动移动latest。
 
+### Head 原生附件
+
+推送新的 `head-vX.Y.Z` 标签后，[原生附件工作流](../.github/workflows/head-native-release.yml)使用同一 Head Dockerfile 的 `native-head` 构建目标导出 Linux/amd64 可执行程序。它校验版本与提交、打包并测试首次初始化和内嵌管理界面，随后将 `install-head.sh`、`enb-head-linux-amd64.tar.gz` 和对应 `.sha256` 附到该标签的 GitHub Release。已有附件不会被替换；若该标签还没有 Release，则创建草稿，由维护者审核后发布。旧标签不会自动补建。前端再分发授权和镜像、原生包的第三方声明应在公开发布前一并审核。
+
+需要本地构建并验收相同的附件时，从仓库根目录运行（将 `VERSION` 换为待验证版本，并使用干净源码）：
+
+```sh
+VERSION=X.Y.Z
+REVISION=$(git rev-parse HEAD)
+OUT=$(mktemp -d)
+docker buildx build --platform linux/amd64 --target native-head \
+  -f deploy/easytier/Dockerfile --build-arg ENB_VERSION="$VERSION" \
+  --build-arg ENB_REVISION="$REVISION" --output "type=local,dest=$OUT/payload" .
+bash scripts/package-head.sh "$OUT/payload" "$OUT/assets" "$VERSION" "$REVISION"
+python3 scripts/smoke-native-head.py "$OUT/payload/enb-head"
+```
+
 ## 清单契约
 
 `schema=1`、`component=head|node`。每条记录包括 `version`（严格x.y.z）、`hash`（精确构建标识）、`image`（`docker.io/nodokaqwq/enb@sha256:...`）、`platform`（目前仅linux/amd64）、`channel=stable`、`from_versions`、`published_at`、`notes`、`rollback`。Node另需 `min_head`。

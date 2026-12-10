@@ -50,11 +50,11 @@ services:
       # 宿主机更新器 socket 目录（启用 ENB_UPDATER_SOCKET 时必需；
       # 挂目录而非单个 socket，避免更新器重启后旧 inode 失效）：
       # - /run/enb-updater:/run/enb-updater:ro
-    # 与 README 快速开始一致；镜像默认 CMD 为 /app/head server，同样监听 0.0.0.0:28777。
+    # 使用正式镜像中的 Head 入口和容器内监听地址。
     command: ["/app/Lite", "server", "--listen", "0.0.0.0:28777"]
     healthcheck:
-      # /api/version 为公开端点；更新器就绪检查也使用同一地址。
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:28777/api/version"]
+      # 首次安装和正常运行都提供此端点；更新器仍单独核对 /api/version。
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:28777/api/install/status"]
       interval: 30s
       timeout: 5s
       retries: 5

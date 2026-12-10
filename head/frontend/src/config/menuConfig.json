@@ -105,6 +105,12 @@
       "icon": "Terminal",
       "children": [
         {
+          "labelKey": "terminal.session.workspace",
+          "path": "/terminal",
+          "icon": "Terminal",
+          "newTab": true
+        },
+        {
           "labelKey": "exec.title",
           "path": "/admin/exec",
           "icon": "Code"

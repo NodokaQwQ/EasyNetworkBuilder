@@ -1,0 +1,19 @@
+[Unit]
+Description=ENB Head
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=enb-head
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/enb-head
+Environment=GIN_MODE=release TZ=Asia/Shanghai
+EnvironmentFile=-/etc/enb-head.env
+UMask=0077
+ExecStart=/opt/enb-head/enb-head server --listen 127.0.0.1:28777
+Restart=always
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target
