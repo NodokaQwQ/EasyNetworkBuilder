@@ -1,0 +1,113 @@
+name: Publish ENB Head native release assets
+
+on:
+  push:
+    tags:
+      - 'head-v*'
+  pull_request:
+    paths:
+      - '.github/workflows/head-native-release.yml'
+      - '.dockerignore'
+      - 'deploy/easytier/Dockerfile'
+      - 'deploy/native/**'
+      - 'enb-theme/**'
+      - 'head/**'
+      - 'LICENSE'
+      - 'LICENSES/**'
+      - 'UPSTREAM.md'
+      - 'scripts/package-head.sh'
+      - 'scripts/smoke-native-head.py'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve source and version
+        id: source
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=${TAG#head-v}
+            [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          else
+            version=$(jq -er .head releases/versions.json)
+          fi
+          printf 'version=%s\nrevision=%s\n' "$version" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+      - name: Export the Head executable
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/easytier/Dockerfile
+          target: native-head
+          platforms: linux/amd64
+          outputs: type=local,dest=${{ runner.temp }}/native-head
+          build-args: |
+            ENB_VERSION=${{ steps.source.outputs.version }}
+            ENB_REVISION=${{ steps.source.outputs.revision }}
+          cache-from: type=gha,scope=enb-head-native
+          cache-to: type=gha,scope=enb-head-native,mode=max
+
+      - name: Package and test the release assets
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          REVISION: ${{ steps.source.outputs.revision }}
+        run: |
+          bash scripts/package-head.sh "$RUNNER_TEMP/native-head" "$RUNNER_TEMP/assets" "$VERSION" "$REVISION"
+          (cd "$RUNNER_TEMP/assets" && sha256sum -c enb-head-linux-amd64.tar.gz.sha256)
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf "$RUNNER_TEMP/assets/enb-head-linux-amd64.tar.gz" -C "$RUNNER_TEMP/unpacked"
+          python3 scripts/smoke-native-head.py "$RUNNER_TEMP/unpacked/enb-head"
+          bash -n "$RUNNER_TEMP/assets/install-head.sh"
+          bash "$RUNNER_TEMP/assets/install-head.sh" --help
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enb-head-native
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+
+  attach:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: enb-head-native-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: enb-head-native
+          path: assets
+
+      - name: Attach assets without replacing an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            # Keep publication and choice of latest under maintainer control.
+            gh release create "$TAG" --verify-tag --draft --title "ENB Head ${TAG#head-v}" --generate-notes
+          fi
+          release_url=$(gh release view "$TAG" --json apiUrl --jq .apiUrl)
+          existing=$(gh api "$release_url")
+          for asset in assets/*; do
+            name=${asset##*/}
+            digest="sha256:$(sha256sum "$asset" | cut -d ' ' -f 1)"
+            current=$(jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest // "unknown"' <<< "$existing")
+            if [[ -n "$current" ]]; then
+              if [[ "$current" != "$digest" ]]; then
+                echo "::error::Release already contains a different $name; existing assets were not overwritten."
+                exit 1
+              fi
+              continue
+            fi
+            gh release upload "$TAG" "$asset"
+          done

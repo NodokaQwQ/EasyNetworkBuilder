@@ -1,4 +1,4 @@
-ARG EASYTIER_IMAGE
+ARG EASYTIER_IMAGE=easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20
 FROM ${EASYTIER_IMAGE} AS easytier
 FROM --platform=$BUILDPLATFORM node:26-alpine3.23 AS frontend
 WORKDIR /web
@@ -20,6 +20,15 @@ ENV CGO_ENABLED=1 GODEBUG=http2client=0
 ARG ENB_VERSION=0.2.2
 ARG ENB_REVISION=unknown
 RUN --mount=type=cache,id=enb-head-modules,target=/go/pkg/mod --mount=type=cache,id=enb-head-build,target=/root/.cache/go-build go build -trimpath -ldflags "-s -w -linkmode external -extldflags '-static' -X github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils.CurrentVersion=${ENB_VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils.VersionHash=${ENB_REVISION}" -o /out/head .
+
+FROM scratch AS native-head
+COPY --from=build /out/head /enb-head
+COPY LICENSE UPSTREAM.md /licenses/
+COPY LICENSES/MIT.txt /licenses/LICENSES/
+COPY head/backend/LICENSE head/backend/NOTICE /licenses/head/backend/
+COPY head/frontend/LICENSING.md /licenses/head/frontend/
+COPY deploy/native/enb-head.service /enb-head.service
+
 FROM alpine:3.23
 ARG ENB_VERSION=0.2.2
 ARG ENB_REVISION=unknown

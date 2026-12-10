@@ -18,7 +18,7 @@
 
 ### 推荐上手顺序
 
-1. 按 [README 快速开始](../README.md#快速开始)启动基础 Head。目前官方稳定镜像只发布 Linux/amd64；使用稳定清单中的不可变 digest，不用可变 `latest` 猜测版本。
+1. 按 [README 快速开始](../README.md#快速开始)选择 systemd 安装脚本、原生程序或 Docker Compose（Linux/amd64）。Compose 使用稳定清单中的不可变 digest。
 2. 在宿主机回环地址访问初始化向导；远程操作用 SSH 隧道。例如 Head 在远端回环 `28777` 时，在**本地电脑**执行：
 
    ```sh
