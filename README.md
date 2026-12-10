@@ -19,7 +19,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 ### 从监控延伸到节点管理
 
-在 CPU、内存、磁盘、流量和网络质量监测之外，统一管理代理入站、出站、路由、转发、用户、套餐、证书与订阅。服务器监控、宿主机流量和代理用户用量各有对应视图，不混为同一份计量数据。
+在 CPU、内存、磁盘、流量和网络质量监测之外，统一管理代理入站、出站、路由、转发、用户、套餐、证书与订阅。服务器监控、宿主机流量和代理用户用量分别展示，便于按对应口径查看。
 
 ### EasyTier 设备发现与单一网络接入
 
@@ -31,13 +31,13 @@ Node 内的终端、文件、命令、MCP、防火墙和服务保护分别授权
 
 在「虚拟内网 → Head 宿主机」配置并核实 SSH 连接，即可在本机部署 Node，分别授权终端、SFTP、命令和容器管理。见[配置步骤](docs/guide.md#head-宿主机部署-node)。
 
-### 服务管理与双目标工作台（0.1.0）
+### 服务管理与双目标工作台
 
 在工作台选择宿主机 SSH / SFTP 或 Node 容器，分别打开会话。权限按设备配置，详见[权限说明](deploy/easytier/PERMISSIONS.md)。
 
 在「虚拟内网 → 权限与宿主机管理」启用宿主机容器管理并应用权限后，即可通过在线 Node 查看容器、镜像、网络与卷，编辑或新建 Compose 项目。此权限会给 Node 挂载 Docker Socket，通常等同宿主机 root 权限。详见[服务管理](docs/service-management.md)。
 
-### 代理内核独立管理（0.1.0）
+### 代理内核独立管理
 
 Xray 与 sing-box 可分别选择 Node 自带的集成内核，或从官方发行版选择精确版本。需要按用户限速或限制 IP 数时请选择集成模式。切换内核请安排维护窗口；统计与额度能力取决于所选版本及 API。见[内核管理说明](releases/0.1.0.md#外置代理内核管理head--node)。
 
@@ -51,7 +51,7 @@ Head 与 Node 独立发布，从受信 Git 清单发现版本，按不可变镜�
 
 ### 与 Lite / Lite-Plus 的关系
 
-ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。控制端源码位于 `head/`，分为 `backend/` 和 `frontend/`，节点端位于 `node/`。上游归属、导入基线及原许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与各组件声明中。
+ENB 基于 **Lite-Plus** 二次开发。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。控制端源码位于 `head/`，分为 `backend/` 和 `frontend/`，节点端位于 `node/`。上游归属、导入基线及原许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与各组件声明中。
 
 ## 界面预览
 
@@ -115,7 +115,7 @@ ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统�
 | 服务器监控 | CPU、内存、磁盘、负载、网络速率、累计流量、连接数、进程数、运行时间与在线状态；采集网卡等参数可配置 |
 | 仪表盘 | 模块开关与排序、实时与历史曲线、流量排行、每日明细及续费日历 |
 | 延迟监测 | IPv4 / IPv6 目标探测、延迟与丢包历史、网络质量告警 |
-| 回程监测 | 运营商与线路识别、预期线路对比、状态与历史事件；当前源码支持按服务器聚合多个目标，并自动关联延迟监测 |
+| 回程监测 | 运营商与线路识别、预期线路对比、状态与历史事件；按服务器管理多个目标，自动关联延迟监测 |
 | 成本中心 | 多币种费用汇总、资费与计费周期、到期提醒、续费和附加费用记录 |
 | 通知告警 | 离线、负载、延迟丢包和流量告警，多渠道分发、同类内容汇总及流量报告 |
 | 公共主题 | 与管理 UI 独立，支持公开或私有站点、明暗模式、分组筛选、搜索与节点详情 |
@@ -125,7 +125,7 @@ ENB 的直接开发底座是 **Lite-Plus**，不是从零实现的监控系统�
 | 模块 | 已实现能力 |
 | --- | --- |
 | 双内核 | 集成 Xray / sing-box，管理内核配置并下发到配套 Node |
-| 内核版本管理（0.1.0） | 每 Node / 内核选择集成或官方独立模式，历史版本、显式升降级、摘要校验、运行状态与能力警告；可单独开启自动升级 |
+| 内核版本管理 | 每 Node / 内核选择集成或官方独立模式，历史版本、升降级、摘要校验、运行状态与能力差异；可单独开启自动升级 |
 | 入站与出站 | VLESS、VMess、Trojan、Shadowsocks、HTTP、Hysteria2、TUIC、AnyTLS 等；按协议与内核支持 TLS / Reality；可从分享链接或已有入站导入出站 |
 | 路由与转发 | 配置路由规则，连接线路机与落地入站，多条线路可复用落地 |
 | 用户与套餐 | 用户启停、额度、有效期、套餐分配与用量统计 |
@@ -139,21 +139,21 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
 | 模块 | 已实现能力 |
 | --- | --- |
 | 设备发现 | 从已有 EasyTier RPC 读取设备名称、虚拟 IPv4 / IPv6、版本、跳数与路径时延，仅输出白名单字段 |
-| 单一网络（0.1.0） | 创建 / TOML 或手动导入、密钥加密、SSH 部署、种子/成员验证与 SSH 观测点；高级模板、Mesh、IPv4 规划及显式受限接管/维护 |
+| 单一网络 | 创建 / TOML 或手动导入、密钥加密、SSH 部署、种子/成员验证与 SSH 观测点；高级模板、Mesh、IPv4 规划及受管实例维护 |
 | SSH 接入 | 密码或密钥认证、独立核实主机指纹、连接测试，以及部署所需的可选 sudo 配置 |
 | Node 生命周期 | 部署到 SSH 登录用户的 `~/enb/node`；任务状态、冲突检测、显式覆盖、撤销部署并保留数据、恢复原 Compose |
 | 镜像获取 | 从稳定清单选择兼容 Node，先检查缓存、限时拉取；失败后可经已授权设备 SSH 中转，校验镜像身份后运行 |
 | Node 权限 | 终端、文件、命令、MCP、防火墙、服务保护独立白名单；支持为受管 Node 应用权限并重建容器 |
 | 宿主机管理 | SSH 网页终端、SFTP 文件和限时命令；受管 Node Docker 状态、日志与启停；其他明确授权 Compose 项目的状态、日志与启停 |
-| 双目标工作台（0.1.0） | 默认宿主机 SSH，可另开 Node 容器标签；宿主机通过唯一 Node 关联和 EasyTier 虚拟 IP 连接，SFTP 单独授权，不回退公网或容器 |
-| 服务管理（0.1.0） | 独立扫描授权、受保护资源标记、显式接管 Compose / 独立容器 / 宿主机 Nginx 站点；受限编辑、差异预览、配置备份与任务记录 |
+| 双目标工作台 | 默认宿主机 SSH，可另开 Node 容器标签；按设备关联和授权连接，SFTP 单独授权 |
+| 服务管理 | 按服务器查看容器卡片、配置与操作前版本，编辑或新建 Compose，管理镜像、网络和卷；宿主机 Nginx 安装、反向代理 / TLS 与现有配置同步编辑 |
 | 防火墙与服务保护 | 主机入站规则、禁止 ping、默认拒绝，以及按策略观察或封禁来源 IP；依赖 Node 功能开关、系统权限和相应后端 |
-| 远程与 MCP | 继承上游终端、文件、任务及 MCP 授权能力；需满足站点、Node 本地开关与对应权限，不默认获得任意宿主机权限 |
+| 远程与 MCP | 终端、文件、任务与 MCP 授权；按站点、Node 本地开关和功能权限控制访问 |
 | 账号安全 | 管理员登录、双因素认证、通行密钥、会话管理及敏感操作重新验证 |
-| 安全加固（0.1.0） | 敏感请求同源检查、备份二次认证、设置键白名单、长连接凭据重验、请求/输出限额与日志脱敏 |
+| 安全加固 | 敏感请求同源检查、备份二次认证、设置键白名单、长连接凭据重验、请求/输出限额与日志脱敏 |
 
 > [!WARNING]
-> 权限开关是**功能入口授权，不是操作系统沙箱**。终端或命令具有 SSH / Agent 运行账号本身的权限；Docker 访问通常等同 root 权限。请只在自有或已获授权的设备上使用，并启用 HTTPS 与双因素认证。
+> 在自有或已获授权的设备上使用，启用 HTTPS 与双因素认证，并按需授权。终端和命令使用 SSH / Node 运行账号的系统权限，Docker 访问通常等同宿主机 root 权限。
 
 ## 架构
 
@@ -177,7 +177,7 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
           └─ 经授权的远程操作与防护
 ```
 
-EasyTier 是可选接入能力，不是所有监控功能的前置依赖。原有 Node 部署流程需要可用的设备发现、已入网目标及可达的 SSH / Docker Compose；新增单网络接入流程可先部署 EasyTier，再关联 Node，设备发现可来自原 RPC 或明确选择的受管 SSH 观测点。
+基础监控由 Node 直接连接 Head。需要虚拟内网时，可使用已有 RPC 或受管 SSH 观测点发现设备，也可先部署 EasyTier 成员，再关联并部署 Node。
 
 ## 快速开始
 
@@ -186,8 +186,8 @@ EasyTier 是可选接入能力，不是所有监控功能的前置依赖。原�
 - 官方稳定镜像平台：**Linux / amd64**。
 - Head 支持 systemd 安装脚本、原生可执行程序和 Docker Compose。受管 Node 仍通过 SSH 部署，目标机需要 Docker 和 Compose v2。
 - 使用已有 EasyTier RPC 发现时，应先由管理员完成组网、RPC 访问控制及 Head 到 RPC 的连通性配置。
-- 0.1.0 也可经 SSH 创建种子和部署成员；需 Docker Compose/TUN 等环境，不要求先入网或让 Head 接入。支持的系统可显式确认安装缺失依赖和放行端口，云安全组与入口可达性仍需人工处理。见[单一网络管理](deploy/easytier/NETWORK.md)。
-- 正式访问需配置可信 HTTPS；内网映射不替代 TLS 证书和 DNS / 反向代理配置。
+- 经 SSH 部署 EasyTier 成员需 Docker Compose 和 TUN。支持的系统可在高级维护中安装缺失依赖、放行监听端口；云安全组另行配置。见[单一网络管理](deploy/easytier/NETWORK.md)。
+- 正式访问需配置可信 HTTPS、域名解析和反向代理；虚拟 IP 映射用于 Node 到主控的地址解析。
 
 ### 部署 Head（三选一）
 
@@ -199,7 +199,7 @@ EasyTier 是可选接入能力，不是所有监控功能的前置依赖。原�
 curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
 ```
 
-安装脚本已上线；原生安装包将随下一次 Head Release 提供。
+Head 0.2.22 已提供原生安装包、SHA-256 校验文件和安装脚本，见 [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.2.22)。
 
 也可指定 [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases) 中已提供原生附件的版本：
 
@@ -250,11 +250,11 @@ docker compose up -d
 | 原生 Head 的服务、数据位置和手工升级 | [原生 Head](deploy/native/README.md) |
 | EasyTier 接入、SSH 部署、暂停 / 恢复与流量口径 | [接入与受管部署](deploy/easytier/README.md) |
 | 单一网络创建 / 导入、未入网服务器接入与验证 | [单一网络管理](deploy/easytier/NETWORK.md) |
-| Node 与宿主机授权、Compose 白名单及限制 | [权限边界](deploy/easytier/PERMISSIONS.md) |
-| 服务扫描、受保护资源、Compose 与宿主机 Nginx 变更 | [服务管理](docs/service-management.md) |
+| Node 与宿主机授权、Compose 白名单及连接条件 | [权限说明](deploy/easytier/PERMISSIONS.md) |
+| 容器配置与版本保留、Compose、资源与宿主机 Nginx | [服务管理](docs/service-management.md) |
 | Head 独立更新器、首次接入、数据布局与失败恢复 | [Head 更新器](deploy/updater/README.md) |
 | 受管 Node 升级、内核数据快照与回滚 | [Node 更新](deploy/updater/NODE.md) |
-| 稳定清单、构建发布、兼容来源与供应链边界 | [版本目录与发布流程](releases/README.md) |
+| 稳定清单、构建发布、兼容来源与镜像校验 | [版本目录与发布流程](releases/README.md) |
 | 查看 Head / Node 0.1.0 的版本变更与兼容路径 | [0.1.0 发布说明](releases/0.1.0.md) |
 | 此前已发布 Head 基线及验证范围 | [Head 0.0.5](releases/0.0.5.md) |
 
@@ -325,7 +325,7 @@ npm run build
 | --- | --- | --- |
 | Head 后端 | `head/backend/` | [MIT](head/backend/LICENSE) |
 | Node / Agent（含内嵌内核集成） | `node/` | [GPLv3](node/LICENSE) |
-| Head 管理前端 | `head/frontend/` | [上游授权待确认](head/frontend/LICENSING.md)，不擅自宣称整体 MIT |
+| Head 管理前端 | `head/frontend/` | [上游授权待确认](head/frontend/LICENSING.md) |
 | ENB 自有主题、文档和工具 | `enb-theme/`、`docs/`、`scripts/`、`deploy/` | [MIT](LICENSES/MIT.txt)，第三方内容除外 |
 
 导入基线及来源见 [UPSTREAM.md](UPSTREAM.md)。分发时保留上游版权、NOTICE 和依赖许可证；提供 Node 对应源码，并遵循 EasyTier、sing-box、Xray 等捆绑程序各自的许可证。

@@ -1,6 +1,6 @@
 # Subscription templates and client selection
 
-The server and `Lite-Plus-web` must be updated together. The subscription feature runs in the main server; no Agent change is required.
+Update the Head backend and management frontend together. Head generates subscription configurations; Node can keep its current compatible version.
 
 ## Administration
 
@@ -18,23 +18,27 @@ Clash/Mihomo templates use the shared V3 processor, including `include-all`, `fi
 
 Sing-box templates contain complete JSON. Selector/urltest `outbounds` arrays may contain the `__PROXY_NODES__` or MiaoMiaoWu `{all}` marker; it expands to compatible generated outbound tags. An empty group uses the template's direct outbound, adding one if necessary. Template selectors and direct outbounds are preserved; embedded network outbounds are removed. This is the supported JSON template dialect; arbitrary third-party template scripting is not executed.
 
-The adapter covers Lite-Plus node protocols (Shadowsocks, VMess, VLESS, Trojan, Hysteria2, TUIC, AnyTLS) and external Hysteria nodes. Compatibility uses the pinned producer library plus targeted native adapters: Mihomo 1.19.34 VLESS XHTTP, current Loon VLESS/VMess/Trojan XHTTP and gRPC, and Surge iOS 6.0+/Mac 6.12+ VLESS/HTTPUpgrade. XHTTP is never substituted with WebSocket. Native padding/session/reuse/download options are translated rather than passing through Xray's `extra` object. Surge's unsupported download settings and ignored XMUX fields produce warnings. See [XHTTP options](../../docs/xhttp.md). Unsupported nodes and unmapped fields are reported in administrator previews, including external nodes and legacy formats. Public responses expose only `X-Subscription-Warning-Count`, not diagnostic values. Mihomo passed loopback connection tests; Loon/Surge are documentation- and regression-tested, not device-tested. Client version-specific features still require testing with the intended client.
+The adapter covers Shadowsocks, VMess, VLESS, Trojan, Hysteria2, TUIC, AnyTLS and external Hysteria nodes. It combines a pinned producer library with native adapters for Mihomo 1.19.34 VLESS XHTTP, Loon VLESS/VMess/Trojan XHTTP and gRPC, and Surge iOS 6.0+/Mac 6.12+ VLESS/HTTPUpgrade.
+
+Native padding, session, reuse and download options map to each client's fields. Unsupported nodes, unmapped options, Surge download settings and ignored XMUX fields appear in administrator preview warnings. Public responses include the `X-Subscription-Warning-Count` header. See [XHTTP options](../../../docs/xhttp.md).
+
+Mihomo passed loopback connection tests. Loon/Surge have documentation and regression coverage; device connections remain to be tested. Validate the generated configuration with the intended client version before use.
 
 Public delivery and administrator preview use the same generator and user-grant checks. Disabled subscriptions, inactive/expired users and invalid tokens cannot retrieve configurations. Responses use `Cache-Control: no-store` and `Vary: User-Agent`. Preview returns the actual response body, including Base64 for v2ray-family subscriptions; the UI separately decodes node links for QR display.
 
 ## Subscription names and account usage
 
-Both headers are off by default. Turn them on independently in **Node management → Subscriptions → Entry management**. Saving listen port, path, or HTTPS reuse does not change these flags; toggling a flag does not restart the subscription listener.
+Both headers are off by default. Enable each in **Node management → Subscriptions → Entry management**, then fetch the subscription again. Header settings are independent of the listener's port, path and HTTPS settings.
 
 When **Publish subscription name** is on, successful public responses include `Content-Disposition` with the name **username · plan name**, and `Profile-Title` as `base64:` plus the same UTF-8 name. The name uses the newest currently active assignment whose plan still exists. An assignment is active when its start is not in the future and its end is absent or strictly after the request time. Without an active plan, the name is the username alone; display names are not substituted. Unicode names use the standard UTF-8 `filename*` parameter. Control characters, quotes, and path separators are sanitized. An existing client subscription may retain its manually edited name; use a new import to verify automatic naming.
 
-When **Publish usage and expiry** is on, `Subscription-Userinfo` publishes `upload=0; download=<UsedBytes>; total=<QuotaBytes>`, with all counters in bytes. The server currently stores aggregate usage, so `download` carries the combined chargeable usage and is not a directional traffic counter. The total comes from the user's current quota, including quota edits and top-ups, rather than the plan's original allowance. Usage follows the existing reset cycle and refreshes in the client when the subscription is fetched. These response headers do not change quota enforcement, traffic accounting, subscription tokens, or generated configuration bodies. External links added to a user's subscription do not contribute third-party providers' quotas to these counters.
+When **Publish usage and expiry** is on, `Subscription-Userinfo` publishes `upload=0; download=<UsedBytes>; total=<QuotaBytes>`, in bytes. `download` carries aggregate chargeable usage; `total` is the user's current quota, including edits and top-ups. Usage follows the reset cycle and refreshes when the client fetches the subscription. Counters cover ENB account usage; third-party quotas from external links are separate.
 
-- **Unlimited / no finite quota:** nonpositive quota values are published as `total=0`; a negative usage counter is clamped to zero for output. No large placeholder allowance is invented. Clash Verge currently formats this as a zero total and hides its progress bar; the header alone cannot make it display the word “unlimited”.
+- **Unlimited / no finite quota:** nonpositive quota values publish `total=0`, and negative usage is clamped to zero. Clash Verge displays a zero total and hides the progress bar; unlimited wording depends on the client.
 - **Permanent validity:** when the user's `ExpiresAt` is absent, `expire` is omitted. Clash Verge displays `-`. A finite expiry is sent as a Unix timestamp in seconds from the user's current expiry, not a historical assignment. Quota and expiry are independent: a permanent account can still have a finite traffic allowance.
-- **Shared pool:** the current models reserve `SharedPoolID`, `Plan.SharedPool`, and quota leases, but do not implement an authoritative pool total or shared usage accounting. If the user has a pool ID or its active plan is marked shared, the name is still returned, but the entire `Subscription-Userinfo` header is omitted. Consequently, clients cannot show quota or account expiry from that header for these subscriptions. Implement pool-level accounting before publishing shared quotas: `total` must come from the pool allowance and `upload + download` from the same pool's chargeable usage for the same reset cycle. Every member would then see the same pool balance, with its own effective account expiry. Do not multiply a pool allowance by its member count, sum each member's copy of the allowance, or combine an individual's usage with the pool total.
+- **Shared pool:** pool accounting is pending implementation. For a user with a pool ID or an active shared plan, Head returns the subscription name and omits `Subscription-Userinfo`, including expiry. Before enabling shared counters, implement a pool total and chargeable usage for the same reset cycle. Members should see the shared balance and their own effective expiry.
 
-Name and usage headers are attached only after subscription authorization and configuration generation succeed, and only when the matching switch is on. A failure while loading the name or quota must not fail the subscription body: the configuration is still returned without those headers. Error responses contain neither field. Reverse proxies or subscription converters must preserve these response headers for clients to receive them. No Agent update is needed.
+Successful authorized responses attach the enabled headers. If name or quota lookup fails, Head returns the configuration without the affected headers. Reverse proxies and subscription converters must preserve them for client display.
 
 Client references: [Clash Verge response headers](https://www.clashverge.dev/guide/url_schemes.html), [quota and expiry display](https://github.com/clash-verge-rev/clash-verge-rev/blob/dev/src/components/profile/profile-item.tsx), and [traffic formatting](https://github.com/clash-verge-rev/clash-verge-rev/blob/dev/src/utils/parse-traffic.ts). Keep the username/plan naming rule unchanged for unlimited accounts; do not append an unlimited label to the name.
 
@@ -45,6 +49,6 @@ Client references: [Clash Verge response headers](https://www.clashverge.dev/gui
 - Shared preview/delivery pipeline: `nodemgt/subhttp/generate.go`.
 - Administrator RPC methods: `admin:nodemgt.template.list`, `.upsert`, `.delete`, `.bind`, `.preview`.
 - HTTP subscription URLs expose no template administration API.
-- Run `go test ./nodemgt/... ./web/rpc/jsonrpc`; in the web repository run `npm test` and `npm run build`.
+- In `head/backend/`, run `go test ./nodemgt/... ./web/rpc/jsonrpc`; in `head/frontend/`, run `npm test` and `npm run build`.
 
 The adapter uses `github.com/MMWOrg/mmwX-plugins/proxyparser v0.4.0`. The upstream repository moved to `mmwx-group/mmwX-plugins`; its Go module path is unchanged.
