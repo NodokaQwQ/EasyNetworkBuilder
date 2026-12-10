@@ -1,7 +1,7 @@
 // Invented fixtures, not redacted production exports. No real credentials exist.
 const hostID = "demo-host-01";
 export const peer = { id: "demo-peer-01", hostname: "demo-edge-01" };
-const now = new Date().toISOString();
+const now = "2026-12-11T08:00:00Z";
 const network = { revision: 1, name: "enb-demo-mesh", mode: "create", cidr: "10.144.144.0/24", peers: ["tcp://edge.example.com:11010"], has_secret: true, observer_host_id: hostID };
 const host = { id: hostID, hostname: peer.hostname, ipv4: "10.144.144.1", listen_port: 11010, rpc_port: 15888, peer_id: peer.id, state: "joined", ssh: { address: "192.0.2.11", port: 22, username: "operator", fingerprint: "", auth_type: "key", sudo: false, has_credentials: true } };
 const nodes = [
@@ -22,13 +22,65 @@ const policy = { profile_id: hostID, enabled: true, scan_enabled: false, use_sud
 const source = "services:\n  web:\n    image: nginx:alpine\n    ports: [\"127.0.0.1:8080:80\"]\n    restart: unless-stopped\n";
 const demoNodes = ["Tokyo Edge", "Frankfurt Relay", "Singapore Edge", "Los Angeles Core"].map((name, i) => ({ uuid: `demo-public-${i + 1}`, name, cpu_name: "Demo Virtual CPU", cpu_cores: 2 + i * 2, arch: "amd64", os: "Debian 13", virtualization: "KVM", ipv4: `192.0.2.${20 + i}`, ipv6: `2001:db8::${20 + i}`, region: ["JP", "DE", "SG", "US"][i], mem_total: (2 + i * 2) * 1073741824, disk_total: (40 + i * 20) * 1073741824, group: i % 2 ? "中继与核心" : "边缘节点", tags: "演示节点", price: 5 + i * 2, currency: "USD", billing_cycle: 30, bandwidth: "1 Gbps", effective_traffic_limit: 2199023255552, traffic_limit_type: "sum", weight: i }));
 
+export const subscriptionDemo = [{ id: "demo-sub", username: "Demo User", user_id: "demo-user", url: "https://head.example.com/sub/demo-token", path: "/sub/demo-token" }];
+const ruleSets = [
+  { id: "demo-sites", name: "常用直连域名", behavior: "domain", entries: ["+.example.com", "api.example.net", "+.internal.example"], source_url: "https://rules.example.com/direct.yaml", revision: 2 },
+  { id: "demo-network", name: "办公内网地址", behavior: "ipcidr", entries: ["10.144.144.0/24", "2001:db8:144::/48"], source_url: "", revision: 1 },
+];
+const mihomoRules = ["RULE-SET,custom-sites,DIRECT", "DOMAIN-KEYWORD,stream,PROXY", "GEOIP,CN,DIRECT,no-resolve", "MATCH,PROXY"];
+const mihomoContent = `mode: rule
+log-level: info
+mixed-port: 7890
+allow-lan: false
+ipv6: true
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  nameserver: [https://dns.example.com/dns-query]
+proxies: []
+proxy-groups:
+  - {name: PROXY, type: select, include-all: true, proxies: [DIRECT]}
+rule-providers:
+  custom-sites:
+    type: inline
+    behavior: domain
+    x-enb-rule-set: demo-sites
+    payload: []
+rules:
+${mihomoRules.map(rule => `  - ${rule}`).join("\n")}
+`;
+const shadowContent = `[General]
+dns-server = system
+ipv6 = true
+
+[Rule]
+IP-CIDR,10.144.144.0/24,DIRECT,no-resolve
+DOMAIN-SUFFIX,example.com,DIRECT
+DOMAIN-KEYWORD,stream,PROXY
+GEOIP,CN,DIRECT
+FINAL,PROXY
+`;
+export const templateDemo = {
+  templates: [{ id: "demo-mihomo", name: "日常分流 · Mihomo", kind: "clash", content: mihomoContent, revision: 3 }, { id: "demo-shadowrocket", name: "移动设备 · Shadowrocket", kind: "shadowrocket", content: shadowContent, revision: 2 }],
+  builtins: [{ id: "builtin-clash", name: "Mihomo", kind: "clash", content: mihomoContent }, { id: "builtin-shadowrocket", name: "Shadowrocket", kind: "shadowrocket", content: shadowContent }],
+  bindings: [{ id: "demo-binding", scope: "subscription", scope_id: "demo-sub", client: "mihomo", template_id: "demo-mihomo" }, { id: "demo-conf-binding", scope: "subscription", scope_id: "demo-sub", client: "shadowrocket-config", template_id: "demo-shadowrocket" }],
+};
+export const subscriptionPreviewDemo = { name: "Demo User", url: "https://head.example.com/sub/demo-token?target=shadowrocket", shadowrocketConfigURL: "https://head.example.com/sub/demo-token?target=shadowrocket-config", client: "v2ray", links: ["trojan://fictional-password@proxy.example.com:443#Demo%20Node"], body: "", warnings: [] };
+
+const proxySite = { domain: "app.example.com", upstream: "http://127.0.0.1:8080", tls: "library", cert_id: "demo-cert", websocket: true, digest: "fictional-site-digest" };
+const nginxConfig = "server {\n    listen 80;\n    server_name app.example.com;\n    location / { proxy_pass http://127.0.0.1:8080; }\n}\n";
+const nginxSync = { minutes: 30, synced_at: now, files: [
+  { path: "/etc/nginx/nginx.conf", digest: "fictional-main-digest", read_only: "Nginx 主配置", form: false, sites: [] },
+  { path: "/etc/nginx/sites-enabled/app.example.com.conf", digest: "fictional-site-digest", read_only: "", form: true, sites: [{ names: ["app.example.com"], listen: ["80", "443 ssl"], upstream: "http://127.0.0.1:8080", tls: true }] },
+] };
+
 function publicRPC(method: string, params: Record<string, any>) {
   if (method === "public:getPublicSettings") return { sitename: "EasyNetworkBuilder", description: "全球节点 · 虚构演示", theme_settings: { ForceTheme: "light", CustomLogo: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#5845ff"/><path d="M16 7 25 12.2v7.6L16 25l-9-5.2v-7.6L16 7Z M16 7v9l8 4.6 M16 16l-8 4.6" fill="none" stroke="white" stroke-width="1.6"/><circle cx="16" cy="16" r="3.4" fill="white"/></svg>') } };
   if (method === "public:getMe") return { logged_in: false, language: "zh-CN" };
   if (method === "common:getNodes") return Object.fromEntries(demoNodes.map(n => [n.uuid, n]));
   if (method === "common:getNodesLatestStatus") return Object.fromEntries(demoNodes.map((n, i) => [n.uuid, { client: n.uuid, time: now, online: true, cpu: 12 + i * 7.3, ram: n.mem_total * (0.25 + i * 0.08), ram_total: n.mem_total, disk: n.disk_total * (0.18 + i * 0.05), disk_total: n.disk_total, swap: 0, swap_total: 0, load: 0.3 + i * 0.15, net_in: 1250000 + i * 400000, net_out: 650000 + i * 200000, net_total_up: (70 + i * 45) * 1073741824, net_total_down: (100 + i * 30) * 1073741824, process: 96 + i * 15, connections: 128 + i * 24, connections_udp: 12, uptime: 86400 * (12 + i), ping: { "1": { name: "Demo DNS", latest: 20 + i * 12, avg: 22 + i * 12, min: 18, max: 75, loss: 0, tail: 38 } } }]));
   if (method === "public:getPublicPingTasks") return [{ id: 1, name: "Demo DNS", default_on: true, type: "icmp", interval: 60, clients: demoNodes.map(n => n.uuid) }];
-  if (method === "public:queryMetrics") return { series: (params.entity_ids || []).flatMap((id: string, i: number) => (params.metric_keys || []).map((key: string) => ({ entity_id: id, metric_key: key, tags: key.startsWith("ping.") ? { task_id: "1" } : {}, interval_seconds: 900, points: Array.from({ length: 48 }, (_, j) => ({ time: new Date(Date.now() - (47 - j) * 1800000).toISOString(), value: key === "ping.loss" ? 0 : key === "ping.latency_ms" ? 24 + i * 15 + Math.sin(j * 0.7 + i) * 7 : key.startsWith("traffic.") ? (0.6 + i * 0.3 + Math.sin(j / 4) * 0.2) * 1073741824 : (0.8 + i * 0.5 + Math.sin(j / 3) * 0.2) * 1048576 })) }))) };
+  if (method === "public:queryMetrics") return { series: (params.entity_ids || []).flatMap((id: string, i: number) => (params.metric_keys || []).map((key: string) => ({ entity_id: id, metric_key: key, tags: key.startsWith("ping.") ? { task_id: "1" } : {}, interval_seconds: 900, points: Array.from({ length: 48 }, (_, j) => ({ time: new Date(Date.parse(now) - (47 - j) * 1800000).toISOString(), value: key === "ping.loss" ? 0 : key === "ping.latency_ms" ? 24 + i * 15 + Math.sin(j * 0.7 + i) * 7 : key.startsWith("traffic.") ? (0.6 + i * 0.3 + Math.sin(j / 4) * 0.2) * 1073741824 : (0.8 + i * 0.5 + Math.sin(j / 3) * 0.2) * 1048576 })) }))) };
   throw Error(`Unmocked public RPC blocked: ${method}`);
 }
 
@@ -44,12 +96,32 @@ function rpc(method: string, params: Record<string, any> = {}): unknown {
     case "admin:virtualnet.profiles": return nodes.slice(1).map((n, i) => ({ peer_id: n.id, address: n.ipv4, port: 22, username: "operator", fingerprint: "", auth_type: "key", sudo: false, has_credentials: true, paused: false, node_uuid: `demo-node-0${i + 2}` }));
     case "admin:virtualnet.settings": return { control_url: "https://head.example.com", control_ip: "10.144.144.1", easytier_rpc: "127.0.0.1:15888", easytier_instance: "default" };
     case "admin:virtualnet.network.addresses": return { cidr: network.cidr, next: "10.144.144.5", reserved: { "10.144.144.1": peer.hostname }, observed: Object.fromEntries(nodes.map(n => [n.ipv4, n.id])), conflicts: [], discovery_error: false };
+    case "admin:virtualnet.network.template": return { config: 'ipv4 = "10.144.144.1/24"\n[network_identity]\nnetwork_name = "enb-demo-mesh"\nnetwork_secret = "<masked>"\n' };
     case "admin:virtualnet.permissions": return {
       policy: { peer_id: peer.id, revision: 1, node_image: "", projects: [{ name: "demo-web", directory: "/srv/demo-web" }], node_terminal: true, node_files: false, node_exec: false, node_mcp: false, node_firewall: false, node_protection: false, node_containers: true, host_terminal: true, host_files: true, host_exec: false, node_docker: true },
       node_associated: true,
       agent: { remote_control_enabled: true, remote_permissions: "terminal" },
     };
     case "admin:services.list": return params.profile_id ? { policy, targets: [target], tasks: [] } : { hosts: [{ id: hostID, name: peer.hostname, address: "10.144.144.1", sudo: false }, { id: "demo-host-02", name: "demo-relay-02", address: "10.144.144.2", sudo: false }] };
+    case "admin:services.nginx": {
+      if (params.action === "status") return { status: { package: "apt", version: "1.28.0", service: "active", apt_available: true, can_manage: true } };
+      if (params.action === "proxy-list") return { sites: [proxySite] };
+      if (params.action === "proxy-preview") return { site: params.site, config: nginxConfig };
+      throw Error("Preview blocks Nginx changes");
+    }
+    case "admin:services.nginx_config": {
+      if (["list", "sync"].includes(params.action)) return { sync: nginxSync };
+      if (params.action === "read") return { content: nginxConfig };
+      throw Error("Preview blocks Nginx changes");
+    }
+    case "admin:nodemgt.root_cert.list": return [{ id: "demo-cert", domain: "example.com", status: "issued", not_after: "2027-03-01T00:00:00Z" }];
+    case "admin:nodemgt.template.list": return templateDemo;
+    case "admin:nodemgt.rules.inspect": return { config: params.kind === "clash" ? {
+      settings: { mode: "rule", "log-level": "info", "mixed-port": 7890, "allow-lan": false, ipv6: true, "dns.enable": true, "dns.enhanced-mode": "fake-ip", "dns.nameserver": ["https://dns.example.com/dns-query"] }, rules: mihomoRules,
+      providers: [{ name: "custom-sites", type: "inline", behavior: "domain", format: "", url: "", interval: 0, rule_set_id: "demo-sites" }], policies: ["DIRECT", "REJECT", "PROXY"],
+    } : { settings: { "dns-server": "system", ipv6: true }, rules: shadowContent.split("[Rule]\n")[1].trim().split("\n"), providers: [], policies: ["DIRECT", "REJECT", "PROXY"] }, rule_sets: ruleSets };
+    case "admin:nodemgt.ruleset.list": return { rule_sets: ruleSets, references: { "demo-sites": [{ id: "demo-mihomo", name: "日常分流 · Mihomo" }] } };
+    case "admin:nodemgt.template.preview": return { body: params.template.content, warnings: [] };
     case "admin:containers.operation": {
       let data: unknown;
       if (params.action === "inventory") data = policy.containers;
@@ -89,7 +161,7 @@ export function installFixtures() {
     else if (url.pathname === "/api/admin/client/list") result = [{ uuid: "demo-node-01", name: peer.hostname, deployment_status: "applied", region: "", region_override: "" }];
     else if (url.pathname === "/api/admin/client/remote/authorize") result = { data: { grant: "fictional-preview-grant" } };
     else if (url.pathname === "/api/admin/client/remote/revoke") result = {};
-    else if (url.pathname === "/api/rpc2") result = { jsonrpc: "2.0", id: body.id, result: rpc(body.method, body.params) };
+    else if (url.pathname === "/api/rpc2") result = Array.isArray(body) ? body.map(item => ({ jsonrpc: "2.0", id: item.id, result: rpc(item.method, item.params) })) : { jsonrpc: "2.0", id: body.id, result: rpc(body.method, body.params) };
     else throw Error(`Unmocked request blocked: ${url.pathname}`);
     return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
   };

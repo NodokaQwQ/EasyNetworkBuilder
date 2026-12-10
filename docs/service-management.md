@@ -61,6 +61,8 @@ Compose 应用先校验并拉取镜像，再备份、原子替换源文件，执
 
 ## 本机 Nginx
 
+![所选服务器的 Nginx 状态、配置同步和反向代理（虚构数据）](images/nginx-management.png)
+
 在「服务管理」选择服务器，再打开「本机 Nginx」。这里的本机指所选服务器的宿主机。页面通过虚拟内网中已保存且核验指纹的 SSH 连接读取 dpkg 包版本和 `nginx.service` 状态，不依赖 Node 容器或 Docker Socket。
 
 - 未检测到 Nginx 且服务器支持 APT 时，页面提供「通过 APT 安装 Nginx」。管理员重新验证并确认目标后，Head 在宿主机执行 `apt-get update` 和 `apt-get install nginx`。安装任务会在后台运行，页面自动刷新结果；软件包安装脚本可能启动服务并监听 80 端口。
@@ -68,6 +70,8 @@ Compose 应用先校验并拉取镜像，再备份、原子替换源文件，执
 - 检测到非 APT 安装或 dpkg 状态异常时，页面提示在宿主机处理。容器中的 Nginx 仍在「容器」标签页管理。
 
 ### 反向代理与 TLS
+
+![站点域名、上游与证书选择（虚构数据）](images/nginx-proxy.png)
 
 1. 在「本机 Nginx → 反向代理」填写完整站点域名和上游地址，例如 `app.example.com` → `http://127.0.0.1:8080`。上游地址从所选宿主机访问；站点的 DNS 需指向该服务器。支持 WebSocket，HTTPS 上游使用目标机器的系统 CA 验证证书。
 2. 选择 HTTP（80 端口）或 HTTPS（443 端口）。HTTPS 可选用「节点管理 → 证书」中已签发、由 Head 持有私钥的证书，也可通过 HTTPS 控制台上传 PEM 证书链和未加密私钥。只保存在 Node 内的私钥不可直接选择。证书须覆盖站点域名并处于有效期内；证书续期后需重新应用到 Nginx。

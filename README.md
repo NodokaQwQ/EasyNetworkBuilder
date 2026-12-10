@@ -8,12 +8,12 @@
 
 ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web、Agent 二次开发，可在一个面板中管理服务器监控、Xray / sing-box、用户订阅、EasyTier 设备与宿主机。
 
-[项目特点](#项目特点) · [界面预览](#界面预览) · [功能概览](#功能概览) · [快速开始](#快速开始) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [开发](#开发) · [上游与许可证](#上游与许可证)
+[项目特点](#项目特点) · [快速开始](#快速开始) · [功能概览](#功能概览) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [界面预览](#界面预览) · [开发](#开发) · [上游与许可证](#上游与许可证)
 
 **分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Node GPLv3](node/LICENSE)**。管理前端上游授权待确认，完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
-> 当前稳定版本见[发布目录](releases/README.md)（Linux/amd64）。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
+> 当前稳定版：**Head 0.2.23 · Node 0.2.1**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
 
 ## 项目特点
 
@@ -45,6 +45,10 @@ Xray 与 sing-box 可分别选择 Node 自带的集成内核，或从官方发�
 
 Head 与 Node 独立发布，从受信 Git 清单发现版本，按不可变镜像 digest 部署。Head 更新由宿主机独立更新器执行，无需向 Head 容器开放 Docker Socket；通过来源版本检查、停机快照、就绪校验和失败恢复控制升级过程。
 
+### 规则表单与用户订阅
+
+在「节点管理 → 规则管理」用表单维护 DNS、域名、关键词、IP 网段和地区分流，或切换源码保留高级配置。Mihomo 与 Shadowrocket 可以引用自定义规则集，也可使用公开维护的在线列表。Shadowrocket 按用户分别提供节点订阅和配置文件链接，详见[规则管理指南](docs/rule-management.md)。
+
 ### Material Design 3 界面
 
 管理后台采用 Material You 风格的明暗配色、统一组件与图表样式，并使用 Inter、JetBrains Mono 和 Material Symbols。公共监控页与管理后台分离，内置 **ENB Material You** 主题，支持节点卡片、列表、流量与网络质量趋势以及节点详情。
@@ -53,58 +57,67 @@ Head 与 Node 独立发布，从受信 Git 清单发现版本，按不可变镜�
 
 ENB 基于 **Lite-Plus** 二次开发。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。控制端源码位于 `head/`，分为 `backend/` 和 `frontend/`，节点端位于 `node/`。上游归属、导入基线及原许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与各组件声明中。
 
-## 界面预览
+## 快速开始
 
-以下截图使用虚构的设备、地址与流量数据，展示公共监控页和管理后台的操作入口。
+### 环境要求
 
-### 公共监控大屏 · ENB Material You
+- 官方稳定版支持 **Linux / amd64**。
+- Head 可通过 systemd 安装脚本、原生可执行程序或 Docker Compose 部署。
+- 受管 Node 通过 SSH 安装，目标服务器需具备 Docker Compose v2、iproute2 及可用端口。
+- EasyTier 成员部署还需要 TUN。网络接入步骤见[单一网络管理](deploy/easytier/NETWORK.md)。
+- 正式访问配置域名、可信 HTTPS 和反向代理。
 
-![ENB 公共监控大屏：服务器概览、流量趋势、延迟曲线与节点卡片（虚构数据）](docs/images/public-dashboard.png)
+### 部署 Head（三选一）
 
-### 管理后台 · EasyTier 虚拟内网
+**方式一：一键安装（推荐，systemd）**
 
-![ENB 虚拟内网：设备发现、SSH 配置与 Node 生命周期操作（虚构数据）](docs/images/virtual-network.png)
+在 Linux/amd64 服务器上执行，需要 Python 3：
 
-### Mesh 观测与 IPv4 规划
+```sh
+curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
+```
 
-点击节点可查看观测到的直连和延迟；添加服务器时可查看已预留的 IPv4 和下一个建议地址。
+脚本选择当前稳定版，下载并校验原生安装包，启动 `enb-head.service`，数据位于 `/var/lib/enb-head/data`。指定版本时使用：
 
-![ENB Mesh 拓扑、虚拟 IPv4 地址规划与高级网络维护入口（虚构数据）](docs/images/mesh-ip-planning.png)
+```sh
+curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.2.23
+```
 
-### Node 与宿主机分层授权
+**方式二：原生可执行程序**
 
-在设备权限页分别授权 Node 功能、宿主机 SSH / SFTP / 命令和指定 Compose 项目。宿主机命令使用 SSH 登录账号的权限。
+从 [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/latest) 下载 `enb-head-linux-amd64.tar.gz` 和对应 `.sha256`，在下载目录执行：
 
-![ENB Node 与宿主机分层权限：独立功能开关与 Compose 白名单（虚构数据）](docs/images/node-host-permissions.png)
+```sh
+sha256sum -c enb-head-linux-amd64.tar.gz.sha256
+mkdir -m 700 enb-head
+tar -xzf enb-head-linux-amd64.tar.gz -C enb-head
+cd enb-head
+./enb-head server --listen 127.0.0.1:28777
+```
 
-### 卡片式容器管理与全页详情
+管理前端和公共主题已内嵌。使用 EasyTier 发现时另装 `easytier-cli`，通过 `ENB_EASYTIER_CLI` 指定路径；systemd 环境项写入 `/etc/enb-head.env`。详见[原生部署](deploy/native/README.md)。
 
-选择服务器后，可按备注、容器名或镜像搜索卡片。点击卡片查看资源采样、端口和启动配置。
+**方式三：Docker Compose**
 
-![ENB 容器卡片：服务器侧栏、资源采样与控制组件保护（虚构数据）](docs/images/container-cards.png)
+```sh
+git clone https://github.com/NodokaQwQ/EasyNetworkBuilder.git
+cd EasyNetworkBuilder
+mkdir -p data && chmod 700 data
+docker compose up -d
+```
 
-<details>
-<summary>展开查看全页详情、版本保留与 Compose 配置差异</summary>
+仓库 Compose 默认固定官方镜像 digest，可通过 `ENB_HEAD_IMAGE` 指定[稳定清单](releases/head-stable.json)中的镜像。
 
-在容器详情中可设置保留 0–100 个操作前版本，默认 1；选择 0 并确认即可关闭后续保存。版本保留配置与实际镜像，可写层文件、数据库和数据卷需单独备份。
+三种方式均从 `http://127.0.0.1:28777` 打开初始化向导，再进入 `/admin`。远程初始化使用 SSH 隧道，随后配置 HTTPS 反向代理。备份时保留完整数据目录，更新步骤见[部署与更新](#部署与更新)。
 
-![ENB 全页容器详情：独立版本数量、启动命令与端口映射（虚构数据）](docs/images/container-details.png)
+### 接入受管 Node
 
-编辑 Compose 时，先核对原项目的 YAML 与差异，点击「校验配置」，再确认应用。
+1. 在「虚拟内网 → 部署设置」填写主控 HTTPS 地址、可选虚拟 IP 映射及已有 EasyTier RPC / 实例名；也可先[创建或导入网络](deploy/easytier/NETWORK.md)。
+2. 为设备配置 SSH，从独立可信渠道核实主机指纹，保存凭据并测试连接。
+3. 在「权限与宿主机管理」授权所需功能，检查端口和 Docker Compose 条件后确认部署。
+4. 等待 Node 回连，核对采集网卡和指标，再配置代理、用户与订阅。
 
-![ENB Compose 配置编辑、差异预览与校验（虚构数据）](docs/images/service-config-diff.png)
-
-更多画面见[完整图片索引](docs/images/README.md)，包括关闭版本保存确认、控制组件保护、资源清单、新建 Compose 和非交互命令。
-
-</details>
-
-### 代理内核独立管理 · 暗色模式
-
-分别为 Xray 与 sing-box 选择运行模式和目标版本。开启自动升级后，Node 定期检查官方稳定版。
-
-![ENB 代理内核独立管理：模式、版本、自动升级与能力限制（虚构数据，暗色模式）](docs/images/proxy-core-manager.png)
-
-从初始化到日常运维见 [使用与配置指南](docs/guide.md)；截图来源、脱敏规则和复现方式见 [图片说明](docs/images/README.md)。
+Head 本机也可部署 Node，步骤见[使用指南](docs/guide.md#head-宿主机部署-node)。
 
 ## 功能概览
 
@@ -130,7 +143,8 @@ ENB 基于 **Lite-Plus** 二次开发。监控、双内核管理、订阅、账�
 | 路由与转发 | 配置路由规则，连接线路机与落地入站，多条线路可复用落地 |
 | 用户与套餐 | 用户启停、额度、有效期、套餐分配与用量统计 |
 | 证书 | 代理入站相关证书管理与配置关联 |
-| 订阅 | 节点列表及 Clash / Mihomo、sing-box、Loon、Surge 等客户端模板；按系统、套餐和订阅绑定模板，支持客户端识别、预览与二维码 |
+| 订阅 | 节点列表及 Clash / Mihomo、sing-box、Loon、Surge 等客户端模板；Shadowrocket 节点与配置链接；按系统、套餐和订阅绑定，支持客户端识别、预览与二维码 |
+| 规则管理 | Mihomo / Shadowrocket 基础配置与分流表单、源码编辑、规则排序、在线来源、自定义规则集及公开列表导入 |
 
 Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板，在预览中核对节点与参数后导入客户端。详见[订阅文档](head/backend/docs/subscription-templates.md)。
 
@@ -179,69 +193,6 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
 
 基础监控由 Node 直接连接 Head。需要虚拟内网时，可使用已有 RPC 或受管 SSH 观测点发现设备，也可先部署 EasyTier 成员，再关联并部署 Node。
 
-## 快速开始
-
-### 环境要求
-
-- 官方稳定镜像平台：**Linux / amd64**。
-- Head 支持 systemd 安装脚本、原生可执行程序和 Docker Compose。受管 Node 仍通过 SSH 部署，目标机需要 Docker 和 Compose v2。
-- 使用已有 EasyTier RPC 发现时，应先由管理员完成组网、RPC 访问控制及 Head 到 RPC 的连通性配置。
-- 经 SSH 部署 EasyTier 成员需 Docker Compose 和 TUN。支持的系统可在高级维护中安装缺失依赖、放行监听端口；云安全组另行配置。见[单一网络管理](deploy/easytier/NETWORK.md)。
-- 正式访问需配置可信 HTTPS、域名解析和反向代理；虚拟 IP 映射用于 Node 到主控的地址解析。
-
-### 部署 Head（三选一）
-
-**方式一：一键安装（推荐，systemd）**
-
-自动选择稳定 Head 版本（Linux/amd64，需要 Python 3）：
-
-```sh
-curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
-```
-
-Head 0.2.22 已提供原生安装包、SHA-256 校验文件和安装脚本，见 [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.2.22)。
-
-也可指定 [GitHub Release](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases) 中已提供原生附件的版本：
-
-```sh
-curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version X.Y.Z
-```
-
-脚本下载并校验该版本的压缩包，安装并启动 `enb-head.service`，数据位于 `/var/lib/enb-head/data`。同版本可重跑；已有其他版本或部署冲突时会停止。
-
-**方式二：原生可执行程序**。从同一 Release 下载 `enb-head-linux-amd64.tar.gz` 和对应的 `.sha256`，在下载目录运行：
-
-```sh
-sha256sum -c enb-head-linux-amd64.tar.gz.sha256
-mkdir -m 700 enb-head
-tar -xzf enb-head-linux-amd64.tar.gz -C enb-head
-cd enb-head
-./enb-head server --listen 127.0.0.1:28777
-```
-
-管理前端和公共主题已内嵌。需要 EasyTier 功能时，在宿主机另装 `easytier-cli`，可通过 `ENB_EASYTIER_CLI` 指定绝对路径；systemd 部署在 `/etc/enb-head.env` 配置后重启服务。
-
-**方式三：Docker Compose**。在仓库根目录用 Compose v2 启动；默认镜像已固定到官方 digest，也可通过 `ENB_HEAD_IMAGE` 指定[稳定清单](releases/head-stable.json)中的镜像。
-
-```sh
-git clone https://github.com/NodokaQwQ/EasyNetworkBuilder.git
-cd EasyNetworkBuilder
-mkdir -p data && chmod 700 data
-docker compose up -d
-```
-
-三种方式都从 `http://127.0.0.1:28777` 打开首次配置向导，再进入 `/admin`。远程初始化使用 SSH 隧道，对外服务配置 HTTPS 反向代理。备份时保留完整 `data/`（数据库、实例密钥及其他持久数据）。原生部署按[原生运行与升级说明](deploy/native/README.md)操作，Compose 实例使用[镜像更新流程](#部署与更新)。
-
-### 接入受管 Node
-
-1. 按 [EasyTier 接入说明](deploy/easytier/README.md) 配置已有 RPC 的访问方式。
-2. 在「虚拟内网 → 部署设置」填写主控 HTTPS 地址、可选虚拟 IP 映射及 EasyTier RPC / 实例名。
-3. 为目标设备配置 SSH，**从独立可信渠道核实主机指纹**，再保存凭据并测试连接。
-4. 在「权限与宿主机管理」只授权所需功能，检查目标端口与部署条件后确认部署。
-5. 等待 Node 回连，在设备详情核对采集网卡、内核配置，并从客户端连接所配置的代理。
-
-部署前准备好 Docker、sudo 权限及所需端口。EasyTier 的依赖安装和端口放行在「高级维护」中单独操作。
-
 ## 部署与更新
 
 | 场景 | 文档 |
@@ -255,8 +206,8 @@ docker compose up -d
 | Head 独立更新器、首次接入、数据布局与失败恢复 | [Head 更新器](deploy/updater/README.md) |
 | 受管 Node 升级、内核数据快照与回滚 | [Node 更新](deploy/updater/NODE.md) |
 | 稳定清单、构建发布、兼容来源与镜像校验 | [版本目录与发布流程](releases/README.md) |
-| 查看 Head / Node 0.1.0 的版本变更与兼容路径 | [0.1.0 发布说明](releases/0.1.0.md) |
-| 此前已发布 Head 基线及验证范围 | [Head 0.0.5](releases/0.0.5.md) |
+| 规则表单、在线来源、Shadowrocket 节点与配置订阅 | [规则管理](docs/rule-management.md) |
+| 当前 Head 版本变化与升级路径 | [Head 0.2.23](releases/0.2.23.md) |
 
 - 受管 Compose 部署可在面板检查更新，从稳定清单选择兼容版本。先更新 Head，待就绪后再单独更新 Node。
 - Head 更新器需安装在宿主机上。使用单实例、本地 SQLite 和持久数据 bind 挂载；将更新器 Socket 目录挂给 Head。
@@ -273,6 +224,7 @@ docker compose up -d
 | SSH 账号、端口、凭据、指纹及部署 sudo | 虚拟内网 → 对应设备 SSH 配置 |
 | Node 权限、宿主机入口与 Compose 目录授权 | 对应设备 → 权限与宿主机管理 |
 | 代理入站、出站、路由、用户与订阅 | 节点管理对应页面 |
+| Mihomo / Shadowrocket 规则及自定义规则集 | 节点管理 → 规则管理 |
 | Head 监听、持久数据、网络模式及 CLI 路径 | Compose 配置、原生启动参数或 systemd 环境文件 |
 | 更新器路径、Socket 与 systemd | root 控制的宿主机配置 |
 
@@ -280,6 +232,49 @@ docker compose up -d
 
 - **选择采集网卡**：整机流量取自宿主出口网卡，用户和套餐用量取自代理内核。使用多出口、bond、VLAN 或隧道时，请核对包含和排除的网卡。
 - **检查监听端口**：host 网络直接占用宿主机端口。准备从 bridge 迁移时，先保存 Token、配置与快照，核对 IPv4 / IPv6 监听和端口占用，再安排维护窗口。
+
+## 界面预览
+
+以下画面于 2026-12-11 从 Head 0.2.23 与公共主题 1.2.2 的界面组件生成，使用虚构设备、地址和指标。完整图片与复现步骤见[图片说明](docs/images/README.md)。
+
+### 公共监控大屏
+
+![ENB 公共监控：服务器、当前速率与网络质量趋势（虚构数据）](docs/images/public-dashboard.png)
+
+### 规则管理与配置表单
+
+在一个页面维护 Mihomo 与 Shadowrocket，选择域名、关键词、IP 网段和地区规则，调整顺序并预览生成配置。
+
+![规则管理：基础配置、匹配方式、策略及规则排序（虚构数据）](docs/images/rule-form.png)
+
+![自定义规则集：导入公开列表并供模板共用（虚构数据）](docs/images/custom-rule-sets.png)
+
+### EasyTier 虚拟内网
+
+![虚拟内网：设备发现、Head 宿主机、SSH 关联与 Node 操作（虚构数据）](docs/images/virtual-network.png)
+
+### 容器与服务
+
+![容器管理：服务器侧栏、运行状态和资源采样（虚构数据）](docs/images/container-cards.png)
+
+### 宿主机 Nginx
+
+![本机 Nginx：运行状态、配置同步与反向代理（虚构数据）](docs/images/nginx-management.png)
+
+<details>
+<summary>查看 Mesh、权限、容器详情、Compose 和代理内核</summary>
+
+![Mesh 直连观测与 IPv4 规划（虚构数据）](docs/images/mesh-ip-planning.png)
+
+![Node 与宿主机分层权限（虚构数据）](docs/images/node-host-permissions.png)
+
+![容器详情与操作前版本保留（虚构数据）](docs/images/container-details.png)
+
+![Compose 配置草稿、差异与校验（虚构数据）](docs/images/service-config-diff.png)
+
+![代理内核独立管理（虚构数据，暗色模式）](docs/images/proxy-core-manager.png)
+
+</details>
 
 ## 开发
 

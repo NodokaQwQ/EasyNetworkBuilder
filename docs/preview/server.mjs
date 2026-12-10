@@ -8,6 +8,7 @@ const theme = path.resolve(root, "../../enb-theme");
 const dependency = (name) => path.join(web, "node_modules", name);
 const { createServer } = await import(pathToFileURL(dependency("vite/dist/node/index.js")));
 const { default: react } = await import(pathToFileURL(dependency("@vitejs/plugin-react/dist/index.mjs")));
+const { default: tailwind } = await import(pathToFileURL(dependency("@tailwindcss/vite/dist/index.mjs")));
 const server = await createServer({
   configFile: false,
   root,
@@ -17,7 +18,7 @@ const server = await createServer({
     if (source.startsWith(web + "/src/") && importer?.startsWith(theme + "/")) {
       return this.resolve(path.join(theme, "src", source.slice((web + "/src/").length)), importer, { skipSelf: true });
     }
-  } }, react()],
+  } }, react(), tailwind()],
   resolve: {
     alias: {
       "@": path.join(web, "src"),
