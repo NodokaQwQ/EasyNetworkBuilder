@@ -2,6 +2,7 @@
   "name": "enb-head-web",
   "private": true,
   "version": "0.2.23",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

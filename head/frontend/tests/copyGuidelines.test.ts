@@ -51,7 +51,7 @@ test("empty search results are distinct from read errors and unread resource lis
 
 test("usage notice reflects component licensing rather than an inherited privacy policy", () => {
   const notice = read("../src/utils/field.ts");
-  assert.match(notice, /Head 后端使用 MIT；Node 使用 GPLv3/);
-  assert.match(notice, /管理前端的上游授权仍待确认/);
+  assert.match(notice, /Head 前后端使用 MIT；Node 使用 GPLv3/);
+  assert.doesNotMatch(notice, /上游授权.*待确认/);
   assert.doesNotMatch(notice, /我们可能会收集|全部且唯一|极其重要|本软件\/Lite-Plus/);
 });

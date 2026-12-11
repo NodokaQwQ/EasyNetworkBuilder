@@ -16,4 +16,4 @@ npm run build
 
 ## 来源与许可
 
-管理前端的上游授权仍待确认，ENB 自有改动和依赖分别遵循各自许可。详情见 [LICENSING.md](LICENSING.md)。
+管理前端使用 [MIT 许可证](LICENSE)。保留上游版权声明，第三方依赖与素材遵循各自许可，详情见 [LICENSING.md](LICENSING.md)。

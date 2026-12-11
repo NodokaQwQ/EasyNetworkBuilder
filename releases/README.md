@@ -74,7 +74,7 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 ## 发布步骤
 
-源码目录为 `head/backend/`、`head/frontend/` 和 `node/`，镜像主程序为 `/app/head`、`/app/node`。Go linker 参数使用 ENB 模块路径。Head 后端使用 MIT，Node 使用 GPLv3，前端上游授权待确认，详见 [LICENSE](../LICENSE)。发布前核对第三方许可；分发 Node 时提供精确构建对应的源码、依赖源码、构建／安装材料和许可证。
+源码目录为 `head/backend/`、`head/frontend/` 和 `node/`，镜像主程序为 `/app/head`、`/app/node`。Go linker 参数使用 ENB 模块路径。Head 前后端使用 MIT，Node 使用 GPLv3，详见 [LICENSE](../LICENSE)。发布前核对第三方许可；分发 Node 时提供精确构建对应的源码、依赖源码、构建／安装材料和许可证。
 
 1. 完成开发、测试与审阅，更新 `versions.json` 和源码默认版本后提交。只递增本次变更的组件版本；已发布版本与 digest 保持不变。正式镜像通过构建参数写入版本和提交 ID。
 2. 运行 `python3 scripts/release.py validate` 检查目录。GitHub Actions 在清单／脚本变动时执行同一检查。
@@ -107,7 +107,7 @@ python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEA
 
 ### Head 原生附件
 
-推送新的 `head-vX.Y.Z` 标签后，[原生附件工作流](../.github/workflows/head-native-release.yml)使用同一 Head Dockerfile 的 `native-head` 构建目标导出 Linux/amd64 可执行程序。它校验版本与提交、打包并测试首次初始化和内嵌管理界面，随后将 `install-head.sh`、`enb-head-linux-amd64.tar.gz` 和对应 `.sha256` 附到该标签的 GitHub Release。已有附件不会被替换；若该标签还没有 Release，则创建草稿，由维护者审核后发布。旧标签不会自动补建。前端再分发授权和镜像、原生包的第三方声明应在公开发布前一并审核。
+推送新的 `head-vX.Y.Z` 标签后，[原生附件工作流](../.github/workflows/head-native-release.yml)使用同一 Head Dockerfile 的 `native-head` 构建目标导出 Linux/amd64 可执行程序。它校验版本与提交、打包并测试首次初始化和内嵌管理界面，随后将 `install-head.sh`、`enb-head-linux-amd64.tar.gz` 和对应 `.sha256` 附到该标签的 GitHub Release。已有附件不会被替换；若该标签还没有 Release，则创建草稿，由维护者审核后发布。旧标签不会自动补建。镜像和原生包应包含 Head 前后端的 MIT 许可证与适用的第三方声明。
 
 需要本地构建并验收相同的附件时，从仓库根目录运行（将 `VERSION` 换为待验证版本，并使用干净源码）：
 

@@ -10,7 +10,7 @@ export const Eula = `ENB 使用与许可说明
   执行删除、重建或升级前，请核对目标并备份配置和业务数据。容器操作前版本保存的是配置和镜像，数据库、数据卷和可写层文件需单独备份。
 
 组件许可
-  Head 后端使用 MIT；Node 使用 GPLv3。管理前端的上游授权仍待确认。ENB 自有主题、文档和工具使用 MIT；第三方代码、字体、图标和其他依赖遵循各自许可证。
+  Head 前后端使用 MIT；Node 使用 GPLv3。ENB 自有主题、文档和工具使用 MIT；第三方代码、字体、图标和其他依赖遵循各自许可证。
   复制、修改和分发时，请遵守相应组件的许可证并保留版权声明。分发 Node 时，须按 GPL 提供对应源码和必要的构建、安装材料。
   完整许可范围：https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/LICENSE
 
