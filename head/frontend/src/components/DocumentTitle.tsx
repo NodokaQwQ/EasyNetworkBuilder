@@ -14,11 +14,17 @@ export default function DocumentTitle() {
   useEffect(() => {
     if (pathname === "/terminal") return;
 
+    const admin = pathname === "/admin" || pathname.startsWith("/admin/") ||
+      pathname === "/manage" || pathname.startsWith("/manage/");
+    // The response already carries the configured public title. Keep it until
+    // site metadata arrives instead of briefly replacing it with a fallback.
+    if (!admin && !publicInfo) return;
+
     document.title =
-      pathname === "/admin" || pathname.startsWith("/admin/")
+      admin
         ? ADMIN_TITLE
         : publicInfo?.sitename?.trim() || PUBLIC_TITLE;
-  }, [pathname, publicInfo?.sitename]);
+  }, [pathname, publicInfo]);
 
   return null;
 }

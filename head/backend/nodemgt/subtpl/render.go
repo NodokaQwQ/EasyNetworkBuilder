@@ -142,7 +142,7 @@ func proxiesWithNodes(nodes []sub.Node, extra []string) ([]substore.Proxy, map[s
 		switch fmt.Sprint(p["type"]) {
 		case "ss", "vmess", "vless", "trojan", "hysteria", "hysteria2", "tuic", "anytls", "http", "socks", "socks5":
 		default:
-			warnings = append(warnings, "An external node uses a protocol outside Lite-Plus subscription support")
+			warnings = append(warnings, "An external node uses a protocol outside ENB subscription support")
 			continue
 		}
 		if hasNode {

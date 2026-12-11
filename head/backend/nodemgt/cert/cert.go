@@ -157,7 +157,7 @@ func IssueLocalTestCA(domain string, csrPEM string) (*Result, error) {
 	}
 	caTmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "Lite-Plus Test CA"},
+		Subject:               pkix.Name{CommonName: "ENB Test CA"},
 		NotBefore:             time.Now().UTC().Add(-time.Hour),
 		NotAfter:              time.Now().UTC().Add(24 * time.Hour),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,

@@ -197,6 +197,9 @@ func TestRenderApplicationIdentityUsesBackendNameAndFavicon(t *testing.T) {
 	htmlStr := `<html><head>
 <title>Theme title</title>
 <meta name="apple-mobile-web-app-title" content="Theme application" />
+<meta name="application-name" content="Old application" />
+<meta property="og:title" content="Old social title" />
+<meta name="twitter:title" content="Old card title" />
 <link rel="shortcut icon" href="relative-favicon.ico" />
 <link rel="icon" type="image/png" href="/theme-icon.png" />
 <link rel="apple-touch-icon" href="/theme-touch-icon.png" />
@@ -206,6 +209,9 @@ func TestRenderApplicationIdentityUsesBackendNameAndFavicon(t *testing.T) {
 	for _, want := range []string{
 		`<title>Nomi &amp; Friends</title>`,
 		`<meta name="apple-mobile-web-app-title" content="Nomi &amp; Friends" />`,
+		`<meta name="application-name" content="Nomi &amp; Friends" />`,
+		`<meta property="og:title" content="Nomi &amp; Friends" />`,
+		`<meta name="twitter:title" content="Nomi &amp; Friends" />`,
 		`<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />`,
 		`<meta name="apple-mobile-web-app-status-bar-style" content="default" />`,
 		`<link rel="icon" href="/favicon.ico" />`,
@@ -215,7 +221,7 @@ func TestRenderApplicationIdentityUsesBackendNameAndFavicon(t *testing.T) {
 			t.Fatalf("renderApplicationIdentity() = %q, want fragment %q", got, want)
 		}
 	}
-	for _, stale := range []string{"Theme application", "/theme-icon.png", "/theme-touch-icon.png"} {
+	for _, stale := range []string{"Theme application", "Old application", "Old social title", "Old card title", "/theme-icon.png", "/theme-touch-icon.png"} {
 		if strings.Contains(got, stale) {
 			t.Fatalf("renderApplicationIdentity() retained stale metadata %q: %q", stale, got)
 		}
@@ -237,6 +243,25 @@ func TestRenderApplicationIdentityUsesBackendNameAndFavicon(t *testing.T) {
 	}
 	if rerendered := renderApplicationIdentity(got, `Nomi & Friends`); strings.Count(rerendered, publicThemeColorSyncMarker) != 1 {
 		t.Fatalf("public theme-color sync was injected more than once: %q", rerendered)
+	}
+}
+
+func TestInitialSystemIdentityIsENBWithoutClientJavaScript(t *testing.T) {
+	initial := `<html><head><title>Lite-Plus Monitor</title><meta name="apple-mobile-web-app-title" content="Lite-Plus" /><meta property="og:title" content="Lite-Plus" /></head><body><div id="root"></div></body></html>`
+	got := renderSystemApplicationIdentity(initial, adminApplicationTitle)
+	for _, fragment := range []string{`<title>ENB</title>`, `name="apple-mobile-web-app-title" content="ENB"`, `name="application-name" content="ENB"`, `property="og:title" content="ENB"`, `name="twitter:title" content="ENB"`} {
+		if !strings.Contains(got, fragment) {
+			t.Fatalf("initial system response missing %s", fragment)
+		}
+	}
+	if strings.Contains(got, "Lite-Plus") || strings.Contains(got, documentTitleSyncMarker) {
+		t.Fatal("system identity retains an old title or a competing title observer")
+	}
+	public := renderApplicationIdentity(initial, `My $1 & Site`)
+	for _, fragment := range []string{`<title>My $1 &amp; Site</title>`, `name="apple-mobile-web-app-title" content="My $1 &amp; Site"`, `property="og:title" content="My $1 &amp; Site"`} {
+		if !strings.Contains(public, fragment) {
+			t.Fatalf("public identity altered a custom site name: %s", fragment)
+		}
 	}
 }
 
@@ -339,7 +364,7 @@ func TestCustomHTMLIsLimitedToPublicPages(t *testing.T) {
 		}
 		expectedTitle := "My Lite"
 		if isAdminApplicationPath(tt.path) {
-			expectedTitle = adminApplicationTitle
+			expectedTitle = "ENB"
 		}
 		statusBar := `<meta name="apple-mobile-web-app-status-bar-style" content="default" />`
 		for _, want := range []string{
@@ -403,7 +428,9 @@ func TestAdminApplicationPath(t *testing.T) {
 		"/administrator":   false,
 		"/terminal":        false,
 		"/install":         false,
-		"/manage":          false,
+		"/manage":          true,
+		"/manage/legacy":   true,
+		"/management":      false,
 	}
 	for requestPath, want := range tests {
 		if got := isAdminApplicationPath(requestPath); got != want {
@@ -523,7 +550,7 @@ func TestVendoredLegacyAdminAppPathDetection(t *testing.T) {
 	}
 }
 
-func TestStaticServesOneDynamicManifestForPublicAndSystemUI(t *testing.T) {
+func TestStaticManifestKeepsCustomPublicNameAndFixedAdminName(t *testing.T) {
 	t.Chdir(t.TempDir())
 	gin.SetMode(gin.TestMode)
 	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
@@ -558,10 +585,14 @@ func TestStaticServesOneDynamicManifestForPublicAndSystemUI(t *testing.T) {
 		if err := json.Unmarshal(recorder.Body.Bytes(), &manifest); err != nil {
 			t.Fatalf("decode GET %s: %v", requestPath, err)
 		}
-		if manifest.ID != "/" || manifest.Name != "My Lite" || manifest.ShortName != "My Lite" {
+		wantName, wantDescription := "My Lite", "My monitor"
+		if requestPath == "/system-assets/manifest.json" {
+			wantName, wantDescription = "ENB", "Easy Network Builder 管理面板"
+		}
+		if manifest.ID != "/" || manifest.Name != wantName || manifest.ShortName != wantName {
 			t.Fatalf("GET %s identity = (%q, %q, %q)", requestPath, manifest.ID, manifest.Name, manifest.ShortName)
 		}
-		if manifest.Description != "My monitor" || manifest.StartURL != "/" || manifest.Scope != "/" {
+		if manifest.Description != wantDescription || manifest.StartURL != "/" || manifest.Scope != "/" {
 			t.Fatalf("GET %s routing metadata = %#v", requestPath, manifest)
 		}
 		if len(manifest.Icons) != 1 || manifest.Icons[0] != (webAppManifestIcon{

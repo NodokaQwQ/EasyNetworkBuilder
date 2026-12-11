@@ -167,7 +167,7 @@ func wellKnownProtectedResource(c *gin.Context) {
 		"authorization_servers":    []string{base},
 		"bearer_methods_supported": []string{"header"},
 		"scopes_supported":         []string{scopeAgentFull},
-		"resource_name":            "Lite MCP",
+		"resource_name":            "ENB MCP",
 	})
 }
 
@@ -1014,7 +1014,7 @@ func handleMCORS(c *gin.Context) {
 func mcpChallenge(c *gin.Context, errCode, message string) {
 	applyMCORS(c)
 	c.Header("Cache-Control", "no-store")
-	c.Header("WWW-Authenticate", `Bearer realm="Lite MCP", resource_metadata="`+instanceBase(c)+`/.well-known/oauth-protected-resource/mcp"`)
+	c.Header("WWW-Authenticate", `Bearer realm="ENB MCP", resource_metadata="`+instanceBase(c)+`/.well-known/oauth-protected-resource/mcp"`)
 	status := http.StatusUnauthorized
 	if errCode == "insufficient_scope" {
 		status = http.StatusForbidden

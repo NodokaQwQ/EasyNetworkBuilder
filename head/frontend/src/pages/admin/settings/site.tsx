@@ -117,7 +117,7 @@ export default function SiteSettings() {
     }
     const disposition = response.headers.get("content-disposition") || "";
     const filename =
-      disposition.match(/filename="?([^";]+)"?/i)?.[1] || `Lite-${scope}.zip`;
+      disposition.match(/filename="?([^";]+)"?/i)?.[1] || `ENB-${scope}.zip`;
     const objectURL = URL.createObjectURL(await response.blob());
     const anchor = document.createElement("a");
     anchor.href = objectURL;

@@ -113,7 +113,7 @@ export async function preparePrivateApplication(): Promise<void> {
   try {
     await deleteThemeCaches();
   } catch (reason) {
-    console.warn("Unable to clear Lite theme caches", reason);
+    console.warn("Unable to clear public theme caches", reason);
   }
   if (!changed) return;
   try {

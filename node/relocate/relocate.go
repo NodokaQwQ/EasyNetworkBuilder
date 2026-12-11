@@ -204,7 +204,7 @@ func retireLeftoverLegacy(goos string, ctrl controller) error {
 		if !ctrl.LegacyServiceExists(name) {
 			continue
 		}
-		log.Printf("retiring leftover %s now that Lite-Plus-agent is running", name)
+		log.Printf("retiring leftover %s now that ENB Node is running", name)
 		_ = ctrl.PreventRestart(name)
 		if err := ctrl.StopDisableRemove(name); err != nil {
 			last = err

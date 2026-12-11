@@ -509,7 +509,7 @@ func adminTestSendMessage(_ context.Context, req *rpc.JsonRpcRequest) (any, *rpc
 	err := messageSender.SendTestEventTo(params.Provider, models.EventMessage{
 		Event:   "Test",
 		Time:    time.Now().UTC(),
-		Message: "This is a test message from Lite.",
+		Message: "This is a test message from ENB.",
 	})
 	if err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to send message: "+err.Error(), nil)

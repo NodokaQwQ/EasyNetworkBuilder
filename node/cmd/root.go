@@ -335,7 +335,7 @@ func validateRuntimeConfig(config *pkg_flags.Config) error {
 		}
 	}
 	if config.ProtocolVersion != 0 && config.ProtocolVersion != 2 {
-		return fmt.Errorf("invalid protocol version %d: Lite agent only supports protocol 2", config.ProtocolVersion)
+		return fmt.Errorf("invalid protocol version %d: ENB Node only supports protocol 2", config.ProtocolVersion)
 	}
 	if config.PreferIPVersion != "" && config.PreferIPVersion != "4" && config.PreferIPVersion != "6" {
 		return fmt.Errorf("invalid preferred IP version %q: expected 4 or 6", config.PreferIPVersion)

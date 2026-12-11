@@ -78,7 +78,7 @@ func requireSavedIdentityForLegacyLaunch(args, environ []string, collected spec,
 		return nil
 	}
 	if err := ValidateSavedIdentityFile(filepath.Join(fromDir, savedIdentityFileName)); err != nil {
-		return fmt.Errorf("auto-discovery registration is no longer available; open the original node in Lite and copy a normal -e -t install command (%v)", err)
+		return fmt.Errorf("auto-discovery registration is no longer available; open the original node in ENB and copy a normal -e -t install command (%v)", err)
 	}
 	return nil
 }

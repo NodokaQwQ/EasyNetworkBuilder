@@ -80,10 +80,10 @@ func dispatchRPC(c *gin.Context, lease models.MCPLease, message map[string]any) 
 				"tools": gin.H{"listChanged": false},
 			},
 			"serverInfo": gin.H{
-				"name":    "Lite",
+				"name":    "ENB",
 				"version": utils.CurrentVersion,
 			},
-			"instructions": "This MCP authorization grants full terminal, exec, and file management on the selected Lite nodes until it expires or is revoked. It is not an administrator account.",
+			"instructions": "This MCP authorization grants full terminal, exec, and file management on the selected ENB nodes until it expires or is revoked. It is not an administrator account.",
 		})
 	case "ping":
 		return jsonRPCResult(id, gin.H{})

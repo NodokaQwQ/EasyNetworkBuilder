@@ -58,7 +58,7 @@ const enbThemeBundleMigrationKey = "enb_theme_bundle_migration_v1"
 
 const currentEnbThemeBundleMigration = 1
 
-const adminApplicationTitle = "Lite-Plus Monitor"
+const adminApplicationTitle = "ENB"
 
 const themeChangeReloadScript = `<script>(()=>{window.addEventListener("storage",(event)=>{if(event.key==="lite-active-theme-changed"||event.key==="komari-active-theme-changed"){window.location.reload();}});})();</script>`
 
@@ -91,6 +91,9 @@ var (
 	documentTitlePattern         = regexp.MustCompile(`(?is)<title(?:\s[^>]*)?>.*?</title\s*>`)
 	descriptionMetaPattern       = regexp.MustCompile(`(?is)<meta\s+[^>]*name\s*=\s*["']description["'][^>]*>`)
 	appleApplicationTitlePattern = regexp.MustCompile(`(?is)<meta\s+[^>]*name\s*=\s*["']apple-mobile-web-app-title["'][^>]*>`)
+	applicationNamePattern       = regexp.MustCompile(`(?is)<meta\s+[^>]*name\s*=\s*["']application-name["'][^>]*>`)
+	openGraphTitlePattern        = regexp.MustCompile(`(?is)<meta\s+[^>]*property\s*=\s*["']og:title["'][^>]*>`)
+	twitterTitlePattern          = regexp.MustCompile(`(?is)<meta\s+[^>]*name\s*=\s*["']twitter:title["'][^>]*>`)
 	applicationIconPattern       = regexp.MustCompile(`(?is)<link\s+[^>]*rel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>`)
 	appleTouchIconPattern        = regexp.MustCompile(`(?is)<link\s+[^>]*rel\s*=\s*["']apple-touch-icon["'][^>]*>`)
 	viewportMetaPattern          = regexp.MustCompile(`(?is)<meta\s+[^>]*name\s*=\s*["']viewport["'][^>]*>`)
@@ -204,7 +207,7 @@ const (
 
 func replaceOrInsertHeadTag(htmlStr, tag string, pattern *regexp.Regexp) string {
 	if pattern.MatchString(htmlStr) {
-		return pattern.ReplaceAllString(htmlStr, tag)
+		return pattern.ReplaceAllStringFunc(htmlStr, func(string) string { return tag })
 	}
 	if location := headClosePattern.FindStringIndex(htmlStr); location != nil {
 		return htmlStr[:location[0]] + tag + htmlStr[location[0]:]
@@ -233,11 +236,10 @@ func renderApplicationIdentityWithTitle(htmlStr, title string, synchronizeTitle 
 		htmlStr = renderDocumentTitle(htmlStr, title)
 	}
 	appleTitle := `<meta name="apple-mobile-web-app-title" content="` + html.EscapeString(title) + `" />`
-	if appleApplicationTitlePattern.MatchString(htmlStr) {
-		htmlStr = appleApplicationTitlePattern.ReplaceAllString(htmlStr, appleTitle)
-	} else if location := headClosePattern.FindStringIndex(htmlStr); location != nil {
-		htmlStr = htmlStr[:location[0]] + appleTitle + htmlStr[location[0]:]
-	}
+	htmlStr = replaceOrInsertHeadTag(htmlStr, appleTitle, appleApplicationTitlePattern)
+	htmlStr = replaceOrInsertHeadTag(htmlStr, `<meta name="application-name" content="`+html.EscapeString(title)+`" />`, applicationNamePattern)
+	htmlStr = replaceOrInsertHeadTag(htmlStr, `<meta property="og:title" content="`+html.EscapeString(title)+`" />`, openGraphTitlePattern)
+	htmlStr = replaceOrInsertHeadTag(htmlStr, `<meta name="twitter:title" content="`+html.EscapeString(title)+`" />`, twitterTitlePattern)
 
 	// Remove every theme-provided icon declaration before adding the canonical
 	// root paths. This also covers legacy `rel="shortcut icon"` declarations,
@@ -757,6 +759,10 @@ func Static(r *gin.RouterGroup, noRoute func(handlers ...gin.HandlerFunc)) {
 	serveWebAppManifest := func(c *gin.Context) {
 		cfg := getConfig()
 		setNoStoreHeaders(c)
+		if c.Request.URL.Path == "/system-assets/manifest.json" {
+			c.JSON(http.StatusOK, renderWebAppManifest(adminApplicationTitle, "Easy Network Builder 管理面板"))
+			return
+		}
 		c.JSON(http.StatusOK, renderWebAppManifest(
 			cfg[config.SitenameKey].(string),
 			cfg[config.DescriptionKey].(string),
@@ -1040,7 +1046,8 @@ func isPrivateApplicationPath(requestPath string) bool {
 }
 
 func isAdminApplicationPath(requestPath string) bool {
-	return requestPath == "/admin" || strings.HasPrefix(requestPath, "/admin/")
+	return requestPath == "/admin" || strings.HasPrefix(requestPath, "/admin/") ||
+		requestPath == "/manage" || strings.HasPrefix(requestPath, "/manage/")
 }
 
 func isLegacyAdminDashboardPath(requestPath string) bool {

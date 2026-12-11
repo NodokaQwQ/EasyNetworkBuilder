@@ -23,7 +23,7 @@ const (
 var (
 	ErrPKCEInvalid      = errors.New("PKCE S256 is required")
 	ErrRedirectInvalid  = errors.New("redirect URI is not allowed")
-	ErrResourceInvalid  = errors.New("resource does not match this Lite instance")
+	ErrResourceInvalid  = errors.New("resource does not match this ENB instance")
 	ErrClientMismatch   = errors.New("OAuth client does not match this authorization")
 	ErrTokenReuse       = errors.New("refresh token reuse detected")
 	ErrAPIKeyForbidden  = errors.New("API keys cannot authorize MCP")

@@ -107,7 +107,7 @@ export default defineConfig(({ mode }) => {
         registerType: "autoUpdate",
         includeManifestIcons: false,
         manifest: {
-          name: "ENB Head",
+          name: "ENB",
           short_name: "ENB",
           description: "Easy Network Builder 管理面板",
           theme_color: "#5845FF",
