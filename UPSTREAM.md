@@ -16,7 +16,7 @@
 
 - 原 `lite-plus` 目录现为 `head/backend/`，Go 模块为 `github.com/NodokaQwQ/EasyNetworkBuilder/head/backend`，保留上游 MIT 文件和 NOTICE。
 - 原 `lite-plus-agent` 目录现为 `node/`，Go 模块为 `github.com/NodokaQwQ/EasyNetworkBuilder/node`，保留上游 GPLv3 文件。
-- 原 `lite-plus-web` 目录现为 `head/frontend/`。导入基线的上游授权待确认，详情见 [head/frontend/LICENSING.md](head/frontend/LICENSING.md)。
+- 原 `lite-plus-web` 目录现为 `head/frontend/`，使用 [MIT 许可证](head/frontend/LICENSE)。上游与第三方声明见 [head/frontend/LICENSING.md](head/frontend/LICENSING.md)。
 - 旧环境变量、数据库文件名、协议字段、主题格式和迁移检测沿用必要的 Lite/Komari 兼容标识。产品展示使用 ENB，历史发行身份与上游归属保持原样。
 - 子目录 `.github/` 是导入的上游自动化历史，不是本仓库生效的工作流。ENB 使用根 `.github/workflows/` 与 `scripts/release.py`；不要通过旧安装/自动发布脚本向上游发版。
 

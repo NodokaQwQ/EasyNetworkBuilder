@@ -29,11 +29,13 @@ class ComponentLayoutTests(unittest.TestCase):
 
     def test_license_map_does_not_relicense_upstream(self):
         self.assertTrue((ROOT / HEAD_BACKEND / "LICENSE").read_text().startswith("MIT License"))
+        self.assertTrue((ROOT / HEAD_FRONTEND / "LICENSE").read_text().startswith("MIT License"))
         self.assertIn("GNU GENERAL PUBLIC LICENSE", (ROOT / "node/LICENSE").read_text())
         licensing = (ROOT / "LICENSE").read_text()
         self.assertIn(f"{HEAD_FRONTEND}/LICENSING.md", licensing)
         self.assertIn("not a project offered in its entirety", licensing)
-        self.assertIn("requires confirmation", licensing)
+        self.assertIn(f"{HEAD_FRONTEND}/LICENSE", licensing)
+        self.assertIn("Third-party material is excluded", licensing)
 
     def test_official_dockerfiles_use_current_inputs(self):
         for name, component, directory in (

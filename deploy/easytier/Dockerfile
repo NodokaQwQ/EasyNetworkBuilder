@@ -26,7 +26,7 @@ COPY --from=build /out/head /enb-head
 COPY LICENSE UPSTREAM.md /licenses/
 COPY LICENSES/MIT.txt /licenses/LICENSES/
 COPY head/backend/LICENSE head/backend/NOTICE /licenses/head/backend/
-COPY head/frontend/LICENSING.md /licenses/head/frontend/
+COPY head/frontend/LICENSE head/frontend/LICENSING.md /licenses/head/frontend/
 COPY deploy/native/enb-head.service /enb-head.service
 
 FROM alpine:3.23
@@ -44,5 +44,5 @@ RUN ln -s head /app/Lite
 COPY LICENSE /usr/share/licenses/enb/LICENSE
 COPY LICENSES/ /usr/share/licenses/enb/LICENSES/
 COPY head/backend/LICENSE head/backend/NOTICE /usr/share/licenses/enb/head/
-COPY head/frontend/LICENSING.md /usr/share/licenses/enb/head-web/LICENSING.md
+COPY head/frontend/LICENSE head/frontend/LICENSING.md /usr/share/licenses/enb/head-web/
 CMD ["/app/head", "server"]

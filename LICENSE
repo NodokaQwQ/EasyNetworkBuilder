@@ -8,14 +8,13 @@ component and the provenance of each file.
 | --- | --- | --- |
 | Head backend | `head/backend/` | MIT; see [head/backend/LICENSE](head/backend/LICENSE) |
 | Node / Agent | `node/` | GNU GPL version 3; see [node/LICENSE](node/LICENSE) |
-| Head management frontend | `head/frontend/` | Imported upstream licensing requires confirmation; see [head/frontend/LICENSING.md](head/frontend/LICENSING.md) |
+| Head management frontend | `head/frontend/` | MIT; see [head/frontend/LICENSE](head/frontend/LICENSE) and [licensing notes](head/frontend/LICENSING.md) |
 | ENB-authored theme, documentation and root tooling | `enb-theme/`, `docs/`, `scripts/`, `deploy/` | MIT for ENB-authored material; see [LICENSES/MIT.txt](LICENSES/MIT.txt). Third-party material is excluded. |
 
 ENB 是**分组件授权**项目，而非整个仓库统一 MIT、统一 GPLv3，或任选其一的双重授权：
 
-- **Head 后端使用 MIT，Node 使用 GPLv3**。目录改名不改变上游版权和许可证。
-- 管理前端导入基线没有独立许可证文件；不能据 Head 的 MIT 文件推定其授权，
-  也不能将包含前端的完整 Head 镜像笼统标为“全部 MIT”。待上游授权确认后再更新。
+- **Head 前后端使用 MIT，Node 使用 GPLv3**。目录改名不改变上游版权和许可证。
+- Head 管理前端的 MIT 许可见 `head/frontend/LICENSE`，第三方依赖、字体、图标和其他素材遵循各自许可证。
 - ENB 自有且有权授权的主题、文档和工具使用 MIT；上游素材、字体、图标、
   依赖、复制或改编的代码仍遵循各自许可及版权声明。
 - EasyTier、sing-box、Xray 及其他第三方组件不因集成、调用、同仓库或同镜像发行
