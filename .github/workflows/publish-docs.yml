@@ -1,0 +1,46 @@
+name: Trigger ENB documentation publishing
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    if: github.repository == 'NodokaQwQ/EasyNetworkBuilder'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - name: Check the full push for documentation changes
+        id: docs
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$BEFORE" == '0000000000000000000000000000000000000000' ]]; then
+            BEFORE=$(git hash-object -t tree -w /dev/null)
+          else
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+          fi
+
+          changed=$(git diff --name-only "$BEFORE" HEAD -- \
+            ':(icase,glob)**/*.md' ':(icase,glob)**/*.markdown' ':(icase,glob)**/*.mdx' \
+            docs/images/ docs/brand/ releases/head-stable.json releases/node-stable.json)
+          if [[ -n "$changed" ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Trigger the enb-docs workflow
+        if: steps.docs.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ENB_DOCS_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::error::Configure ENB_DOCS_DISPATCH_TOKEN with Actions write access to NodokaQwQ/enb-docs.'
+            exit 1
+          fi
+          gh workflow run docs.yml --repo NodokaQwQ/enb-docs --ref main
