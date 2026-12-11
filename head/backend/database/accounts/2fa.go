@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	TwoFactorIssuer            = "Lite-Plus"
+	TwoFactorIssuer            = "ENB"
 	ErrTwoFactorInvalid        = errors.New("Invalid 2FA code")
 	ErrTwoFactorClosed         = errors.New("2FA is unavailable")
 	ErrTwoFactorAlreadyEnabled = errors.New("2FA is already enabled; disable it first")
@@ -20,7 +20,7 @@ var (
 func Generate2Fa() (string, image.Image, error) {
 	otpKey, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      TwoFactorIssuer,
-		AccountName: "lite",
+		AccountName: "ENB",
 	})
 	if err != nil {
 		return "", nil, err

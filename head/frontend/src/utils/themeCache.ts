@@ -49,6 +49,6 @@ export async function clearThemeNavigationCache(): Promise<void> {
       );
     }
   } catch (reason) {
-    console.warn("Unable to clear cached Lite theme documents", reason);
+    console.warn("Unable to clear cached public theme documents", reason);
   }
 }

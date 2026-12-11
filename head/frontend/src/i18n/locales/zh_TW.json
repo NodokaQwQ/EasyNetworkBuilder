@@ -256,7 +256,7 @@
     },
     "nodeEdit": {
       "bandwidth": "頻寬",
-      "bandwidth_description": "用於公開頁面顯示（目前僅支援 Lite-theme），可填寫 100 Mbps、1 Gbps、10 G 這類頻寬數值。",
+      "bandwidth_description": "用於公開頁面顯示，可填寫 100 Mbps、1 Gbps、10 G 這類頻寬數值。",
       "bandwidthPlaceholder": "例如 100 Mbps 或 1 Gbps",
       "editInfo": "編輯資訊",
       "editInfoDescription": "調整伺服器辨識、顯示資訊與用量策略。",

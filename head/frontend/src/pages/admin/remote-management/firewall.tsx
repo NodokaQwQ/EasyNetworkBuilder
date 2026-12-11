@@ -746,7 +746,7 @@ function FirewallContent() {
     const href = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = href;
-    anchor.download = `lite-plus-firewall-${stackView}.json`;
+    anchor.download = `enb-firewall-${stackView}.json`;
     anchor.click();
     URL.revokeObjectURL(href);
   };

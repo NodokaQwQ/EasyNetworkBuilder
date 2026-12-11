@@ -361,7 +361,7 @@ func writeDirectoryToZip(writer *zip.Writer, contentDir string) error {
 }
 
 func writeBackupMarkup(writer *zip.Writer, scope backupScope, now time.Time) error {
-	content := "此文件为 Lite-Plus 备份标记文件，请勿删除。\nThis is a Lite-Plus backup markup file, please do not delete.\n\n" +
+	content := "此文件为 ENB 备份标记文件，请勿删除。\nThis is an ENB backup markup file, please do not delete.\n\n" +
 		"备份类型 / Backup Type: " + string(scope) + "\n" +
 		"备份时间 / Backup Time: " + now.UTC().Format(time.RFC3339Nano)
 	entry, err := writer.CreateHeader(&zip.FileHeader{Name: backup.MarkupName, Method: zip.Deflate, Modified: now})
@@ -410,7 +410,7 @@ func DownloadBackup(c *gin.Context) {
 		return
 	}
 	if !flags.IsSQLite() {
-		api.RespondError(c, http.StatusUnprocessableEntity, "当前主数据库不是 SQLite，无法生成可直接恢复的 Lite-Plus 备份")
+		api.RespondError(c, http.StatusUnprocessableEntity, "当前主数据库不是 SQLite，无法生成可直接恢复的 ENB 备份")
 		return
 	}
 
@@ -462,7 +462,7 @@ func DownloadBackup(c *gin.Context) {
 		return
 	}
 	defer archive.Close()
-	filename := fmt.Sprintf("Lite-%s-%s.zip", scope, now.Format("20060102-150405"))
+	filename := fmt.Sprintf("ENB-%s-%s.zip", scope, now.Format("20060102-150405"))
 	c.Writer.Header().Set("Content-Type", "application/zip")
 	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 	http.ServeContent(c.Writer, c.Request, filename, now, archive)

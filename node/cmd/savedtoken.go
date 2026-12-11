@@ -10,7 +10,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/relocate"
 )
 
-const autoDiscoveryRetiredMessage = "auto-discovery registration is no longer available; open the original node in Lite and copy a normal -e -t install command"
+const autoDiscoveryRetiredMessage = "auto-discovery registration is no longer available; open the original node in ENB and copy a normal -e -t install command"
 
 type savedAgentIdentity struct {
 	UUID  string

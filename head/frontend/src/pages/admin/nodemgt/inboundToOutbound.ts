@@ -430,7 +430,7 @@ export function nodemgtWarningMessage(
   if (/^An external node could not be parsed$/i.test(text)) {
     return translate("nodemgt.warn_extra_unparsed");
   }
-  if (/protocol outside Lite-Plus subscription support/i.test(text)) {
+  if (/protocol outside (?:ENB|Lite-Plus) subscription support/i.test(text)) {
     return translate("nodemgt.warn_extra_unsupported");
   }
   return text;

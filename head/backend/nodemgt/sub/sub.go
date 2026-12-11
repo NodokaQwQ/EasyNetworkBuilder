@@ -411,7 +411,7 @@ func Render(format string, nodes []Node, extra []string) (string, string, error)
 func RenderClash(nodes []Node, extra []string) string {
 	nodes, extra = mergeExtraNodes(nodes, extra)
 	var b strings.Builder
-	b.WriteString("# Lite-Plus subscription\n")
+	b.WriteString("# ENB subscription\n")
 	b.WriteString("proxies:\n")
 	for _, n := range nodes {
 		if n.Type == "xhttp" && !strings.EqualFold(n.Protocol, "vless") {
