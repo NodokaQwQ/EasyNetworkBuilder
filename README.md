@@ -8,7 +8,7 @@
 
 ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web、Agent 二次开发，可在一个面板中管理服务器监控、Xray / sing-box、用户订阅、EasyTier 设备与宿主机。
 
-[项目特点](#项目特点) · [快速开始](#快速开始) · [功能概览](#功能概览) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [界面预览](#界面预览) · [开发](#开发) · [上游与许可证](#上游与许可证)
+[文档站](https://enb.oproxy.world) · [项目特点](#项目特点) · [快速开始](#快速开始) · [功能概览](#功能概览) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [界面预览](#界面预览) · [开发](#开发) · [上游与许可证](#上游与许可证)
 
 **分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Head 前端 MIT](head/frontend/LICENSE) · [Node GPLv3](node/LICENSE)**。完整范围见 [LICENSE](LICENSE)。
 
