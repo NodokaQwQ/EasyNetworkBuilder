@@ -21,3 +21,9 @@
 - 子目录 `.github/` 是导入的上游自动化历史，不是本仓库生效的工作流。ENB 使用根 `.github/workflows/` 与 `scripts/release.py`；不要通过旧安装/自动发布脚本向上游发版。
 
 完整许可范围见 [LICENSE](LICENSE)。
+
+## 提交历史与发布源码
+
+默认分支从 2026-11-26 更换开发底座时开始保留 ENB 开发历史，以及此后的实际贡献。此前历史归档在 [`archive/pre-standalone-history-20261211`](https://github.com/NodokaQwQ/EasyNetworkBuilder/tree/archive/pre-standalone-history-20261211)。
+
+2026-12-11 整理历史时，当前文件树与全部已发布标签保持一致。已发布版本仍按原标签、提交标识和镜像摘要追溯；上表的导入基线与各组件版权声明保留。已有旧克隆应先保存本地分支和修改，再从新的 `origin/master` 建立工作分支，避免将归档历史重新合回默认分支。
