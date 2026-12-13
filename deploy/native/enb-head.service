@@ -5,10 +5,11 @@ After=network-online.target
 
 [Service]
 DynamicUser=yes
+SupplementaryGroups=enb-updater
 StateDirectory=enb-head
 StateDirectoryMode=0700
 WorkingDirectory=/var/lib/enb-head
-Environment=GIN_MODE=release TZ=Asia/Shanghai
+Environment=GIN_MODE=release TZ=Asia/Shanghai LITE_DEPLOYMENT=linux ENB_UPDATER_SOCKET=/run/enb-updater/control.sock
 EnvironmentFile=-/etc/enb-head.env
 UMask=0077
 ExecStart=/opt/enb-head/enb-head server --listen 127.0.0.1:28777

@@ -66,7 +66,7 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 - `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，最新版本优先。
 - 默认 HTTPS：`https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/<head|node>-stable.json`。
 - 首次安装与历史测试版本迁移见 [0.0.1.md](0.0.1.md)。受管部署使用 `~/enb/node`；旧 `~/enb-test` 请按迁移说明处理。
-- 使用面板升级前，先在宿主机安装并配置 Head 更新器。
+- 当前源码的一键安装与默认 Compose 已包含独立更新器；旧版原生包和自定义部署按[更新器说明](../deploy/updater/README.md)接入。
 - Head 页面初始化、打开更新弹窗、每30～35分钟检查，支持“立即检查”；Node升级页轮询任务并使用后端30分钟目录缓存，可手动强制检查。未打开面板时没有前端定时检查，不进行无人值守自动升级。
 - Head 与 Node 都动态读取 Git 清单，后续发布 Node 不必重发 Head。失败显示检查错误，不能当作“已是最新”；提交升级时重新取清单，冻结核验后的 digest，网络失效不阻止回滚。
 - Head 的发现由后端HTTPS查询；实际执行由宿主机更新器独立读取自己的 `release_url` 再核验。两者必须指向相同受信目录。可用 `ENB_HEAD_RELEASE_URL`、`ENB_NODE_RELEASE_URL` 覆盖后端地址（只允许HTTPS），变更前核对 updater 配置。
@@ -86,7 +86,7 @@ python3 scripts/release.py build head
 
 Head 镜像标签为 `docker.io/nodokaqwq/enb:head-v<版本>`，Node 使用 `node-v<版本>`。当前平台为 Linux/amd64，Head 包含固定版本的 EasyTier CLI。测试工作区构建可使用 `--allow-dirty --hash <带 dirty 的构建标识>`；正式发布使用干净提交。
 
-4. 验证镜像启动、版本、权限、代理配置、允许来源的迁移和失败回滚。参照 `deploy/easytier/smoke-images.py` 和 `deploy/updater/` 文档，记录测试条件与结果。
+4. 验证镜像启动、版本、权限、代理配置、允许来源的迁移和失败回滚。Head 原生附件必须包含 updater 及其 unit；通过原生安装 / 动态用户 Socket 检查、容器更新器真实 Compose 升级 / 回滚，并检查原生程序升级和失败恢复后再开放对应来源版本。参照 `deploy/easytier/smoke-images.py`、`scripts/smoke-native-install.py`、`scripts/smoke-compose-updater.py` 和 `deploy/updater/` 文档，记录实际条件与结果。
 5. 单独显式推送版本镜像并取得远端digest：
 
 ```sh

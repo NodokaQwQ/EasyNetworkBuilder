@@ -19,6 +19,6 @@ archive=enb-head-linux-amd64.tar.gz
 }
 
 mkdir -p -- "$output"
-tar -C "$payload" --sort=name --owner=0 --group=0 --numeric-owner -czf "$output/$archive" enb-head enb-head.service licenses
+tar -C "$payload" --sort=name --owner=0 --group=0 --numeric-owner -czf "$output/$archive" enb-head enb-head.service enb-native-updater.service enb-updater.py licenses
 (cd "$output" && sha256sum "$archive" > "$archive.sha256")
 install -m 0755 "$root/deploy/native/install-head.sh" "$output/install-head.sh"

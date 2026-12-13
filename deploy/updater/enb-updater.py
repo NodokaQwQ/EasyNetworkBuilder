@@ -2,6 +2,8 @@
 """Root-managed ENB Head updater; accepts release IDs, never shell commands."""
 import argparse
 import fcntl
+import hashlib
+import grp
 import http.server
 import json
 import os
@@ -10,6 +12,7 @@ import re
 import shutil
 import socketserver
 import subprocess
+import tarfile
 import threading
 import time
 import urllib.parse
@@ -82,21 +85,26 @@ def copy_tree(source, destination):
 class Updater:
     def __init__(self, config, runner=None):
         self.config = config
+        self.deployment = config.get("deployment", "docker")
+        if self.deployment not in {"docker", "linux"}:
+            raise ValueError("unsupported deployment")
         self.project = secure_path(config["project_dir"])
         self.data = secure_path(config["data_dir"])
         self.state = secure_path(config["state_dir"])
-        self.compose_file = secure_path(config["compose_file"])
+        self.compose_file = secure_path(config["compose_file"]) if self.deployment == "docker" else None
         if not config.get("local_sqlite_layout_confirmed"):
             raise ValueError("operator must confirm the supported local SQLite layout")
         if self.data == self.project or self.data == Path("/"):
             raise ValueError("unsafe data directory")
         if self.state == self.data or self.data in self.state.parents:
             raise ValueError("state must be outside application data")
-        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", config["project_name"]):
+        if self.deployment == "docker" and not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", config["project_name"]):
             raise ValueError("invalid Compose project")
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", config["service"]):
             raise ValueError("invalid Compose service")
-        self.override = self.project / "enb-update.override.json"
+        self.override = secure_path(config.get("override_file", str(self.project / "enb-update.override.json")))
+        if self.override.parent != self.project:
+            raise ValueError("override must be in the project directory")
         health = urllib.parse.urlparse(config["health_url"])
         if (health.scheme != "http" or health.hostname not in {"127.0.0.1", "::1"}
                 or health.path != "/api/version" or health.username or health.password):
@@ -122,7 +130,7 @@ class Updater:
         # Do not expose Docker output: it can contain environment secrets.
         result = subprocess.run(args, cwd=self.project, capture_output=True, timeout=600)
         if result.returncode:
-            raise RuntimeError("Docker operation failed; inspect host deployment")
+            raise RuntimeError("Update operation failed; inspect host deployment")
         return result.stdout.decode()
 
     def compose(self, *args):
@@ -144,7 +152,7 @@ class Updater:
                 public = {key: self.task.get(key) for key in
                           ("id", "status", "stage", "target_version", "target_hash", "message")}
             blocked = self.task and self.task["status"] == "rollback_failed"
-            return {"deployment": "docker", "supported": not bool(blocked),
+            return {"deployment": self.deployment, "supported": not bool(blocked),
                     "reason": "host_recovery_required" if blocked else "", "last_result": public}
 
     def releases(self):
@@ -200,6 +208,17 @@ class Updater:
         return json.loads(self.runner(["docker", "inspect", ids[0]]))[0]
 
     def preflight(self):
+        if self.override.name == "docker-compose.override.yaml":
+            if any((self.project / name).exists() for name in (
+                    "docker-compose.override.yml", "compose.override.yaml", "compose.override.yml")):
+                raise ValueError("move custom Compose overrides into the base file before enabling the default updater")
+            if self.override.exists():
+                # This auto-loaded file is reserved for the effective image.
+                # Never overwrite an operator's unrelated Compose settings.
+                existing = json.loads(self.override.read_text())
+                if (set(existing) != {"services"} or set(existing["services"]) != {self.config["service"]}
+                        or set(existing["services"][self.config["service"]]) != {"image"}):
+                    raise ValueError("custom Compose override requires manual migration")
         model = json.loads(self.compose("config", "--format", "json"))
         if model["services"][self.config["service"]].get("build"):
             raise ValueError("Head must use a released image, not Compose build")
@@ -216,6 +235,15 @@ class Updater:
         if container["HostConfig"].get("Privileged"):
             raise ValueError("privileged Head not supported")
         if not self.data.is_dir() or self.data.is_symlink():
+            raise ValueError("invalid data directory")
+        observed = self.check_data_and_release()
+        old_image = container["Image"]
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", old_image):
+            raise ValueError("invalid running image ID")
+        self.save("running", "preflight", old_image=old_image, old_version=observed)
+
+    def check_data_and_release(self):
+        if not self.data.is_dir() or self.data.is_symlink() or os.path.ismount(self.data):
             raise ValueError("invalid data directory")
         size = 0
         for path in self.data.rglob("*"):
@@ -239,10 +267,7 @@ class Updater:
             raise ValueError("stable target must be an ENB numeric version")
         if re.fullmatch(stable, current) and tuple(map(int, target.split("."))) <= tuple(map(int, current.split("."))):
             raise ValueError("same-version update or downgrade is not allowed")
-        old_image = container["Image"]
-        if not re.fullmatch(r"sha256:[0-9a-f]{64}", old_image):
-            raise ValueError("invalid running image ID")
-        self.save("running", "preflight", old_image=old_image, old_version=observed)
+        return observed
 
     def set_image(self, image):
         atomic_json(self.override, {"services": {self.config["service"]: {"image": image}}})
@@ -276,36 +301,50 @@ class Updater:
             time.sleep(2)
         raise RuntimeError("Head failed readiness/version check")
 
+    def prepare_release(self):
+        self.save("running", "pulling")
+        image = self.task["release"]["image"]
+        self.runner(["docker", "pull", "--platform", self.config["platform"], image])
+        info = json.loads(self.runner(["docker", "image", "inspect", image]))[0]
+        if info["Os"] + "/" + info["Architecture"] != self.config["platform"]:
+            raise ValueError("image platform mismatch")
+        self.save("running", "pulling", target_image_id=info["Id"])
+
+    def backup_runtime(self, backup):
+        shutil.copy2(self.compose_file, backup / "compose.original")
+        if self.override.exists():
+            shutil.copy2(self.override, backup / "override.original")
+
+    def activate_release(self):
+        self.set_image(self.task["release"]["image"])
+        self.up()
+
+    def restore_runtime(self):
+        self.set_image(self.task["old_image"])
+        self.up()
+
     def execute(self):
         try:
             self.preflight()
-            self.save("running", "pulling")
-            image = self.task["release"]["image"]
-            self.runner(["docker", "pull", "--platform", self.config["platform"], image])
-            info = json.loads(self.runner(["docker", "image", "inspect", image]))[0]
-            if info["Os"] + "/" + info["Architecture"] != self.config["platform"]:
-                raise ValueError("image platform mismatch")
-            self.save("running", "stopping", stopped=True, target_image_id=info["Id"])
+            self.prepare_release()
+            self.save("running", "stopping", stopped=True)
             self.stop()
             backup = self.state / self.task["id"]
             backup.mkdir(mode=0o700)
-            shutil.copy2(self.compose_file, backup / "compose.original")
-            if self.override.exists():
-                shutil.copy2(self.override, backup / "override.original")
+            self.backup_runtime(backup)
             self.save("running", "backing_up")
             copy_tree(self.data, backup / "data")
             os.sync()
             self.save("running", "switching", backup_complete=True)
-            self.set_image(image)
-            self.up()
+            self.activate_release()
             self.save("running", "health_check")
             self.wait_health(self.task["target_version"], self.task["target_hash"])
-            self.save("succeeded", "complete", message="Head updated; host backup retained")
+            self.save("succeeded", "complete", message="Head updated; backup retained")
         except Exception:
             if self.task.get("stopped"):
                 self.rollback()
             else:
-                self.save("failed", "preflight", message="Update preflight/pull failed; old Head unchanged")
+                self.save("failed", "preflight", message="Update preflight/download failed; old Head unchanged")
 
     def rollback(self):
         try:
@@ -327,11 +366,10 @@ class Updater:
                     os.rename(restored, self.data)
                 if not self.data.is_dir():
                     raise RuntimeError("restore directory missing")
-            self.set_image(self.task["old_image"])
-            self.up()
+            self.restore_runtime()
             observed = self.task["old_version"]
             self.wait_health(observed["version"], observed["hash"])
-            self.save("rolled_back", "complete", message="Previous image and consistent data restored")
+            self.save("rolled_back", "complete", message="Previous version and consistent data restored")
         except Exception:
             self.save("rollback_failed", "manual_recovery", message="Host recovery required; backup and failed data retained")
 
@@ -341,6 +379,156 @@ class Updater:
                 self.rollback()
             else:
                 self.save("failed", "interrupted", message="Interrupted before stopping Head")
+
+
+class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urlparse(newurl)
+        if (target.scheme != "https" or target.hostname not in {"github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
+                or target.username or target.password):
+            raise ValueError("untrusted release asset redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download_asset(url, destination, limit):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), ReleaseRedirect())
+    with opener.open(url, timeout=120) as response, open(destination, "xb") as stream:
+        size = 0
+        while chunk := response.read(1024 * 1024):
+            size += len(chunk)
+            if size > limit:
+                raise ValueError("release asset too large")
+            stream.write(chunk)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def replace_binary(source, destination):
+    destination = Path(destination)
+    temporary = destination.with_name(".enb-head-replacement")
+    with open(source, "rb") as src, open(temporary, "wb") as dst:
+        shutil.copyfileobj(src, dst)
+        os.fchmod(dst.fileno(), 0o755)
+        os.fchown(dst.fileno(), 0, 0)
+        dst.flush()
+        os.fsync(dst.fileno())
+    os.replace(temporary, destination)
+    fd = os.open(destination.parent, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+class NativeUpdater(Updater):
+    """Independent systemd worker for the official native Head layout."""
+
+    def __init__(self, config, runner=None):
+        super().__init__(config, runner)
+        if self.deployment != "linux" or config["service"] != "enb-head.service" or config["platform"] != "linux/amd64":
+            raise ValueError("unsupported native service/platform")
+        self.binary = self.project / "enb-head"
+        self.marker = self.project / ".installed-version"
+
+    def service_state(self):
+        result = self.runner(["systemctl", "show", self.config["service"],
+                              "--property=ActiveState,MainPID,WorkingDirectory,ExecStart"])
+        return dict(line.split("=", 1) for line in result.splitlines() if "=" in line)
+
+    def process_matches(self, state):
+        pid = state.get("MainPID", "0")
+        return (pid.isdigit() and int(pid) > 0 and
+                os.path.samefile(f"/proc/{pid}/exe", self.binary) and
+                Path(f"/proc/{pid}/cwd").resolve() == self.data.parent)
+
+    def preflight(self):
+        state = self.service_state()
+        if (state.get("ActiveState") != "active" or not self.process_matches(state)
+                or f"path={self.binary} ;" not in state.get("ExecStart", "")):
+            raise ValueError("native Head service does not match the managed executable/data")
+        observed = self.check_data_and_release()
+        if self.marker.read_text().strip() != observed["version"]:
+            raise ValueError("installed version does not match running Head")
+        self.save("running", "preflight", old_version=observed)
+
+    def prepare_release(self):
+        self.save("running", "downloading")
+        staged = self.state / ("download-" + self.task["id"])
+        staged.mkdir(mode=0o700)
+        name = "enb-head-linux-amd64.tar.gz"
+        base = "https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/download/head-v" + self.task["target_version"]
+        download_asset(base + "/" + name + ".sha256", staged / "checksum", 4096)
+        checksum = re.fullmatch(r"([0-9a-f]{64})[ \t]+enb-head-linux-amd64\.tar\.gz\s*", (staged / "checksum").read_text())
+        if not checksum:
+            raise ValueError("invalid native checksum file")
+        download_asset(base + "/" + name, staged / name, 256 * 1024 * 1024)
+        with (staged / name).open("rb") as stream:
+            digest = hashlib.sha256()
+            while chunk := stream.read(1024 * 1024):
+                digest.update(chunk)
+            actual = digest.hexdigest()
+        if actual != checksum[1]:
+            raise ValueError("native archive checksum mismatch")
+        # Extract only the executable, never paths, links, units or updater code.
+        with tarfile.open(staged / name, "r:gz") as archive:
+            binaries = [m for m in archive.getmembers() if m.name == "enb-head"]
+            if len(binaries) != 1 or not binaries[0].isreg() or binaries[0].size > 256 * 1024 * 1024:
+                raise ValueError("invalid native executable in archive")
+            with archive.extractfile(binaries[0]) as src, (staged / "enb-head").open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+                dst.flush()
+                os.fsync(dst.fileno())
+        os.chmod(staged / "enb-head", 0o755)
+        expected = f'{self.task["target_version"]} ({self.task["target_hash"]})'
+        if self.runner([str(staged / "enb-head"), "version"]).strip() != expected:
+            raise ValueError("native executable version/hash mismatch")
+
+    def stop(self):
+        self.runner(["systemctl", "stop", self.config["service"]])
+        state = self.service_state()
+        if state.get("MainPID") != "0" or state.get("ActiveState") not in {"inactive", "failed"}:
+            raise RuntimeError("native Head still running; refusing live snapshot/restore")
+
+    def up(self):
+        self.runner(["systemctl", "start", self.config["service"]])
+
+    def backup_runtime(self, backup):
+        shutil.copy2(self.binary, backup / "enb-head")
+        shutil.copy2(self.marker, backup / "installed-version")
+
+    def activate_release(self):
+        replace_binary(self.state / ("download-" + self.task["id"]) / "enb-head", self.binary)
+        self.write_marker(self.task["target_version"])
+        self.up()
+
+    def write_marker(self, version):
+        temporary = self.marker.with_suffix(".tmp")
+        with temporary.open("w") as stream:
+            stream.write(version + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, self.marker)
+
+    def restore_runtime(self):
+        if self.task.get("backup_complete"):
+            replace_binary(self.state / self.task["id"] / "enb-head", self.binary)
+            self.write_marker(self.task["old_version"]["version"])
+        self.up()
+
+    def wait_health(self, version, version_hash):
+        deadline = time.monotonic() + self.config.get("health_timeout", 120)
+        while time.monotonic() < deadline:
+            try:
+                state = self.service_state()
+                observed = self.health()
+                if (state.get("ActiveState") == "active" and self.process_matches(state)
+                        and observed.get("enb_update_ready") and observed.get("version") == version
+                        and observed.get("hash") == version_hash):
+                    return
+            except Exception:
+                pass
+            time.sleep(2)
+        raise RuntimeError("native Head failed readiness/version check")
 
 
 class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
@@ -420,26 +608,73 @@ def serve(updater, path, gid):
         server.serve_forever()
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--config", required=True)
-    args = parser.parse_args()
-    config_path = secure_path(args.config)
-    stat = config_path.stat()
-    if os.geteuid() != 0 or stat.st_uid != 0 or stat.st_mode & 0o022:
-        raise ValueError("updater and configuration must be root-controlled")
-    config = json.loads(config_path.read_text())
-    # Compose can execute privileged workloads: its directory/configuration must
-    # not be writable by the Head or other untrusted local accounts.
-    for value in (config["project_dir"], config["compose_file"], config["state_dir"]):
+def container_config():
+    project = secure_path(os.environ["ENB_PROJECT_DIR"])
+    return {
+        "project_dir": str(project), "project_name": os.environ["ENB_PROJECT_NAME"],
+        "compose_file": str(project / "docker-compose.yaml"),
+        "override_file": str(project / "docker-compose.override.yaml"), "service": "head",
+        "data_dir": str(project / "data"), "state_dir": "/var/lib/enb-updater",
+        "socket": "/run/enb-updater/control.sock", "socket_gid": 0, "platform": "linux/amd64",
+        "health_url": "http://127.0.0.1:28777/api/version", "health_timeout": 180,
+        "release_url": "https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/head-stable.json",
+        "local_sqlite_layout_confirmed": True,
+    }
+
+
+def validate_controlled_paths(config):
+    paths = [config["project_dir"], config["state_dir"]]
+    if config.get("deployment", "docker") == "docker":
+        paths.append(config["compose_file"])
+        paths.append(str(Path(config["project_dir"]) / ".env"))
+        paths.append(config.get("override_file", str(Path(config["project_dir"]) / "enb-update.override.json")))
+    else:
+        paths.extend([str(Path(config["project_dir"]) / "enb-head"),
+                      "/etc/systemd/system/enb-head.service"])
+    for value in paths:
         path = secure_path(value)
         for entry in (path, *path.parents):
             if entry.exists():
                 info = entry.stat()
                 if info.st_uid != 0 or info.st_mode & 0o022:
                     raise ValueError("deployment and state paths must be root-controlled")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--config")
+    source.add_argument("--container", action="store_true")
+    source.add_argument("--native-config", action="store_true")
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        raise ValueError("updater and configuration must be root-controlled")
     os.umask(0o077)
-    updater = Updater(config)
+    if args.native_config:
+        # systemd DynamicUser moves StateDirectory under /var/lib/private.
+        state = Path("/var/lib/enb-head").resolve()
+        if state not in {Path("/var/lib/enb-head"), Path("/var/lib/private/enb-head")}:
+            raise ValueError("unexpected systemd state directory")
+        config = {
+            "deployment": "linux", "project_dir": "/opt/enb-head", "service": "enb-head.service",
+            "data_dir": str(state / "data"), "state_dir": "/var/lib/enb-native-updater",
+            "socket": "/run/enb-updater/control.sock", "socket_gid": grp.getgrnam("enb-updater").gr_gid,
+            "platform": "linux/amd64", "health_url": "http://127.0.0.1:28777/api/version",
+            "release_url": "https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/head-stable.json",
+            "local_sqlite_layout_confirmed": True,
+        }
+        atomic_json("/opt/enb-head/enb-native-updater.json", config)
+        return
+    if args.container:
+        config = container_config()
+    else:
+        config_path = secure_path(args.config)
+        stat = config_path.stat()
+        if stat.st_uid != 0 or stat.st_mode & 0o022:
+            raise ValueError("configuration must be root-controlled")
+        config = json.loads(config_path.read_text())
+    validate_controlled_paths(config)
+    updater = NativeUpdater(config) if config.get("deployment") == "linux" else Updater(config)
     serve(updater, config["socket"], config["socket_gid"])
 
 

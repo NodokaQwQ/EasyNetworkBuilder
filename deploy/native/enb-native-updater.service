@@ -1,0 +1,25 @@
+[Unit]
+Description=ENB Head native updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=enb-updater
+UMask=0077
+RuntimeDirectory=enb-updater
+RuntimeDirectoryMode=0750
+StateDirectory=enb-native-updater
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /opt/enb-head/enb-updater.py --config /opt/enb-head/enb-native-updater.json
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

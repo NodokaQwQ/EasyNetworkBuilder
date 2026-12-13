@@ -1,0 +1,35 @@
+name: Validate ENB updater
+
+on:
+  push:
+    paths:
+      - 'deploy/updater/**'
+      - 'deploy/native/**'
+      - 'docker-compose.yaml'
+      - 'scripts/smoke-compose-updater.py'
+      - '.github/workflows/updater.yml'
+  pull_request:
+    paths:
+      - 'deploy/updater/**'
+      - 'deploy/native/**'
+      - 'docker-compose.yaml'
+      - 'scripts/smoke-compose-updater.py'
+      - '.github/workflows/updater.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  updater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python3 -m unittest discover -s deploy/updater -p 'test_*.py' -v
+      - run: bash -n deploy/native/install-head.sh
+      - run: docker compose config --quiet
+      - name: Check container update and failure recovery
+        run: sudo python3 scripts/smoke-compose-updater.py

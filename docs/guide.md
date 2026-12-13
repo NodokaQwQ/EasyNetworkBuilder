@@ -59,7 +59,7 @@
 | 自定义规则集与公开列表导入 | 节点管理 → 规则管理 → 自定义规则集 | 修改后，下次拉取引用该规则集的订阅时生效 |
 | Shadowrocket 配置链接与二维码 | 节点管理 → 订阅 → 订阅信息 | 节点与配置使用两个链接，共用用户订阅授权 |
 | Head 监听、数据挂载与环境变量 | 宿主机 Docker / Compose | 修改后按原部署方式重建；不要替换已有数据目录 |
-| Head 更新器 | 宿主机 root 配置及 systemd | 必须人工首次接入，不由网页安装 |
+| Head 更新器 | 默认一键安装的 systemd 服务 / 默认 Compose 的 updater 容器 | 自定义部署按更新器文档接入 |
 
 找不到入口时，先核对部署版本和对应发布说明；安装与更新使用 ENB 的发布渠道。
 
@@ -81,7 +81,7 @@
 | `ENB_EASYTIER_INSTANCE` | 已有 RPC 的可选实例名 |
 | `ENB_EASYTIER_CLI` | Head 运行环境内的 CLI 路径，默认 `easytier-cli` |
 | `ENB_TRUSTED_PROXIES` | 可信代理 IP / CIDR 列表；未配置时不信任转发的客户端 IP |
-| `ENB_UPDATER_SOCKET` | 人工接入独立更新器时的 Unix Socket 路径，例如 `/run/enb-updater/control.sock` |
+| `ENB_UPDATER_SOCKET` | 独立更新器的 Unix Socket 路径，默认安装已配置为 `/run/enb-updater/control.sock` |
 
 **发现来源与优先级：**显式选择受管 SSH 观测点后，由该服务器发现设备；否则使用已有 Head RPC。网页部署设置中的 RPC 非空时，网页的 RPC 与实例名**成对覆盖**环境配置；网页 RPC 留空则使用环境中的两项。网页保存无需重启 Head，修改容器环境需按原部署方式生效。
 
@@ -285,7 +285,7 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。订阅 URL 和二维码含访问凭�
 
 1. 阅读目标版本说明、升级来源白名单和平台要求，做好一致性备份及维护窗口。
 2. 根据稳定清单选择兼容版本，先更新 Head，确认就绪后再按需更新 Node。
-3. Head 更新需人工安装宿主机独立更新器，满足 root 受控配置、单实例本地 SQLite 与数据 bind 布局；只向 Head 挂更新器 Socket 目录，不挂 Docker Socket。
+3. 默认一键安装和 Compose 均附带独立更新器；保持 root 受控配置和单实例本地 SQLite。Compose 使用单个数据 bind，只向 Head 挂更新器 Socket，Docker Socket 只提供给 updater。
 4. 打开「虚拟内网 → 升级 Node」，验证身份后点「立即检查 Node 更新」。选择目标版本，确认维护窗口，点「升级 ENB Node」。受管 Node 需在线并已保存 SSH 凭据及 Node Docker 权限。
 5. 等任务完成，在「当前 Node」核对版本，查看最新采集数据；要检查代理连接，使用客户端访问所配置的入站。
 

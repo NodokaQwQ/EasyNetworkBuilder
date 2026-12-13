@@ -243,7 +243,7 @@ export default function UpdateReleaseDialog({
   const [confirmedImage, setConfirmedImage] = useState<string | null>(null);
   const confirmed = Boolean(latestRelease?.image && confirmedImage === latestRelease.image);
   const canSelfUpdate =
-    versionInfo?.deployment === "docker" &&
+    (versionInfo?.deployment === "docker" || versionInfo?.deployment === "linux") &&
     Boolean(selfUpdate?.supported) &&
     Boolean(latestRelease?.image && latestRelease?.enb_hash);
 
@@ -305,18 +305,18 @@ export default function UpdateReleaseDialog({
           />
         </Stack>
         <Typography variant="body2" color="warning.main" sx={{ mb: 2 }}>
-          请在维护窗口升级 Head。Head 将短暂中断；回滚会恢复旧镜像和停机快照，升级期间产生的数据可能丢失。
+          请在维护窗口升级 Head。Head 将短暂中断；回滚会恢复旧版本和停机快照，升级期间产生的数据可能丢失。
         </Typography>
         <Button onClick={onCheck} disabled={updatePhase !== "idle"}>立即检查更新</Button>
         {releaseCheck?.checkedAt && <Typography variant="caption">上次检查：{new Date(releaseCheck.checkedAt).toLocaleString()}</Typography>}
         {releaseCheck?.error && <Typography color="error">检查更新失败：{releaseCheck.error}。点击「立即检查更新」重试。</Typography>}
-        {latestRelease?.image ? <Typography variant="caption" sx={{ overflowWrap: "anywhere" }}>{latestRelease.image}</Typography> : null}
+        {latestRelease?.image && versionInfo?.deployment === "docker" ? <Typography variant="caption" sx={{ overflowWrap: "anywhere" }}>{latestRelease.image}</Typography> : null}
         {selfUpdate?.last_result ? <Box sx={{ mt: 1 }}>
           <Typography variant="body2">更新任务：{taskStatusLabel(selfUpdate.last_result.status)} · {taskStageLabel(selfUpdate.last_result.stage || "")} · {selfUpdate.last_result.target_version}</Typography>
           <details><summary>任务详情</summary>{selfUpdate.last_result.status} / {selfUpdate.last_result.stage}{selfUpdate.last_result.message && ` — ${selfUpdate.last_result.message}`}</details>
         </Box> : null}
         {!selfUpdate?.supported ? <Box sx={{ mt: 1 }}>
-          <Typography variant="body2">{selfUpdate && selfUpdate.deployment !== "docker" ? "原生安装请按原生更新步骤更新 Head。" : selfUpdate?.reason === "unsupported_database_layout" ? "当前数据布局需手动更新，请先备份完整数据目录。" : selfUpdate?.reason === "enb_host_updater_not_configured" ? "请先在宿主机配置 Head 更新器，并检查 Socket 连接。" : "面板更新暂不可用，请查看更新说明。"}</Typography>
+          <Typography variant="body2">{selfUpdate?.reason === "unsupported_database_layout" ? "当前数据布局需手动更新，请先备份完整数据目录。" : selfUpdate?.reason === "enb_host_updater_not_configured" ? "请检查 Head 更新器服务及 Socket 连接。" : "面板更新暂不可用，请查看更新说明。"}</Typography>
           <Link href={selfUpdate && selfUpdate.deployment !== "docker" ? "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/native/README.md" : "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/updater/README.md"} target="_blank" rel="noreferrer">更新说明</Link>
           {selfUpdate?.reason && <details><summary>诊断详情</summary>{selfUpdate.reason}</details>}
         </Box> : null}
@@ -383,7 +383,7 @@ export default function UpdateReleaseDialog({
             rel="noopener noreferrer"
             startIcon={<OpenInNew sx={{ fontSize: 16 }} />}
           >
-            Docker Hub
+            {versionInfo?.deployment === "docker" ? "Docker Hub" : "GitHub Release"}
           </Button>
         )}
       </DialogActions>

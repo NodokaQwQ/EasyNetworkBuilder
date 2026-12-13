@@ -43,7 +43,7 @@ Xray 与 sing-box 可分别选择 Node 自带的集成内核，或从官方发�
 
 ### 可追溯的版本与更新流程
 
-Head 与 Node 独立发布，从受信 Git 清单发现版本，按不可变镜像 digest 部署。Head 更新由宿主机独立更新器执行，无需向 Head 容器开放 Docker Socket；通过来源版本检查、停机快照、就绪校验和失败恢复控制升级过程。
+Head 与 Node 独立发布，从受信 Git 清单发现版本。Head 原生安装使用独立 systemd 更新服务，Compose 默认附带 updater 容器；更新均经过来源版本检查、下载校验、停机快照、就绪校验和失败恢复。Docker Socket 只提供给 updater。
 
 ### 规则表单与用户订阅
 
@@ -71,13 +71,13 @@ ENB 基于 **Lite-Plus** 二次开发。监控、双内核管理、订阅、账�
 
 **方式一：一键安装（推荐，systemd）**
 
-在 Linux/amd64 服务器上执行，需要 Python 3：
+在 Linux/amd64 服务器上执行，需要 Python 3.10+：
 
 ```sh
 curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
 ```
 
-脚本选择当前稳定版，下载并校验原生安装包，启动 `enb-head.service`，数据位于 `/var/lib/enb-head/data`。指定版本时使用：
+脚本选择当前稳定版，下载并校验原生安装包，启动 `enb-head.service` 和独立的 `enb-native-updater.service`，数据位于 `/var/lib/enb-head/data`。初始化后可在面板升级 Head。指定版本时使用：
 
 ```sh
 curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.2.23
@@ -100,13 +100,14 @@ cd enb-head
 **方式三：Docker Compose**
 
 ```sh
-git clone https://github.com/NodokaQwQ/EasyNetworkBuilder.git
-cd EasyNetworkBuilder
+sudo -i
+git clone https://github.com/NodokaQwQ/EasyNetworkBuilder.git /opt/enb/head
+cd /opt/enb/head
 mkdir -p data && chmod 700 data
 docker compose up -d
 ```
 
-仓库 Compose 默认固定官方镜像 digest，可通过 `ENB_HEAD_IMAGE` 指定[稳定清单](releases/head-stable.json)中的镜像。
+仓库 Compose 默认同时启动 Head 与 updater；Head 固定官方镜像 digest，updater 首次从随仓库分发的 Dockerfile 构建。项目、配置及父目录需要由 root 控制。请在项目目录运行 Compose，或显式设置 `ENB_PROJECT_DIR` 为项目的宿主机绝对路径。可通过 `ENB_HEAD_IMAGE` 指定首次部署镜像；升级后 `docker-compose.override.yaml` 记录生效版本，后续 `docker compose up -d` 会继续使用它。
 
 三种方式均从 `http://127.0.0.1:28777` 打开初始化向导，再进入 `/admin`。远程初始化使用 SSH 隧道，随后配置 HTTPS 反向代理。备份时保留完整数据目录，更新步骤见[部署与更新](#部署与更新)。
 
@@ -198,7 +199,7 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
 | 场景 | 文档 |
 | --- | --- |
 | 首次使用、配置入口、常用运维流程与排障 | [使用与配置指南](docs/guide.md) |
-| 原生 Head 的服务、数据位置和手工升级 | [原生 Head](deploy/native/README.md) |
+| 原生 Head 的服务、数据位置、面板更新与手工恢复 | [原生 Head](deploy/native/README.md) |
 | EasyTier 接入、SSH 部署、暂停 / 恢复与流量口径 | [接入与受管部署](deploy/easytier/README.md) |
 | 单一网络创建 / 导入、未入网服务器接入与验证 | [单一网络管理](deploy/easytier/NETWORK.md) |
 | Node 与宿主机授权、Compose 白名单及连接条件 | [权限说明](deploy/easytier/PERMISSIONS.md) |
@@ -209,8 +210,8 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
 | 规则表单、在线来源、Shadowrocket 节点与配置订阅 | [规则管理](docs/rule-management.md) |
 | 当前 Head 版本变化与升级路径 | [Head 0.2.23](releases/0.2.23.md) |
 
-- 受管 Compose 部署可在面板检查更新，从稳定清单选择兼容版本。先更新 Head，待就绪后再单独更新 Node。
-- Head 更新器需安装在宿主机上。使用单实例、本地 SQLite 和持久数据 bind 挂载；将更新器 Socket 目录挂给 Head。
+- 一键安装和默认 Compose 均包含独立更新器，在面板从稳定清单选择兼容版本。先更新 Head，待就绪后再单独更新 Node。
+- Head 使用单实例和本地 SQLite；Compose 将完整数据放在一个 bind 目录。自定义部署的接入方式见更新器文档。
 - 升级会短暂中断服务。请安排维护窗口并备份完整持久目录；回滚恢复停机快照，快照后的写入可能丢失。
 - 恢复已暂停的 Node 使用原 Compose、镜像和数据。要更换版本，请使用「升级 Node」。
 - 0.1.0 安全加固将退出登录、备份下载和主题切换改为 POST；旧书签/自定义脚本需调整。默认不信任代理转发的客户端 IP；反向代理部署应显式设置 `ENB_TRUSTED_PROXIES`（或兼容项 `LITE_TRUSTED_PROXIES`），仅列可信代理 IP / CIDR，不要全网信任。详见 [0.1.0 升级注意事项](releases/0.1.0.md#升级注意事项)。
