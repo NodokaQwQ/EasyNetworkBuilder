@@ -2,11 +2,31 @@
 
 版本来源及发布清单格式见[发布目录](../../releases/README.md)。默认源为仓库中的 `releases/head-stable.json`。
 
-在面板选择并确认 Head 版本后，宿主机更新器拉取固定镜像、创建停机快照、重建服务并检查数据库和版本。请预留维护窗口。
+默认 Compose 同时启动 Head 与独立 updater 容器。一键原生安装默认使用独立 systemd 更新服务，见[原生部署](../native/README.md#面板更新)。在面板选择并确认 Head 版本后，更新器下载校验、创建停机快照、替换版本并检查数据库和版本。请预留维护窗口。
 
-## 环境与数据布局
+## 默认 Compose 部署
 
-- Linux、systemd、Python 3.10+ 和 Docker Compose v2。首次接入需安装更新器，并使用支持 ENB 更新协议的 Head。
+按[快速开始](../../README.md#快速开始)以 root 在 `/opt/enb/head` 等 root 控制的目录部署：
+
+```sh
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail 100 updater
+```
+
+updater 镜像由 `deploy/updater/Dockerfile` 构建，包含 Python、Docker CLI 与 Compose v2。只给 updater 挂载 Docker Socket；Head 只读挂载共享的更新器 Socket 卷。updater 使用 Linux host 网络，通过回环地址检查 Head。它不依赖 Head 的启动或生命周期，升级只重建 `head` 服务。
+
+项目目录按宿主机绝对路径同路径挂入 updater，以便 Compose 的 bind 路径和数据恢复始终对应同一宿主机目录。默认使用当前目录 `PWD`；从其他目录操作时，设置 `ENB_PROJECT_DIR` 并用 `--project-directory` 指向项目目录。项目、Compose、`.env` 及所有父目录必须由 root 控制，不能放在普通用户可写的家目录下。项目名默认 `enb-head`，`docker compose -p` 或 `COMPOSE_PROJECT_NAME` 可指定首次安装的项目名，后续保持一致。
+
+任务、备份和 flock 保存在 `updater-state` 卷，Socket 在独立 `updater-socket` 卷中。升级生成 `docker-compose.override.yaml`，普通 `docker compose up -d` 会自动加载生效镜像；请保留此文件，仅由更新器维护其中的 Head image。已有自定义自动 override 时，先将自定义设置合并到主 Compose；更新器会在停机前拒绝覆盖它们。显式使用 `-f docker-compose.yaml` 时，还需带 `-f docker-compose.override.yaml`。备份包括完整数据、Compose、`.env`、override 和更新器状态卷。`docker compose down` 后再次启动会恢复未完成事务；请保留卷。
+
+updater 拥有宿主机 Docker 管理权限，只为更新器授权该挂载。初次构建需要访问 Alpine 包仓库；更新器版本随源码独立维护，维护时确认没有活动事务后执行 `docker compose up -d --build updater`。
+
+已有仅 Head 的部署需在维护窗口核对 root 控制、项目名、数据布局及现有 override 后合并配置，再单独启动 updater 并重建 Head 的 Socket 挂载；保留现有端口、网络和数据路径。已有 systemd 更新器时先停止并禁用它，再启用容器更新器，避免两个独立状态目录同时管理 Head。
+
+## 环境与数据布局（Compose 更新）
+
+- Linux 和 Docker Compose v2。容器方式自带 Python；宿主机 systemd 方式需要 Python 3.10+。Head 需支持 ENB 更新协议。
 - 程序、配置、Compose、`.env`、状态目录及其父目录由 root 控制，仅允许 root 写入。现有布局不满足时，先备份并迁移，再核对网络、端口、实例密钥和数据。
 - 使用单实例 Head，主 SQLite、指标 SQLite、实例密钥及其他持久数据位于 `/app/data` 对应的单个 bind 目录。维护期间暂停其他写入者。额外可写挂载、Compose build、特权容器、符号链接、特殊文件及外部数据库需手动更新。核实布局后设置 `local_sqlite_layout_confirmed=true`。
 - Head 只读挂载更新器 Socket 目录。该 Socket 可提交 Head 升级任务，请限制为 Head 和更新器使用。
@@ -14,7 +34,7 @@
 - 更新器进程独立于 Head。持久 journal 在停机前写盘，更新器重启发现中断则尝试恢复旧镜像/数据；恢复失败进入 `rollback_failed` 并拒绝再次更新，需宿主机人工处理。
 - 快照可能含凭据，保存在宿主机受限目录。备份、旧镜像和失败数据需定期检查并手动清理。
 
-## 安装
+## 手工安装宿主机 systemd 更新器
 
 1. 使用支持 ENB 更新协议的 Head 镜像，核对现有 Compose 数据布局，以及 `/api/version` 的 `enb_update_ready=true`。
 2. 将 `enb-updater.py` 安装至 `/usr/local/lib/enb-updater/enb-updater.py`，root:root、0755；配置复制至 `/etc/enb-updater/config.json`，root:root、0600。先建立 root 控制的项目目录和 `/var/lib/enb-updater`，逐项修改配置，尤其 Compose 项目名必须与现有项目一致。
@@ -63,11 +83,11 @@ services:
 1. 从清单重新核验版本/hash，持久化任务并互斥（同时还有进程级 flock）。
 2. 校验 Compose、实际容器、数据挂载、就绪状态、来源版本及备份磁盘空间；拉取 digest 并检查镜像架构，旧 Head 继续运行。
 3. 停止且核实 Head 已退出，保存原 Compose 和已有 override，复制整个数据树并同步磁盘。
-4. 写 `enb-update.override.json`（仅 Head image），`compose up -d --no-deps --pull never head`，保留原配置。
+4. 写 image override（容器默认 `docker-compose.override.yaml`，旧宿主机配置默认 `enb-update.override.json`），`compose up -d --no-deps --pull never head`，保留原配置。
 5. 检查容器运行/健康状态与 `/api/version` 的完整版本/hash、数据库及布局就绪，成功才报告完成。
 6. 失败则停止 Head，把失败数据目录改名保留，将快照复制并恢复原目录、权限与 uid/gid，锁定原运行 image ID 后重建并复核。停机备份前失败不换数据。更新器中断后优先回滚，不盲目继续升级。
 
-日后手工管理必须始终带 override：
+旧宿主机更新器的手工管理必须始终带 override（默认 Compose 容器方式自动加载 `docker-compose.override.yaml`）：
 
 ```sh
 docker compose -p enb-head -f /opt/enb/head/compose.yaml -f /opt/enb/head/enb-update.override.json up -d --no-deps head
@@ -82,3 +102,5 @@ docker compose -p enb-head -f /opt/enb/head/compose.yaml -f /opt/enb/head/enb-up
 ```sh
 python3 -m unittest discover -s deploy/updater -p 'test_*.py' -v
 ```
+
+在隔离 Linux CI runner 上执行 `sudo python3 scripts/smoke-compose-updater.py`，验证真实镜像升级、失败恢复、updater 容器持续运行和重启后的状态保留。该脚本在 `/opt` 创建独立测试项目，并在结束后移除测试容器及测试卷。

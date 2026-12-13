@@ -28,6 +28,8 @@ COPY LICENSES/MIT.txt /licenses/LICENSES/
 COPY head/backend/LICENSE head/backend/NOTICE /licenses/head/backend/
 COPY head/frontend/LICENSE head/frontend/LICENSING.md /licenses/head/frontend/
 COPY deploy/native/enb-head.service /enb-head.service
+COPY deploy/native/enb-native-updater.service /enb-native-updater.service
+COPY deploy/updater/enb-updater.py /enb-updater.py
 
 FROM alpine:3.23
 ARG ENB_VERSION=0.2.23

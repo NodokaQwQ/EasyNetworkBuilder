@@ -1,14 +1,15 @@
-# ENB · Easy Network Builder — Head 服务 Compose 部署
+# ENB · Easy Network Builder — Head + 独立更新器
 #
 # 范围说明：
-#   - 本文件只运行 Head（管理面板后端，镜像内嵌管理前端与公共主题）。
+#   - Head 镜像内嵌管理前端与公共主题，updater 独立运行并管理 Head 升级。
 #   - Node 由 Head 经 SSH 部署到目标机的 ~/enb/node，不属于本 Compose，见 docs/guide.md。
 #   - 接入已有 EasyTier 网络时，参考 deploy/easytier/compose.override.example.yaml
 #     的 overlay 示例，不要盲目套用（host 网络 EasyTier 布局不同）。
-#   - Head 更新器是宿主机上的独立 systemd 服务，安装见 deploy/updater/README.md；
-#     启用后需给 Head 挂载更新器 socket 目录（只读），不挂 Docker socket。
+#   - Linux/amd64；项目及父目录须由 root 控制，安装到 /opt/enb/head 等可信路径。
+#   - Docker Socket 只挂给 updater；Head 只读挂载更新器 Socket。
 #
 # 使用：
+#   # 以 root 在项目目录执行，ENB_PROJECT_DIR 默认使用当前目录 PWD：
 #   mkdir -p data && chmod 700 data
 #   # 从稳定清单固定镜像 digest（不要运行可变 latest）：
 #   export ENB_HEAD_IMAGE="$(python3 -c 'import json; print(json.load(open("releases/head-stable.json"))["releases"][0]["image"])')"
@@ -22,6 +23,38 @@
 name: enb-head
 
 services:
+  updater:
+    platform: linux/amd64
+    build:
+      context: ./deploy/updater
+    restart: unless-stopped
+    # 通过宿主机回环端口检查 Head；不发布更新器 HTTP 端口。
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      ENB_PROJECT_DIR: ${ENB_PROJECT_DIR:-${PWD:?Run Compose from the project directory}}
+      ENB_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-enb-head}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 同路径挂载：Docker bind source 始终指向宿主机路径，回滚可替换整个 data 目录。
+      - type: bind
+        source: ${ENB_PROJECT_DIR:-${PWD:?Run Compose from the project directory}}
+        target: ${ENB_PROJECT_DIR:-${PWD:?Run Compose from the project directory}}
+      - updater-state:/var/lib/enb-updater
+      - updater-socket:/run/enb-updater
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; s=socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect('/run/enb-updater/control.sock'); s.sendall(b'GET /status HTTP/1.0\r\n\r\n'); assert b'200' in s.recv(128)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
   head:
     # 稳定通道只发布 linux/amd64 镜像。
     platform: linux/amd64
@@ -36,8 +69,7 @@ services:
       # 反向代理部署时显式信任代理 IP / CIDR（逗号分隔），不要全网信任。
       # 详见 releases/0.1.0.md「升级注意事项」。
       # ENB_TRUSTED_PROXIES: "127.0.0.1"
-      # 安装宿主机更新器后取消注释（配套下方只读 socket 目录挂载）：
-      # ENB_UPDATER_SOCKET: /run/enb-updater/control.sock
+      ENB_UPDATER_SOCKET: /run/enb-updater/control.sock
     ports:
       # 默认只绑定回环地址；不要直接改为公网明文访问。
       - "127.0.0.1:28777:28777"
@@ -47,9 +79,7 @@ services:
       # 持久数据目录：数据库、实例密钥及其他文件。备份须保留完整目录，
       # 不要只复制 SQLite 主文件；已 gitignore，不要提交到仓库。
       - ./data:/app/data
-      # 宿主机更新器 socket 目录（启用 ENB_UPDATER_SOCKET 时必需；
-      # 挂目录而非单个 socket，避免更新器重启后旧 inode 失效）：
-      # - /run/enb-updater:/run/enb-updater:ro
+      - updater-socket:/run/enb-updater:ro
     # 使用正式镜像中的 Head 入口和容器内监听地址。
     command: ["/app/Lite", "server", "--listen", "0.0.0.0:28777"]
     healthcheck:
@@ -61,3 +91,7 @@ services:
       # 给首次数据库迁移和初始化向导留时间。
       start_period: 60s
     stop_grace_period: 30s
+
+volumes:
+  updater-state:
+  updater-socket:

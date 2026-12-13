@@ -4,20 +4,20 @@
 
 ## systemd 一键安装
 
-在具备 Bash、systemd、curl、Python 3 和常见 GNU 工具的服务器上执行：
+在具备 Bash、systemd、curl、Python 3.10+ 和常见 GNU 工具的服务器上执行：
 
 ```sh
 curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
 ```
 
-安装器从稳定清单选定版本，校验原生安装包并启动 `enb-head.service`。程序位于 `/opt/enb-head/`，持久数据位于 `/var/lib/enb-head/data`。指定版本时，在 `sudo bash` 后追加 `-s -- --version <版本号>`。
+安装器从稳定清单选定版本，校验原生安装包并启动 `enb-head.service` 及 `enb-native-updater.service`。程序位于 `/opt/enb-head/`，持久数据位于 `/var/lib/enb-head/data`。初始化后可在面板升级 Head。指定版本时，在 `sudo bash` 后追加 `-s -- --version <版本号>`。
 
 ```sh
 sudo systemctl status enb-head
 sudo journalctl -u enb-head -n 100 --no-pager
 ```
 
-依赖、环境变量和手工升级步骤见[原生部署说明](../deploy/native/README.md)。
+依赖、环境变量、面板更新和手工恢复步骤见[原生部署说明](../deploy/native/README.md)。
 
 ## 直接运行原生程序
 
@@ -38,15 +38,16 @@ cd enb-head
 预先安装 Docker Engine 与 Compose v2，然后执行：
 
 ```sh
-git clone https://github.com/NodokaQwQ/EasyNetworkBuilder.git
-cd EasyNetworkBuilder
+sudo -i
+git clone https://github.com/NodokaQwQ/EasyNetworkBuilder.git /opt/enb/head
+cd /opt/enb/head
 mkdir -p data && chmod 700 data
 docker compose up -d
 docker compose ps
 docker compose logs --tail 100
 ```
 
-仓库的 [Compose 文件](../docker-compose.yaml)固定官方镜像 digest，默认把 `./data` 挂载到 `/app/data`，宿主机端口只监听 `127.0.0.1:28777`。需要指定镜像时，通过 `ENB_HEAD_IMAGE` 设置[稳定清单](../releases/head-stable.json)中的完整镜像引用。
+仓库的 [Compose 文件](../docker-compose.yaml)同时部署 Head 和独立 updater，首次构建 updater 镜像。项目、配置和父目录需要由 root 控制，并在项目目录执行 Compose（或显式设置 `ENB_PROJECT_DIR`）。Head 固定官方镜像 digest，把 `./data` 挂载到 `/app/data`，宿主机端口只监听 `127.0.0.1:28777`。首次部署可通过 `ENB_HEAD_IMAGE` 设置镜像；更新后的镜像记录在自动加载的 `docker-compose.override.yaml` 中。
 
 ## 初始化与 HTTPS
 
@@ -64,4 +65,4 @@ ssh -N -L 28777:127.0.0.1:28777 operator@192.0.2.10
 
 按[使用与配置指南](guide.md#推荐上手顺序)接入第一台 Node，检查回连、系统指标和采集网卡。使用已有 EasyTier 网络时参照[受管 Node 部署](../deploy/easytier/README.md)。
 
-备份 Head 时保留完整 `data/`、实例密钥、启动配置与精确版本。进行文件级备份前，应停机并确认没有写入。更新前阅读目标版本说明，先更新 Head，确认就绪后再按兼容要求更新 Node。原生安装参照[手工升级](../deploy/native/README.md#更新与恢复)，Compose 部署可接入[独立更新器](../deploy/updater/README.md)。
+备份 Head 时保留完整 `data/`、实例密钥、启动配置与精确版本。进行文件级备份前，应停机并确认没有写入。更新前阅读目标版本说明，先更新 Head，确认就绪后再按兼容要求更新 Node。默认原生安装与 Compose 均附带[独立更新器](../deploy/updater/README.md)；直接运行程序时参照[手工升级](../deploy/native/README.md#更新与恢复)。

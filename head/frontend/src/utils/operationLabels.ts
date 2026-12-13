@@ -6,8 +6,8 @@ export function taskStatusLabel(status: string): string {
 export function taskStageLabel(stage: string): string {
   const labels: Record<string, string> = {
     preflight: "检查操作条件", inspect: "检查目标状态", deploy: "部署 Node", complete: "已完成",
-    queued: "等待执行", pulling: "拉取镜像", stopping: "停止服务", backing_up: "备份数据", starting: "启动服务",
-    rolling_back: "恢复旧版本与数据", interrupted: "任务已中断", health_check: "检查服务状态", switching: "切换镜像",
+    queued: "等待执行", pulling: "拉取镜像", downloading: "下载并校验", stopping: "停止服务", backing_up: "备份数据", starting: "启动服务",
+    rolling_back: "恢复旧版本与数据", interrupted: "任务已中断", health_check: "检查服务状态", switching: "切换版本",
     ssh: "连接 SSH", compose: "更新 Compose", pull: "拉取镜像", verify: "验证部署结果",
     release_check: "检查兼容版本", image_acquisition: "获取 Node 镜像", registration: "登记 Node",
     awaiting_agent: "等待 Node 上线", online: "Node 已上线", pause: "停止 Node", paused: "Node 已停止", resume: "恢复 Node",

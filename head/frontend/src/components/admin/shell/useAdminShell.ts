@@ -247,7 +247,7 @@ export function useAdminShell() {
     if (previewUpdate) {
       return;
     }
-    if (versionInfo?.deployment !== "docker") {
+    if (versionInfo?.deployment !== "docker" && versionInfo?.deployment !== "linux") {
       setSelfUpdate(null);
       return;
     }
@@ -287,7 +287,7 @@ export function useAdminShell() {
         const releases: GithubReleaseInfo[] = result.releases.map(release => ({
           tag_name: release.version, enb_hash: release.hash, image: release.image,
           body: release.notes, published_at: release.published_at,
-          html_url: "https://hub.docker.com/r/nodokaqwq/enb/tags",
+          html_url: versionInfo?.deployment === "docker" ? "https://hub.docker.com/r/nodokaqwq/enb/tags" : `https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v${release.version}`,
         }));
         setReleasesSince(releases); setLatestRelease(releases[0] ?? null); setUpdateAvailable(releases.length > 0);
       } catch (error) {
@@ -500,7 +500,7 @@ export function useAdminShell() {
       );
       if (unmountedRef.current) return;
       setUpdatePhase("restarting");
-      toast.info("ENB 更新任务已提交：先拉取镜像，再备份、重建和检查；请勿重复提交。");
+      toast.info("ENB 更新任务已提交：下载校验后将备份、更新并检查服务；请勿重复提交。");
       await waitForUpdatedService(targetVersion, targetHash, result.id);
     } catch (error) {
       updateInFlight.current = false;

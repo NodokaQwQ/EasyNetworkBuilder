@@ -18,7 +18,7 @@ class TransactionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="enb-updater-")
         self.addCleanup(self.temp.cleanup)
-        root = Path(self.temp.name)
+        root = Path(self.temp.name).resolve()
         project = root / "head"
         project.mkdir()
         data = project / "data"
@@ -105,6 +105,37 @@ class TransactionTests(unittest.TestCase):
         self.assertTrue(self.running)
         self.assertFalse(any("stop" in args for args in self.calls))
         self.assertFalse(self.updater.override.exists())
+
+    def test_default_compose_override_persists_and_is_used_after_restart(self):
+        self.updater.config["override_file"] = str(self.updater.project / "docker-compose.override.yaml")
+        self.updater.override = Path(self.updater.config["override_file"])
+        self.updater.execute()
+        self.assertEqual(self.updater.task["status"], "succeeded")
+        self.updater.lockfile.close()
+        restarted = module.Updater(self.updater.config, self.command)
+        self.addCleanup(restarted.lockfile.close)
+        self.assertEqual(restarted.task["status"], "succeeded")
+        restarted.compose("config", "--format", "json")
+        self.assertIn(str(restarted.override), self.calls[-1])
+        self.assertEqual(json.loads(restarted.override.read_text())["services"]["head"]["image"], NEW)
+
+    def test_custom_automatic_override_is_never_overwritten(self):
+        self.updater.override = self.updater.project / "docker-compose.override.yaml"
+        custom = json.dumps({"services": {"head": {"image": OLD, "environment": {"CUSTOM": "keep"}}}})
+        self.updater.override.write_text(custom)
+        self.updater.execute()
+        self.assertEqual(self.updater.task["status"], "failed")
+        self.assertTrue(self.running)
+        self.assertEqual(self.updater.override.read_text(), custom)
+        self.assertEqual(self.calls, [])
+
+    def test_alternative_automatic_override_blocks_before_stopping(self):
+        self.updater.override = self.updater.project / "docker-compose.override.yaml"
+        (self.updater.project / "docker-compose.override.yml").write_text("services: {}")
+        self.updater.execute()
+        self.assertEqual(self.updater.task["status"], "failed")
+        self.assertTrue(self.running)
+        self.assertEqual(self.calls, [])
 
     def test_failed_health_restores_database_and_keeps_migrated_data(self):
         self.fail_new = True

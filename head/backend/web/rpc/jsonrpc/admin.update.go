@@ -20,16 +20,16 @@ import (
 
 func init() {
 	RegisterWithGroupAndMeta("getENBReleases", rpc.RoleAdmin, adminGetENBReleases, &rpc.MethodMeta{
-		Name: "admin:getENBReleases", Summary: "Read approved ENB Docker releases from the host updater",
+		Name: "admin:getENBReleases", Summary: "Read approved ENB Head releases",
 	})
 	RegisterWithGroupAndMeta("getSelfUpdateStatus", rpc.RoleAdmin, adminGetSelfUpdateStatus, &rpc.MethodMeta{
 		Name:    "admin:getSelfUpdateStatus",
-		Summary: "Return ENB Docker update capability and the persistent task result",
+		Summary: "Return ENB Head update capability and the persistent task result",
 		Returns: "SelfUpdateCapability",
 	})
 	RegisterWithGroupAndMeta("startSelfUpdate", rpc.RoleAdmin, adminStartSelfUpdate, &rpc.MethodMeta{
 		Name:    "admin:startSelfUpdate",
-		Summary: "Submit an approved ENB Head image update to the host updater",
+		Summary: "Submit an approved ENB Head update to the independent updater",
 		Params: []rpc.ParamMeta{
 			{Name: "version", Type: "string", Required: true},
 			{Name: "version_hash", Type: "string", Required: true},
@@ -40,7 +40,7 @@ func init() {
 
 func adminGetSelfUpdateStatus(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	status := map[string]any{"deployment": selfupdate.DeploymentType(), "supported": false, "reason": "enb_host_updater_not_configured"}
-	if selfupdate.DeploymentType() != selfupdate.DeploymentDocker {
+	if !enbUpdaterDeploymentSupported() {
 		return status, nil
 	}
 	if err := dockerupdate.Call(ctx, "GET", "/status", nil, &status); err != nil {
@@ -49,11 +49,20 @@ func adminGetSelfUpdateStatus(ctx context.Context, _ *rpc.JsonRpcRequest) (any, 
 	if status["supported"] == true {
 		delete(status, "reason")
 	}
+	if status["deployment"] != selfupdate.DeploymentType() {
+		status["supported"] = false
+		status["reason"] = "updater_deployment_mismatch"
+	}
 	if !enbLocalDataSupported() {
 		status["supported"] = false
 		status["reason"] = "unsupported_database_layout"
 	}
 	return status, nil
+}
+
+func enbUpdaterDeploymentSupported() bool {
+	deployment := selfupdate.DeploymentType()
+	return deployment == selfupdate.DeploymentDocker || deployment == selfupdate.DeploymentLinux
 }
 
 func enbLocalDataSupported() bool {
@@ -101,8 +110,15 @@ func adminStartSelfUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 	if err := req.BindParams(&params); err != nil {
 		return nil, rpc.MakeError(rpc.InvalidParams, "Invalid update request: "+err.Error(), nil)
 	}
-	if selfupdate.DeploymentType() != selfupdate.DeploymentDocker || !enbLocalDataSupported() {
-		return nil, rpc.MakeError(rpc.InvalidParams, "ENB Docker update requires a supported local SQLite data layout", nil)
+	if !enbUpdaterDeploymentSupported() || !enbLocalDataSupported() {
+		return nil, rpc.MakeError(rpc.InvalidParams, "ENB Head update requires a managed deployment and supported local SQLite data layout", nil)
+	}
+	var capability struct {
+		Deployment string `json:"deployment"`
+		Supported  bool   `json:"supported"`
+	}
+	if err := dockerupdate.Call(ctx, "GET", "/status", nil, &capability); err != nil || !capability.Supported || capability.Deployment != selfupdate.DeploymentType() {
+		return nil, rpc.MakeError(rpc.InvalidParams, "ENB updater is unavailable or does not match this deployment", nil)
 	}
 	updateCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

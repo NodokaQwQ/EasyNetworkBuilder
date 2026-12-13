@@ -6,6 +6,7 @@ on:
     paths:
       - 'deploy/native/install-head.sh'
       - 'deploy/native/site/**'
+      - 'releases/head-stable.json'
       - '.github/workflows/install-pages.yml'
   workflow_dispatch:
 
@@ -24,6 +25,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Check stable assets before publishing the bundled-updater installer
+        run: |
+          version=$(jq -er '.releases[0].version' releases/head-stable.json)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          archive=enb-head-linux-amd64.tar.gz
+          base="https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/download/head-v$version"
+          mkdir "$RUNNER_TEMP/stable-native"
+          cd "$RUNNER_TEMP/stable-native"
+          curl --proto '=https' --proto-redir '=https' -fsSL "$base/$archive" -o "$archive"
+          curl --proto '=https' --proto-redir '=https' -fsSL "$base/$archive.sha256" -o "$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          tar -tzf "$archive" > contents.txt
+          for required in enb-head enb-head.service enb-updater.py enb-native-updater.service; do
+            if ! grep -Fxq "$required" contents.txt; then
+              echo "::error::Stable Head $version has no bundled native updater. Publish matching native assets and update the stable catalog before replacing the public installer."
+              exit 1
+            fi
+          done
       - name: Prepare static site
         run: |
           mkdir site
