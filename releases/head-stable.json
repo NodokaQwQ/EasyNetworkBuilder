@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.2.24",
+      "hash": "cf3a67e63cac0f4313fffb519fb642adabd494c7",
+      "image": "docker.io/nodokaqwq/enb@sha256:46a62060cae7e0dd9866a8f5ed2f4103c135ccf472e234b50c31163f76caa1c0",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.2.23"
+      ],
+      "published_at": "2026-12-14T07:00:23.743464Z",
+      "notes": "# ENB Head 0.2.24\n\n适用 Linux/amd64，升级路径为 Head 0.2.23 → 0.2.24，配套 Node 0.2.2。\n\n- 「虚拟内网」中的「权限与宿主机管理」和「升级 Node」共用 30 分钟身份验证。切换 Node 或刷新页面无需重复验证，操作不续时，退出登录后失效。\n- 调整桌面侧栏的折叠入口、图标和选中状态，优化移动端抽屉布局。\n- 「服务管理 → 部署与资源」新增社区镜像目录。Node 0.2.2 及更早版本支持模板预览，一键部署需配套的新版 Node。\n- 新版原生安装包与默认 Compose 部署随附独立更新器。\n\n升级前请备份完整数据目录。已接入兼容更新器的 0.2.23 可在面板检查更新。旧版原生安装请先查看[升级说明](https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/native/README.md)。\n\n[镜像与验收记录](https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/releases/0.2.24.md)\n"
+    },
+    {
       "version": "0.2.23",
       "hash": "be845d478351fb8c3b992cd048cd1de203f2f0ff",
       "image": "docker.io/nodokaqwq/enb@sha256:5f245c98ffdfc25d9ac19f8f35216d6750f19d97cdc91aced4de5a6bd922dc01",

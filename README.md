@@ -13,7 +13,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Head 前端 MIT](head/frontend/LICENSE) · [Node GPLv3](node/LICENSE)**。完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
-> 当前稳定版：**Head 0.2.23 · Node 0.2.2**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
+> 当前稳定版：**Head 0.2.24 · Node 0.2.2**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
 
 ## 项目特点
 
@@ -80,7 +80,7 @@ curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
 脚本选择当前稳定版，下载并校验原生安装包，启动 `enb-head.service` 和独立的 `enb-native-updater.service`，数据位于 `/var/lib/enb-head/data`。初始化后可在面板升级 Head。指定版本时使用：
 
 ```sh
-curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.2.23
+curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.2.24
 ```
 
 **方式二：原生可执行程序**
@@ -208,7 +208,7 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
 | 受管 Node 升级、内核数据快照与回滚 | [Node 更新](deploy/updater/NODE.md) |
 | 稳定清单、构建发布、兼容来源与镜像校验 | [版本目录与发布流程](releases/README.md) |
 | 规则表单、在线来源、Shadowrocket 节点与配置订阅 | [规则管理](docs/rule-management.md) |
-| 当前 Head 版本变化与升级路径 | [Head 0.2.23](releases/0.2.23.md) |
+| 当前 Head 版本变化与升级路径 | [Head 0.2.24](releases/0.2.24.md) |
 
 - 一键安装和默认 Compose 均包含独立更新器，在面板从稳定清单选择兼容版本。先更新 Head，待就绪后再单独更新 Node。
 - Head 使用单实例和本地 SQLite；Compose 将完整数据放在一个 bind 目录。自定义部署的接入方式见更新器文档。
