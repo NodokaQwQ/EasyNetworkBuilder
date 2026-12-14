@@ -1,0 +1,43 @@
+name: Verify Node 0.2.21
+on:
+  push:
+    branches: [verify/node-0.2.21]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: head/backend/go.sum
+      - name: Verify Node image and startup
+        run: |
+          source=$(jq -er '.releases[0] | select(.version == "0.2.2") | .image' releases/node-stable.json)
+          target=docker.io/nodokaqwq/enb@sha256:dfcc5b811273e6dc06f34318e3ee4d6308f388852fa1088911df97d1f101e972
+          echo "ENB_NODE_MIGRATION_SOURCE=$source" >> "$GITHUB_ENV"
+          echo "ENB_NODE_MIGRATION_TARGET=$target" >> "$GITHUB_ENV"
+          docker pull "$target"
+          test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$target")" = 0.2.21
+          test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$target")" = d0b5a8b7002907ff527c40714f11a47230782a79
+          python3 deploy/easytier/smoke-images.py node "$target"
+      - name: Compose upgrade and snapshot rollback
+        working-directory: head/backend
+        env:
+          ENB_NODE_MIGRATION_TEST: '1'
+        run: |
+          go test -c -o "$RUNNER_TEMP/virtualnet.test" ./virtualnet
+          sudo --preserve-env=ENB_NODE_MIGRATION_TEST,ENB_NODE_MIGRATION_SOURCE,ENB_NODE_MIGRATION_TARGET "$RUNNER_TEMP/virtualnet.test" -test.v -test.run '^TestNodePermissionsMigrationRealCompose$'
+      - name: Deploy the Head templates via the Node manager and official helper
+        run: |
+          (cd head/backend && go test -count=1 ./pkg/community -run '^TestExportCommunityFixtures$')
+          (cd node && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/check" ./ci-community)
+          mkdir "$RUNNER_TEMP/storage"
+          docker run --rm --network none -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/storage:/app/nodemgt" -v "$RUNNER_TEMP/check:/check:ro" -v "$RUNNER_TEMP/apps.json:/apps.json:ro" -e AGENT_TOKEN=ci-community-fixture --entrypoint /check "$ENB_NODE_MIGRATION_TARGET"
+          curl --retry 4 --retry-connrefused -fsS http://127.0.0.1:17891/ | grep 'Nginx 正在运行'
+          curl --retry 4 --retry-connrefused -fsS http://127.0.0.1:17892/health | grep 'OK'
+          sudo test -s /srv/compose-apps/preview-nginx/index.html
+          sudo test -s /srv/compose-apps/preview-caddy/Caddyfile
