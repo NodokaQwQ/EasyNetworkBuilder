@@ -31,6 +31,44 @@ func TestAuthorizeRejectsAPIKeyPrincipal(t *testing.T) {
 	}
 }
 
+func TestResumeNodeAuthorization(t *testing.T) {
+	remotectl.ResetForTest()
+	t.Cleanup(remotectl.ResetForTest)
+	resume := func() string {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:27777/api/admin/client/remote/authorize", strings.NewReader(`{"scope":"virtualnet_node","resume":true,"page_id":"new"}`))
+		c.Request.Header.Set("Origin", "http://127.0.0.1:27777")
+		c.Request.AddCookie(&http.Cookie{Name: "session_token", Value: "login"})
+		api.SetPrincipal(c, rpc.NewUserPrincipal("admin"))
+		Authorize(c)
+		var response struct {
+			Data struct {
+				Grant string `json:"grant"`
+			} `json:"data"`
+		}
+		if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &response) != nil {
+			t.Fatalf("resume failed: %d %s", recorder.Code, recorder.Body.String())
+		}
+		return response.Data.Grant
+	}
+	if resume() != "" {
+		t.Fatal("resumed without authentication")
+	}
+	if _, _, err := remotectl.IssueGrant("admin", "login", remotectl.ScopeRemote, "old"); err != nil {
+		t.Fatal(err)
+	}
+	if resume() != "" {
+		t.Fatal("remote grant started a Node confirmation")
+	}
+	if _, _, err := remotectl.IssueGrant("admin", "login", remotectl.ScopeVirtualnetNode, "old"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := remotectl.ConsumeAndRotateGrant(resume(), "admin", "login", remotectl.ScopeVirtualnetNode, "new"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCreateSessionRequiresGrant(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	remotectl.ResetForTest()

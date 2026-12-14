@@ -16,6 +16,67 @@ func consumeGrant(plain, userUUID, loginSession, scope, pageID string) error {
 	return err
 }
 
+func TestNodeConfirmationAcrossDialogs(t *testing.T) {
+	ResetForTest()
+	t.Cleanup(ResetForTest)
+	start := time.Now()
+	first, expires, err := IssueGrant("admin", "login", ScopeVirtualnetNode, "first")
+	if err != nil || expires.Before(start.Add(30*time.Minute)) || expires.After(time.Now().Add(30*time.Minute)) {
+		t.Fatalf("initial expiry %v: %v", expires, err)
+	}
+	RevokeGrant(first) // closing one dialog discards only its page grant
+	for _, identity := range [][2]string{{"other", "login"}, {"admin", "other"}} {
+		if _, _, err := ResumeNodeGrant(identity[0], identity[1], "second"); err == nil {
+			t.Fatal("confirmation crossed logins")
+		}
+	}
+	second, deadline, err := ResumeNodeGrant("admin", "login", "second")
+	if err != nil || !deadline.Equal(expires) || second == first {
+		t.Fatalf("resume changed deadline or reused grant: %v", err)
+	}
+	for _, scope := range []string{ScopeRemote, ScopeExec} {
+		if err := consumeGrant(second, "admin", "login", scope, "second"); !errors.Is(err, ErrGrantScope) {
+			t.Fatalf("accepted grant outside Node management: %v", err)
+		}
+	}
+	next, rotated, err := ConsumeAndRotateGrant(second, "admin", "login", ScopeVirtualnetNode, "second")
+	if err != nil || !rotated.Equal(expires) || next == second {
+		t.Fatalf("rotation changed deadline or reused grant: %v", err)
+	}
+	if err := consumeGrant(second, "admin", "login", ScopeVirtualnetNode, "second"); err == nil {
+		t.Fatal("replayed consumed grant")
+	}
+}
+
+func TestNodeConfirmationInvalidation(t *testing.T) {
+	for name, revoke := range map[string]func(){
+		"logout":         func() { RevokeLogin("login") },
+		"user":           func() { RevokeUser("admin") },
+		"global":         RevokeAll,
+		"account change": func() { accounts.AdvanceUserSecurityEpochForTest("admin") },
+		"expiry": func() {
+			grantMu.Lock()
+			defer grantMu.Unlock()
+			key := accounts.SessionLookupKey("login")
+			c := nodeConfirmations[key]
+			c.expiresAt = time.Now().Add(-time.Second)
+			nodeConfirmations[key] = c
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ResetForTest()
+			t.Cleanup(ResetForTest)
+			if _, _, err := IssueGrant("admin", "login", ScopeVirtualnetNode, "page"); err != nil {
+				t.Fatal(err)
+			}
+			revoke()
+			if _, _, err := ResumeNodeGrant("admin", "login", "new"); err == nil {
+				t.Fatal("resumed invalidated Node confirmation")
+			}
+		})
+	}
+}
+
 func TestConsumeGrantRejectsEmpty(t *testing.T) {
 	ResetForTest()
 	if err := consumeGrant("", "user-a", "login-a", ScopeRemote, "page-a"); !errors.Is(err, ErrGrantRequired) {

@@ -143,7 +143,7 @@ test("login and admin chrome adapt to compact viewports", () => {
   assert.match(shellSource, /var\(--safe-area-bottom\)/);
   assert.match(
     shellSource,
-    /min\(280px, calc\(100vw - 48px\)\)/,
+    /min\(360px, calc\(100vw - 56px\)\)/,
   );
   assert.match(html, /viewport-fit=cover/);
   assert.match(mainSource, /useLayoutEffect/);

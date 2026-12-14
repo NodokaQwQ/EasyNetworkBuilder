@@ -8,6 +8,7 @@ import { confirmAdminPasskey } from "@/utils/webauthn";
 import { bytes, imageParts, portBindings, portRows, type PortRow } from "./containerUtils";
 import { sourceDiff, type ConfigFile, type Container, type NginxAction, type NginxConfigOperation, type NginxConfigResult, type NginxProxyOperation, type NginxResult, type Preview } from "./types";
 import ContainerManager from "./ContainerManager";
+import CommunityApps from "./CommunityApps";
 import NginxManager from "./NginxManager";
 import { nginxActionLabels } from "./messages";
 import { containerStateLabel } from "@/utils/operationLabels";
@@ -34,7 +35,7 @@ const VpnKeyIcon = materialSymbol("VpnKey");
 const TerminalIcon = materialSymbol("Terminal");
 
 type Host = { id: string; name: string; address: string };
-type Result = { data: unknown; notes?: Record<string, string>; retention?: Record<string, number>; protected_ids?: string[]; next_grant?: string; error?: string };
+type Result = { data: unknown; notes?: Record<string, string>; retention?: Record<string, number>; protected_ids?: string[]; next_grant?: string; error?: string; community_unsupported_version?: string };
 type PendingOperation = { action: string; payload: Record<string, unknown>; label: string } | { nginx: NginxAction | NginxProxyOperation; label: string } | { config: NginxConfigOperation; complete: (result: NginxConfigResult) => void; label: string };
 
 const sectionCardSx = {
@@ -79,6 +80,7 @@ function containerStateColor(state: string): "success" | "warning" | "default" {
 export default function ServiceManagement() {
   const { call, callViaHTTP } = useRPC2Call();
   const [hosts, setHosts] = useState<Host[]>([]), [hostID, setHostID] = useState("");
+  const [unsupportedVersion, setUnsupportedVersion] = useState<string>();
   const [rows, setRows] = useState<Container[]>([]), [notes, setNotes] = useState<Record<string, string>>({});
   const [query, setQuery] = useState(""), [tab, setTab] = useState(0), [busy, setBusy] = useState(false), [loading, setLoading] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [updated, setUpdated] = useState("");
@@ -118,6 +120,7 @@ export default function ServiceManagement() {
     try {
       const result = await operate("inventory");
       if (currentHost.current !== hostID) return;
+      setUnsupportedVersion(result.community_unsupported_version);
       setRows(result.data as Container[]); setNotes(result.notes || {}); setRetention(result.retention || {}); setUpdated(new Date().toLocaleTimeString());
       if (containersVisible.current) setError("");
     } catch (e) { if (currentHost.current === hostID && containersVisible.current) setError(String(e)); }
@@ -125,7 +128,7 @@ export default function ServiceManagement() {
   }, [hostID, operate]);
 
   useEffect(() => { let live = true; void call("admin:services.list", {}).then(data => { if (live) { setHosts(data.hosts || []); setHostID(data.hosts?.[0]?.id || ""); } }).catch(e => live && setError(String(e))); return () => { live = false; }; }, [call]);
-  useEffect(() => { setRows([]); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); }, [hostID]);
+  useEffect(() => { setRows([]); setUnsupportedVersion(undefined); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); }, [hostID]);
   useEffect(() => {
     if (!showContainers) return;
     void reload();
@@ -494,6 +497,27 @@ export default function ServiceManagement() {
               rows={rows}
               disabled={blocked || !hostID}
               refresh={reload}
+              community={
+                <CommunityApps
+                  unsupportedVersion={unsupportedVersion}
+                  host={host?.name || host?.address || ""}
+                  rows={rows}
+                  disabled={blocked || !hostID}
+                  authorized={!!grant.current}
+                  onAuthorize={() => { setError(""); setAuth(true); }}
+                  onDeploy={async payload => {
+                    setBusy(true);
+                    setNotice("");
+                    try {
+                      await operate("community-deploy", payload, true);
+                      setNotice(`项目 ${payload.project} 部署成功 · ${host?.name} · ${payload.bind}:${payload.port}`);
+                      await reload();
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+              }
               headerAction={
                 <Button size="small" variant="outlined" startIcon={<VpnKeyIcon />} onClick={() => setAuth(true)}>
                   验证高级操作身份

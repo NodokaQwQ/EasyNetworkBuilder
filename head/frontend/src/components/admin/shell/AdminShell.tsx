@@ -18,10 +18,6 @@ import AdminChartTokens from "@/components/admin/AdminChartTokens";
 import AdminTopbar from "./AdminTopbar";
 import UpdateReleaseDialog from "./UpdateReleaseDialog";
 import { footerMenuItems, useAdminShell } from "./useAdminShell";
-import { materialSymbol } from "@/theme/MaterialSymbol";
-
-const ChevronLeft = materialSymbol("ChevronLeft");
-const ChevronRight = materialSymbol("ChevronRight");
 
 type AdminShellProps = {
   content: ReactNode;
@@ -42,7 +38,7 @@ export default function AdminShell({ content }: AdminShellProps) {
   const shell = useAdminShell();
   const mini = !isMobile && miniNav;
   const navWidth = isMobile
-    ? "min(280px, calc(100vw - 48px))"
+    ? "min(360px, calc(100vw - 56px))"
     : desktopNavWidth(mini);
 
   useEffect(() => {
@@ -286,6 +282,7 @@ export default function AdminShell({ content }: AdminShellProps) {
       footerItems={footerMenuItems}
       isMobile={isMobile}
       mini={mini}
+      onToggleMini={toggleMiniNav}
       onClose={() => setSidebarOpen(false)}
       onNavigate={closeMobileNav}
       currentVersion={shell.currentVersion}
@@ -327,19 +324,14 @@ export default function AdminShell({ content }: AdminShellProps) {
         ModalProps={{
           keepMounted: false,
           disableScrollLock: true,
-          sx: {
-            pointerEvents: isMobile && sidebarOpen ? "auto" : "none",
-          },
         }}
         sx={{
-          width: navWidth,
+          width: isMobile ? "auto" : navWidth,
+          pointerEvents: isMobile && !sidebarOpen ? "none" : "auto",
           flexShrink: 0,
           whiteSpace: mini ? "nowrap" : "normal",
           transition: (theme) =>
             theme.transitions.create("width", navMotion),
-          "& .MuiBackdrop-root": {
-            pointerEvents: isMobile && sidebarOpen ? "auto" : "none",
-          },
           "& .MuiDrawer-paper": {
             width: navWidth,
             boxSizing: "border-box",
@@ -350,8 +342,10 @@ export default function AdminShell({ content }: AdminShellProps) {
             pt: isMobile ? "var(--safe-area-top)" : 0,
             pb: isMobile ? "var(--safe-area-bottom)" : 0,
             pl: isMobile ? "var(--safe-area-left)" : 0,
-             borderRight: "1px solid",
-             borderColor: "divider",
+            bgcolor: mini ? "var(--md-sys-color-surface)" : "var(--md-sys-color-surface-container-low)",
+            borderRight: isMobile ? 0 : "1px solid",
+            borderColor: "divider",
+            borderRadius: isMobile ? "0 var(--md-sys-shape-xl) var(--md-sys-shape-xl) 0" : 0,
             transition: (theme) =>
               theme.transitions.create("width", navMotion),
           },
@@ -359,56 +353,6 @@ export default function AdminShell({ content }: AdminShellProps) {
       >
         {sidebar}
       </Drawer>
-      {isMobile ? null : (
-        <Box
-          component="button"
-          type="button"
-          data-testid="admin-nav-toggle"
-          aria-label={
-            mini
-              ? t("navigation.expand", "展开导航")
-              : t("navigation.collapse", "收起导航")
-          }
-          onClick={toggleMiniNav}
-          sx={{
-            position: "absolute",
-            top: 40,
-            left: navWidth,
-            zIndex: 1300,
-            isolation: "isolate",
-            width: 24,
-            height: 24,
-            ml: "-12px",
-             border: "1px solid",
-             borderColor: "divider",
-            p: 0,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: "50%",
-            bgcolor: "background.paper",
-            color: "text.secondary",
-            boxShadow: "var(--md-sys-elevation-1)",
-            cursor: "pointer",
-            transition: (theme) =>
-              theme.transitions.create(["left", "background-color", "color"], navMotion),
-            "&:hover": {
-              color: "var(--md-sys-color-on-secondary-container)",
-              bgcolor: "var(--md-sys-color-secondary-container)",
-            },
-            "&:focus-visible": {
-              outline: "2px solid var(--md-sys-color-primary)",
-              outlineOffset: 2,
-            },
-          }}
-        >
-          {mini ? (
-            <ChevronRight sx={{ fontSize: 14 }} />
-          ) : (
-            <ChevronLeft sx={{ fontSize: 14 }} />
-          )}
-        </Box>
-      )}
 
       <Box
         sx={{

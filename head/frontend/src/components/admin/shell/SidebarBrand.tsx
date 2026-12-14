@@ -4,12 +4,10 @@ import { LITE_NAME } from "@/theme/brand";
 
 export default function SidebarBrand({
   mini,
-  compact,
 }: {
   mini: boolean;
-  compact: boolean;
 }) {
-  const iconSize = mini || compact ? 32 : 36;
+  const iconSize = 32;
   return (
     <Box
       component="a"
@@ -22,10 +20,9 @@ export default function SidebarBrand({
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: 1.5,
+        gap: 1,
         minHeight: 40,
         minWidth: 40,
-        flexShrink: 0,
         color: "text.primary",
         textDecoration: "none",
         borderRadius: 1,
@@ -82,7 +79,7 @@ export default function SidebarBrand({
             display: "inline-flex",
             flexDirection: "column",
             alignItems: "flex-start",
-            gap: "3px",
+            minWidth: 0,
             whiteSpace: "nowrap",
           }}
         >
@@ -93,10 +90,12 @@ export default function SidebarBrand({
               position: "relative",
               display: "inline-block",
               color: "text.primary",
-              fontSize: compact ? 14 : 15,
-              fontWeight: 700,
-              lineHeight: 1.05,
-              letterSpacing: "-0.4px",
+              fontSize: 14,
+              fontWeight: 600,
+              lineHeight: "20px",
+              maxWidth: "100%",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
             EasyNetworkBuilder
@@ -105,10 +104,12 @@ export default function SidebarBrand({
             component="span"
             sx={{
               color: "text.secondary",
-              fontSize: 9,
+              fontSize: 10,
               fontWeight: 500,
-              lineHeight: 1.25,
-              letterSpacing: "0.1em",
+              lineHeight: "14px",
+              maxWidth: "100%",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
             OPERATIONS CONSOLE

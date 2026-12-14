@@ -138,6 +138,6 @@ test("node detail overview keeps flag assets, spec icons, and HK preview values"
   assert.match(sidebarBrandSource, /aria-label=\{LITE_NAME\}/);
   assert.match(sidebarBrandSource, /viewBox="0 0 32 32"/);
   assert.doesNotMatch(sidebarBrandSource, /LITE_NAME\.split/);
-  assert.match(sidebarSource, /fontSize: 16/);
-  assert.match(sidebarSource, /fontWeight: active \? 600 : 400/);
+  assert.match(sidebarSource, /fontSize: "var\(--nav-label-size, 13px\)"/);
+  assert.match(sidebarSource, /fontWeight: active \? 600 : 500/);
 });

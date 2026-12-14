@@ -11,7 +11,7 @@ func TestContainerBasicActionsDoNotRequireRotatingGrant(t *testing.T) {
 	if containerNeedsReauth("metadata", map[string]any{"protected": true}) {
 		t.Fatal("enabling protection requires reauthentication")
 	}
-	for _, action := range []string{"container-exec", "compose-create", "image-pull", "volume-remove", "unknown"} {
+	for _, action := range []string{"container-exec", "compose-create", "community-deploy", "image-pull", "volume-remove", "unknown"} {
 		if !containerNeedsReauth(action, nil) {
 			t.Fatal("advanced action skipped reauthentication", action)
 		}

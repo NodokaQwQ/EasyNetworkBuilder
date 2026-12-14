@@ -46,6 +46,23 @@ const checkboxGridSx = {
   rowGap: 0.25,
 } as const;
 
+type NodeGrant = { grant: string; remaining_ms: number };
+
+async function requestNodeGrant(pageID: string, credentials: object) {
+  const response = await fetch("/api/admin/client/remote/authorize", {
+    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...credentials, scope: "virtualnet_node", page_id: pageID }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.message || `HTTP ${response.status}`);
+  return result.data?.grant ? result.data as NodeGrant : null;
+}
+
+function revokeNodeGrant(grant: string) {
+  if (grant) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant }), keepalive: true }).catch(() => {});
+}
+
 export default function NodePermissions({ peer, onClose, initialTab = 0 }: { peer: { id: string; hostname: string }; onClose: () => void; initialTab?: number }) {
   const { t } = useTranslation(); const { call } = useRPC2Call();
   const [policy, setPolicy] = useState<Policy>(); const [saved, setSaved] = useState<Policy>();
@@ -54,7 +71,10 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
   const [confirmed, setConfirmed] = useState(false); const [applyNode, setApplyNode] = useState(false);
   const [projects, setProjects] = useState(""); const [password, setPassword] = useState(""); const [otp, setOTP] = useState("");
   const grant = useRef(""); const pageID = useRef(createRandomId());
-  const [authorized, setAuthorized] = useState(false); const [ticket, setTicket] = useState("");
+  const [expiresAt, setExpiresAt] = useState(0); const [ticket, setTicket] = useState("");
+  const [checking, setChecking] = useState(true);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const authorized = expiresAt > 0;
   const [command, setCommand] = useState(""); const [output, setOutput] = useState("");
   const [filePath, setFilePath] = useState(""); const [entries, setEntries] = useState<FileEntry[]>([]);
   const [project, setProject] = useState("enb-managed-node");
@@ -74,23 +94,53 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
       setReported(result.agent ? `${result.agent.remote_control_enabled ? "on" : "off"} · ${result.agent.remote_permissions || t("hostctl.legacy")}` : "—");
       setProjects((result.policy.projects || []).map((p: Project) => `${p.name} ${p.directory}`).join("\n"));
     }).catch(e => active && setError(String(e))).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; const token = grant.current; if (token) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: token }), keepalive: true }); };
+    return () => { active = false; };
   }, [call, peer.id, t]);
+  useEffect(() => {
+    let active = true;
+    void requestNodeGrant(pageID.current, { resume: true }).then(data => {
+      if (!data) return;
+      if (!active) return revokeNodeGrant(data.grant);
+      grant.current = data.grant;
+      setExpiresAt(Date.now() + data.remaining_ms);
+    }).catch(e => { if (active) setError(String(e)); }).finally(() => { if (active) setChecking(false); });
+    return () => {
+      active = false;
+      revokeNodeGrant(grant.current);
+      grant.current = "";
+    };
+  }, [restoreAttempt]);
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = window.setTimeout(() => {
+      grant.current = "";
+      setExpiresAt(0); setTicket(""); setConfirmed(false); setContainerRiskOpen(false);
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
   async function action(fn: () => Promise<void>) { setBusy(true); setError(""); setMessage(""); try { await fn(); } catch (e) { setError(String(e)); } finally { setBusy(false); } }
   async function authorize(passkey = false) {
     const credentials = passkey ? await confirmAdminPasskey() : { password, otp };
     setPassword(""); setOTP("");
-    const response = await fetch("/api/admin/client/remote/authorize", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...credentials, scope: "remote", page_id: pageID.current }) });
-    const result = await response.json(); if (!response.ok || !result.data?.grant) throw Error(result.message || t("hostctl.auth_failed"));
-    grant.current = result.data.grant; setAuthorized(true);
+    const data = await requestNodeGrant(pageID.current, credentials);
+    if (!data) throw Error(t("hostctl.auth_failed"));
+    grant.current = data.grant; setExpiresAt(Date.now() + data.remaining_ms);
   }
   async function authorizedCall(method: string, params: object = {}) {
     // Never automatically replay a mutating SSH operation after WS failure.
-    const response = await fetch("/api/rpc2", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: createRandomId(), method, params: { ...params, peer_id: peer.id, grant: grant.current, page_id: pageID.current } }), signal: AbortSignal.timeout(150000) });
-    const payload = await response.json();
-    if (!response.ok || payload.error) { setAuthorized(false); throw Error(payload.error?.message || `HTTP ${response.status}`); }
-    const result = payload.result;
-    if (result.next_grant) grant.current = result.next_grant;
+    let result;
+    try {
+      const response = await fetch("/api/rpc2", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: createRandomId(), method, params: { ...params, peer_id: peer.id, grant: grant.current, page_id: pageID.current } }), signal: AbortSignal.timeout(150000) });
+      const payload = await response.json();
+      if (!response.ok || payload.error) throw Error(payload.error?.message || `HTTP ${response.status}`);
+      result = payload.result;
+      if (result.next_grant) grant.current = result.next_grant;
+    } catch (e) {
+      // The server may have consumed the grant before the response was lost.
+      setExpiresAt(0); setTicket(""); setConfirmed(false); setChecking(true);
+      setRestoreAttempt(n => n + 1);
+      throw e;
+    }
     if (result.error) { await load(); setTicket(""); setConfirmed(false); throw Error(result.error); }
     return result;
   }
@@ -111,9 +161,9 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
     </DialogTitle>
     <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { minHeight: 40 } }}>
       <Typography variant="body2" color="text.secondary">{t("hostctl.boundary")}</Typography>
-      {busy && <LinearProgress sx={{ borderRadius: "9999px" }} />}
+      {(busy || checking) && <LinearProgress sx={{ borderRadius: "9999px" }} />}
       {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
-      {!authorized ? (
+      {checking ? null : !authorized ? (
         <Paper variant="outlined" sx={sectionCardSx}>
           <Stack component="form" spacing={2} onSubmit={e => { e.preventDefault(); if (!busy) void action(() => authorize()); }}>
             <Alert severity="info">{t("hostctl.reauth")}</Alert>
