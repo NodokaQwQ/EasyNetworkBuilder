@@ -74,6 +74,8 @@ def smoke(target, old, fail_health):
             head["healthcheck"]["test"] = ["CMD-SHELL", "wget -qO- http://127.0.0.1:28777/api/version | grep -Fq '\"version\":\"" + old["version"] + "\"'"]
         (project / "data").mkdir(mode=0o700)
         (project / "docker-compose.yaml").write_text(json.dumps(model))
+        # CI runners can inherit umask 000; the updater requires root-only writes.
+        (project / "docker-compose.yaml").chmod(0o600)
         compose = ["docker", "compose", "--project-directory", str(project), "-p", name]
 
         def control(method, path, body=None):
