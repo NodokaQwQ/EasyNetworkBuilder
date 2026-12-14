@@ -149,7 +149,7 @@ func TestOfficialExternalCLI(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			version := map[string]string{"xray": "v26.11.9", "sing-box": "v1.14.4"}[name]
+			version := map[string]string{"xray": XrayVersion, "sing-box": SingBoxVersion}[name]
 			c := NewExternal(name, version, binary, t.TempDir())
 			defer c.Stop()
 			in := InboundSpec{ID: "cli", Core: name, Protocol: "vless", Listen: "127.0.0.1", Port: p, StreamJSON: `{"network":"tcp","security":"none"}`}
