@@ -32,12 +32,13 @@ type Target struct {
 	HealthURL string   `json:"health_url"`
 }
 type composeRequest struct {
-	Target Target `json:"target"`
-	Action string `json:"action"`
-	Digest string `json:"digest"`
-	Files  []File `json:"files"`
-	Backup string `json:"backup"`
-	Policy Policy `json:"policy"`
+	Target    Target            `json:"target"`
+	Action    string            `json:"action"`
+	Digest    string            `json:"digest"`
+	Files     []File            `json:"files"`
+	Backup    string            `json:"backup"`
+	Policy    Policy            `json:"policy"`
+	Templates map[string]string `json:"templates,omitempty"`
 }
 
 func validTarget(t Target) error {
@@ -85,7 +86,14 @@ func (m *Manager) runCompose(ctx context.Context, payload json.RawMessage) (json
 		return nil, err
 	}
 	name := "enb-container-helper-" + hex.EncodeToString(nonce[:])
-	args := []string{"run", "--rm", "--name", name, "-i", "--pull", "never", "--network", "host", "--label", "io.enb.component=container-helper", "--mount", "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock", "--mount", "type=bind,source=" + q.Target.Directory + ",target=" + q.Target.Directory, "--mount", storage, "--entrypoint", "/app/node", image, "host-compose-helper"}
+	args := []string{"run", "--rm", "--name", name, "-i", "--pull", "never", "--network", "host", "--label", "io.enb.component=container-helper", "--mount", "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock"}
+	if q.Action == "community-create" {
+		// Docker creates only the fixed base. The helper atomically claims a new subdirectory.
+		args = append(args, "--volume", communityRoot+":"+communityRoot)
+	} else {
+		args = append(args, "--mount", "type=bind,source="+q.Target.Directory+",target="+q.Target.Directory)
+	}
+	args = append(args, "--mount", storage, "--entrypoint", "/app/node", image, "host-compose-helper")
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -417,10 +425,10 @@ func stringValue(v any) string { s, _ := v.(string); return s }
 func ComposeHelper(in io.Reader, out io.Writer) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	return composeHelper(ctx, New(), in, out)
+	return composeHelper(ctx, New(), in, out, communityRoot)
 }
 
-func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.Writer) error {
+func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.Writer, appsDir string) error {
 	var q composeRequest
 	if json.NewDecoder(io.LimitReader(in, limit)).Decode(&q) != nil {
 		return errors.New("invalid request")
@@ -447,12 +455,25 @@ func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.W
 			return errors.New("project protected or context changed")
 		}
 	}
-	creating := q.Action == "create"
+	community := q.Action == "community-create"
+	creating := q.Action == "create" || community
 	if creating && found {
 		return errors.New("project already exists; explicitly adopt it instead")
 	}
 	if !found && !creating {
 		return errors.New("project disappeared; rediscover")
+	}
+	keepCreated := false
+	if community {
+		cleanup, err := stageCommunity(appsDir, t, q.Templates)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if !keepCreated {
+				cleanup()
+			}
+		}()
 	}
 	// Exclusive directory lock is bounded to this invocation; stale files are
 	// never treated as authorization. O_EXCL deliberately fails after a crash.
@@ -464,7 +485,6 @@ func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.W
 	lf.Close()
 	defer os.Remove(lock)
 	createdPath := ""
-	keepCreated := false
 	defer func() {
 		if createdPath != "" && !keepCreated {
 			_ = os.Remove(createdPath)
@@ -647,6 +667,14 @@ func composeHelper(ctx context.Context, manager *Manager, in io.Reader, out io.W
 			now, e := readFile(f.Path)
 			if e != nil || now.Content != f.Content {
 				return errors.New("source changed during preflight")
+			}
+		}
+		if community {
+			for name, content := range q.Templates {
+				now, err := readFile(filepath.Join(t.Directory, name))
+				if err != nil || now.Content != content {
+					return errors.New("template changed during preflight")
+				}
 			}
 		}
 		// Once a container may be created, retain its configuration even after

@@ -58,7 +58,7 @@ exit 0
 			invoke := func() (map[string]any, error) {
 				b, _ := json.Marshal(q)
 				var output bytes.Buffer
-				err := composeHelper(context.Background(), manager, bytes.NewReader(b), &output)
+				err := composeHelper(context.Background(), manager, bytes.NewReader(b), &output, communityRoot)
 				var result map[string]any
 				_ = json.Unmarshal(output.Bytes(), &result)
 				return result, err
@@ -161,7 +161,7 @@ exit 0
 	invoke := func() map[string]any {
 		b, _ := json.Marshal(q)
 		var output bytes.Buffer
-		if err := composeHelper(context.Background(), m, bytes.NewReader(b), &output); err != nil {
+		if err := composeHelper(context.Background(), m, bytes.NewReader(b), &output, communityRoot); err != nil {
 			t.Fatal(err)
 		}
 		if strings.Contains(output.String(), "local-environment") {
