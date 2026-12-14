@@ -1,5 +1,7 @@
 import Box from "@mui/material/Box";
 import Collapse from "@mui/material/Collapse";
+import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
@@ -37,18 +39,20 @@ import { materialSymbol } from "@/theme/MaterialSymbol";
 
 const ExpandMore = materialSymbol("ExpandMore");
 const Close = materialSymbol("Close");
+const Menu = materialSymbol("Menu");
+const ViewSidebar = materialSymbol("ViewSidebar");
 
-function renderIcon(icon: string, label: string, active?: boolean) {
+function renderIcon(icon: string, active: boolean) {
   const link = /^(https?:\/\/|\/|\.\/|\.\.\/)/.test(icon);
   if (link) {
     return (
       <Box
         component="img"
         src={icon}
-        alt={label}
+        alt=""
         sx={{
-          width: 18,
-          height: 18,
+          width: 20,
+          height: 20,
           objectFit: "contain",
           opacity: active ? 1 : 0.72,
         }}
@@ -78,49 +82,52 @@ function navActive(pathname: string, to: string) {
   );
 }
 
+// The drawer paints the whole row; the rail paints only its icon pill.
+const navStateSx = {
+  "--nav-base": "transparent",
+  "--nav-ink": "var(--md-sys-color-on-surface)",
+  color: "var(--md-sys-color-on-surface-variant)",
+  "&.Mui-selected": {
+    "--nav-base": "var(--md-sys-color-secondary-container)",
+    "--nav-ink": "var(--md-sys-color-on-secondary-container)",
+    color: "var(--md-sys-color-on-secondary-container)",
+  },
+  "@media (hover: hover)": {
+    "&:hover": { "--nav-state": "8%" },
+  },
+  "&.Mui-focusVisible": { "--nav-state": "10%" },
+  "&:active": { "--nav-state": "12%" },
+} as const;
+
+const navBackground = "color-mix(in srgb, var(--nav-ink) var(--nav-state, 0%), var(--nav-base))";
+
+const navListSx = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 0.5,
+  flexShrink: 0,
+} as const;
+
 const miniItemSx = {
-  mx: 0.75,
-  mb: 0.5,
+  ...navStateSx,
   px: 0.5,
   py: 0.5,
-  minHeight: 56,
-  borderRadius: "12px",
+  minHeight: 60,
+  borderRadius: "var(--md-sys-shape-md)",
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
   gap: "4px",
-  color: "var(--md-sys-color-on-surface-variant)",
-  "&:hover": {
-    bgcolor: "transparent",
-    "& .enb-rail-indicator": {
-      bgcolor: "action.hover",
-    },
-  },
-  "&.Mui-selected": {
-    bgcolor: "transparent",
-    color: "var(--md-sys-color-on-surface)",
-    "& .enb-rail-indicator": {
-      bgcolor: "var(--md-sys-color-secondary-container)",
-      color: "var(--md-sys-color-on-secondary-container)",
-    },
-    "&:hover": {
-      bgcolor: "transparent",
-      "& .enb-rail-indicator": {
-        bgcolor: "color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container))",
-      },
-    },
-  },
-  "& .MuiListItemIcon-root": {
-    minWidth: 0,
-    mr: 0,
-    justifyContent: "center",
-  },
+  "&&, &&.Mui-selected": { bgcolor: "transparent" },
+  "& .MuiListItemIcon-root": { minWidth: 0, color: "inherit" },
+  "&.Mui-selected .MuiListItemText-primary": { color: "var(--md-sys-color-on-surface)" },
 } as const;
 
 const railIndicatorSx = {
   width: 56,
   height: 32,
   borderRadius: "9999px",
+  bgcolor: navBackground,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
@@ -129,8 +136,8 @@ const railIndicatorSx = {
 } as const;
 
 const railLabelSx = {
-  fontSize: 11.5,
-  lineHeight: "15px",
+  fontSize: 12,
+  lineHeight: "16px",
   textAlign: "center",
   maxWidth: 72,
   overflow: "hidden",
@@ -139,42 +146,67 @@ const railLabelSx = {
 } as const;
 
 const navIconSx = {
-  minWidth: 30,
-  width: 30,
-  height: 18,
-  my: 0,
-  display: "flex",
+  minWidth: 20,
+  height: 20,
+  color: "inherit",
   alignItems: "center",
   justifyContent: "center",
 } as const;
 
 const navRowSx = {
-  mx: 1,
-  mb: 0.35,
-  py: 0.65,
+  ...navStateSx,
+  mx: 1.25,
+  py: 1.25,
   px: 1.75,
-  minHeight: 42,
-  borderRadius: "9999px",
+  minHeight: "var(--nav-row-height, 40px)",
+  gap: 1.5,
+  borderRadius: "var(--md-sys-shape-full)",
   alignItems: "center",
+  "&&, &&.Mui-selected": { bgcolor: navBackground },
 } as const;
 
 const nestedNavRowSx = {
-  mx: 1,
-  mb: 0.25,
-  py: 0.5,
-  pl: 3.25,
-  pr: 1.75,
-  minHeight: 38,
-  borderRadius: "9999px",
-  alignItems: "center",
+  ...navRowSx,
+  ml: 4.25,
 } as const;
 
 const navLabelSx = {
-  fontSize: 14,
+  fontSize: "var(--nav-label-size, 13px)",
   lineHeight: "20px",
   whiteSpace: "normal",
-  overflowWrap: "break-word",
+  overflowWrap: "anywhere",
 } as const;
+
+function NavItemContent({
+  icon,
+  label,
+  active,
+  mini = false,
+}: {
+  icon: string;
+  label: string;
+  active: boolean;
+  mini?: boolean;
+}) {
+  const symbol = <ListItemIcon sx={navIconSx}>{renderIcon(icon, active)}</ListItemIcon>;
+  return (
+    <>
+      {mini ? <Box className="enb-rail-indicator" sx={railIndicatorSx}>{symbol}</Box> : symbol}
+      <ListItemText
+        sx={{ my: 0, minWidth: 0, ...(mini && { flex: "none", maxWidth: "100%" }) }}
+        primary={label}
+        slotProps={{
+          primary: {
+            sx: {
+              ...(mini ? railLabelSx : navLabelSx),
+              fontWeight: active ? 600 : 500,
+            },
+          },
+        }}
+      />
+    </>
+  );
+}
 
 function NavLinkItem({
   item,
@@ -226,55 +258,8 @@ function NavLinkItem({
 
   const itemSx = mini ? miniItemSx : nested ? nestedNavRowSx : navRowSx;
 
-  const content = mini ? (
-    <>
-      <Box className="enb-rail-indicator" sx={railIndicatorSx}>
-        <ListItemIcon
-          sx={{
-            minWidth: 0,
-            color: active ? "var(--md-sys-color-on-secondary-container)" : "text.secondary",
-          }}
-        >
-          {renderIcon(item.icon, label, active)}
-        </ListItemIcon>
-      </Box>
-      <ListItemText
-        sx={{ my: 0, flex: "none", maxWidth: "100%" }}
-        primary={label}
-        slotProps={{
-          primary: {
-            sx: {
-              ...railLabelSx,
-              fontWeight: active ? 600 : 500,
-              color: active ? "var(--md-sys-color-on-surface)" : "var(--md-sys-color-on-surface-variant)",
-            },
-          },
-        }}
-      />
-    </>
-  ) : (
-    <>
-      <ListItemIcon
-        sx={{
-          ...navIconSx,
-          color: active ? "text.primary" : "text.secondary",
-        }}
-      >
-        {renderIcon(item.icon, label, active)}
-      </ListItemIcon>
-      <ListItemText
-        sx={{ my: 0, minWidth: 0, display: "flex", alignItems: "center" }}
-        primary={label}
-        slotProps={{
-          primary: {
-            sx: {
-              ...navLabelSx,
-              fontWeight: active ? 600 : 400,
-            },
-          },
-        }}
-      />
-    </>
+  const content = (
+    <NavItemContent icon={item.icon} label={label} active={active} mini={mini} />
   );
 
   const button = openInNewTab || item.reloadDocument ? (
@@ -285,7 +270,8 @@ function NavLinkItem({
       target={openInNewTab ? "_blank" : undefined}
       rel={openInNewTab ? "noopener noreferrer" : undefined}
       onClick={handleNavigateClick}
-      selected={false}
+      selected={active}
+      aria-current={active ? "page" : undefined}
       sx={itemSx}
     >
       {content}
@@ -295,6 +281,7 @@ function NavLinkItem({
       component={Link}
       to={item.path}
       selected={active}
+      aria-current={active ? "page" : undefined}
       onPointerEnter={scheduleHoverPreload}
       onPointerLeave={cancelHoverPreload}
       onFocus={preload}
@@ -345,29 +332,7 @@ const MiniGroupButton = memo(function MiniGroupButton({
       sx={miniItemSx}
       aria-haspopup="menu"
     >
-      <Box className="enb-rail-indicator" sx={railIndicatorSx}>
-        <ListItemIcon
-          sx={{
-            minWidth: 0,
-            color: childActive ? "var(--md-sys-color-on-secondary-container)" : "text.secondary",
-          }}
-        >
-          {renderIcon(icon, label, childActive)}
-        </ListItemIcon>
-      </Box>
-      <ListItemText
-        sx={{ my: 0, flex: "none", maxWidth: "100%" }}
-        primary={label}
-        slotProps={{
-          primary: {
-            sx: {
-              ...railLabelSx,
-              fontWeight: childActive ? 600 : 500,
-              color: childActive ? "var(--md-sys-color-on-surface)" : "var(--md-sys-color-on-surface-variant)",
-            },
-          },
-        }}
-      />
+      <NavItemContent icon={icon} label={label} active={childActive} mini />
     </ListItemButton>
   );
 });
@@ -459,20 +424,10 @@ function MiniFlyoutMenu({
   onNavigate: () => void;
 }) {
   const { t } = useTranslation();
-  const location = useLocation();
-  const remoteGate = useOptionalRemoteManagementGate();
   const reduceMotion = useReduceMotionPreference();
   const open = Boolean(flyout);
   const item = flyout?.item ?? null;
   const [slide, setSlide] = useState(false);
-  const hoverTimerRef = useRef<number | null>(null);
-  const cancelFlyoutHoverPreload = useCallback(() => {
-    if (hoverTimerRef.current !== null) {
-      window.clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
-    }
-  }, []);
-  useEffect(() => () => cancelFlyoutHoverPreload(), [cancelFlyoutHoverPreload]);
 
   useEffect(() => {
     if (!open || reduceMotion) {
@@ -545,12 +500,11 @@ function MiniFlyoutMenu({
             ml: 1,
             minWidth: 248,
             py: 1,
-            overflow: "hidden",
+            maxHeight: "calc(100dvh - 16px)",
+            overflowY: "auto",
             pointerEvents: "auto",
-            borderRadius: "16px",
-            border: "1px solid",
-            borderColor: "divider",
-            bgcolor: "background.paper",
+            borderRadius: "var(--md-sys-shape-lg)",
+            bgcolor: "var(--md-sys-color-surface-container)",
             boxShadow: "var(--md-sys-elevation-2)",
           },
         },
@@ -574,7 +528,7 @@ function MiniFlyoutMenu({
           <Typography
             variant="subtitle2"
             sx={{
-              px: 2,
+              px: 3,
               py: 0.75,
               color: "text.secondary",
               lineHeight: "20px",
@@ -583,111 +537,17 @@ function MiniFlyoutMenu({
           >
             {label}
           </Typography>
-          <List disablePadding>
-            {item.children?.map((child) => {
-              const childLabel = child.rawLabel || t(child.labelKey);
-              const isExternal =
-                child.path.startsWith("http://") ||
-                child.path.startsWith("https://");
-              const active =
-                !isExternal && navActive(location.pathname, child.path);
-              const openInNewTab =
-                child.newTab === true || (isExternal && child.newTab !== false);
-              const content = (
-                <>
-                  <ListItemIcon
-                    sx={{
-                      minWidth: 36,
-                      color: active ? "text.primary" : "text.secondary",
-                    }}
-                  >
-                    {renderIcon(child.icon, childLabel, active)}
-                  </ListItemIcon>
-                  <ListItemText
-                    sx={{ minWidth: 0 }}
-                    primary={childLabel}
-                    slotProps={{
-                      primary: {
-                        sx: {
-                          ...navLabelSx,
-                          fontWeight: active ? 600 : 400,
-                        },
-                      },
-                    }}
-                  />
-                </>
-              );
-              const itemSx = { mx: 1, mb: 0.25, borderRadius: "9999px", minHeight: 40 };
-              if (openInNewTab || child.reloadDocument) {
-                return (
-                  <ListItemButton
-                    key={child.path}
-                    component="a"
-                    href={child.path}
-                    target={openInNewTab ? "_blank" : undefined}
-                    rel={openInNewTab ? "noopener noreferrer" : undefined}
-                    data-admin-reload-document={
-                      child.reloadDocument ? "true" : undefined
-                    }
-                    selected={active}
-                    onClick={(event) => {
-                      if (
-                        remoteGate &&
-                        guardRemoteManagementNav(
-                          event,
-                          child.path,
-                          remoteGate,
-                        )
-                      ) {
-                        return;
-                      }
-                      onClose();
-                      onNavigate();
-                    }}
-                    sx={itemSx}
-                  >
-                    {content}
-                  </ListItemButton>
-                );
-              }
-              return (
-                <ListItemButton
-                  key={child.path}
-                  component={Link}
-                  to={child.path}
-                  selected={active}
-                  onPointerEnter={() => {
-                    if (isExternal) return;
-                    cancelFlyoutHoverPreload();
-                    hoverTimerRef.current = window.setTimeout(() => {
-                      hoverTimerRef.current = null;
-                      void preloadAdminRoute(child.path);
-                    }, ADMIN_HOVER_PRELOAD_DELAY_MS);
-                  }}
-                  onPointerLeave={cancelFlyoutHoverPreload}
-                  onFocus={() => {
-                    if (!isExternal) void preloadAdminRoute(child.path);
-                  }}
-                  onClick={(event) => {
-                    if (
-                      remoteGate &&
-                      guardRemoteManagementNav(
-                        event,
-                        child.path,
-                        remoteGate,
-                      )
-                    ) {
-                      return;
-                    }
-                    onClose();
-                    onNavigate();
-                  }}
-                  sx={itemSx}
-                >
-                  {content}
-                </ListItemButton>
-              );
-            })}
+          <List component="div" disablePadding sx={navListSx}>
+            {item.children?.map((child) => (
+              <NavLinkItem
+                key={child.path}
+                item={child}
+                onNavigate={() => {
+                  onClose();
+                  onNavigate();
+                }}
+              />
+            ))}
           </List>
         </Box>
       ) : null}
@@ -709,7 +569,7 @@ function SidebarVersionLabel({
 
   if (snapshot) {
     return (
-      <span className="min-w-0 text-sm font-normal leading-5">
+      <span className="min-w-0">
         <span className="block">Snapshot</span>
         <span className="block break-words">
           {snapshot[1]}
@@ -720,7 +580,7 @@ function SidebarVersionLabel({
   }
 
   return (
-    <span className="min-w-0 whitespace-nowrap text-base font-normal leading-5">
+    <span className="min-w-0 truncate">
       {formatVersion(version, hash)}
     </span>
   );
@@ -731,6 +591,7 @@ type AdminSidebarProps = {
   footerItems: AdminMenuItem[];
   isMobile: boolean;
   mini: boolean;
+  onToggleMini: () => void;
   onClose: () => void;
   onNavigate: () => void;
   currentVersion?: string;
@@ -745,6 +606,7 @@ export default function AdminSidebar({
   footerItems,
   isMobile,
   mini,
+  onToggleMini,
   onClose,
   onNavigate,
   currentVersion,
@@ -835,35 +697,21 @@ export default function AdminSidebar({
 
     const open = Boolean(openGroups[item.path]);
     return (
-      <Box key={item.path} sx={{ mb: 0.25 }}>
+      <Box key={item.path}>
         <ListItemButton
           onClick={() => onToggleGroup(item.path)}
+          aria-expanded={open}
           selected={childActive && !open}
           sx={navRowSx}
         >
-          <ListItemIcon
-            sx={{
-              ...navIconSx,
-              color: childActive ? "text.primary" : "text.secondary",
-            }}
-          >
-            {renderIcon(item.icon, item.rawLabel || t(item.labelKey), childActive)}
-          </ListItemIcon>
-          <ListItemText
-            sx={{ my: 0, minWidth: 0, mr: 0.5, display: "flex", alignItems: "center" }}
-            primary={item.rawLabel || t(item.labelKey)}
-            slotProps={{
-              primary: {
-                sx: {
-                  ...navLabelSx,
-                  fontWeight: childActive || open ? 600 : 400,
-                },
-              },
-            }}
+          <NavItemContent
+            icon={item.icon}
+            label={item.rawLabel || t(item.labelKey)}
+            active={childActive && !open}
           />
           <ExpandMore
             sx={{
-              fontSize: 18,
+              fontSize: 20,
               flexShrink: 0,
               transform: open ? "rotate(0deg)" : "rotate(-90deg)",
               transition: reduceMotion
@@ -873,7 +721,7 @@ export default function AdminSidebar({
           />
         </ListItemButton>
         <Collapse in={open} timeout={reduceMotion ? 0 : 140} unmountOnExit={false}>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25, pt: 0.5, pb: 0.75 }}>
+          <Box sx={{ ...navListSx, pt: 0.5 }}>
             {item.children.map((child) => (
               <NavLinkItem
                 key={child.path}
@@ -892,20 +740,33 @@ export default function AdminSidebar({
     ? `${t("common.version", "版本")}：${formatVersion(currentVersion, versionHash)}`
     : "";
 
-   return (
-     <Stack sx={{ height: "100%", bgcolor: (theme) => theme.palette.mode === "light" ? "#F3F2F8" : "#181821", position: "relative" }}>
+  const toggleLabel = mini
+    ? t("navigation.expand", "展开导航")
+    : t("navigation.collapse", "收起导航");
+
+  return (
+    <Stack
+      component="nav"
+      sx={{
+        height: "100%",
+        minHeight: 0,
+        ...(isMobile && { "--nav-row-height": "48px", "--nav-label-size": "14px" }),
+      }}
+    >
       <Stack
-        direction="row"
-        spacing={mini ? 0 : 1}
+        direction={mini ? "column" : "row"}
         sx={{
-          px: mini ? 1 : { xs: 1.25, sm: 2 },
-          py: { xs: 1.5, sm: 2 },
-          minHeight: { xs: 56, sm: 72 },
+          pl: mini ? 0 : 2,
+          pr: mini ? 0 : 1.25,
+          py: 1.5,
+          gap: 0.5,
+          minHeight: isMobile ? 64 : 72,
           flexShrink: 0,
           alignItems: "center",
-          justifyContent: mini ? "center" : "flex-start",
+          justifyContent: "space-between",
         }}
       >
+        <SidebarBrand mini={mini} />
         {isMobile ? (
           <ChromeIconButton
             testId="mobile-sidebar-close"
@@ -914,12 +775,23 @@ export default function AdminSidebar({
           >
             <Close />
           </ChromeIconButton>
-        ) : null}
-        <SidebarBrand mini={mini} compact={isMobile} />
+        ) : (
+          <Tooltip title={toggleLabel} placement="right">
+            <IconButton
+              data-testid="admin-nav-toggle"
+              aria-label={toggleLabel}
+              aria-expanded={!mini}
+              onClick={onToggleMini}
+              sx={{ flexShrink: 0 }}
+            >
+              {mini ? <Menu /> : <ViewSidebar sx={{ transform: "scaleX(-1)" }} />}
+            </IconButton>
+          </Tooltip>
+        )}
       </Stack>
 
-      <Box sx={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
-        <List disablePadding sx={{ px: mini ? 0 : 0 }}>
+      <Stack sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", py: 1.5 }}>
+        <List component="div" disablePadding sx={navListSx}>
           {menuItems.map(renderGroup)}
         </List>
         {mini ? (
@@ -931,10 +803,8 @@ export default function AdminSidebar({
             onNavigate={onNavigate}
           />
         ) : null}
-      </Box>
-
-      <Box sx={{ py: 1 }}>
-        <List disablePadding>
+        <List component="div" disablePadding sx={{ ...navListSx, mt: "auto" }}>
+          <Divider sx={{ mx: mini ? 1.5 : 3, mt: 1.5, mb: 1 }} />
           {footerItems.map((item) => (
             <NavLinkItem
               key={item.path}
@@ -990,16 +860,11 @@ export default function AdminSidebar({
                 sx={navRowSx}
                 title={versionLabel}
               >
-                <ListItemIcon
-                  sx={{
-                    ...navIconSx,
-                    color: "text.secondary",
-                  }}
-                >
+                <ListItemIcon sx={navIconSx}>
                   <Github size={18} strokeWidth={1.5} />
                 </ListItemIcon>
                 <ListItemText
-                  sx={{ my: 0, display: "flex", alignItems: "center", minHeight: 20 }}
+                  sx={{ my: 0, minWidth: 0 }}
                   primary={
                     <SidebarVersionLabel
                       version={currentVersion}
@@ -1009,13 +874,7 @@ export default function AdminSidebar({
                   slotProps={{
                     primary: {
                       component: "span",
-                      sx: {
-                        display: "flex",
-                        alignItems: "center",
-                        lineHeight: "20px",
-                        fontSize: 16,
-                        fontWeight: 500,
-                      },
+                      sx: { ...navLabelSx, display: "flex", fontWeight: 500 },
                     },
                   }}
                 />
@@ -1023,7 +882,7 @@ export default function AdminSidebar({
             )
           ) : null}
         </List>
-      </Box>
+      </Stack>
     </Stack>
   );
 }

@@ -1412,7 +1412,7 @@
     "project": "Compose project",
     "projects": "Other authorized Compose projects",
     "projects_hint": "Enter one project per line: project-name /absolute/directory. The directory must contain compose.yaml.",
-    "reauth": "Confirm your administrator identity: use a 2FA code when enabled, otherwise your password, or a passkey. Site remote management must be enabled.",
+    "reauth": "Verify with a passkey, or use your 2FA code if enabled, otherwise your administrator password. Verification covers all Nodes in Virtual Network for 30 minutes. Site remote management must be enabled.",
     "reported": "Last Node report",
     "restart": "Restart",
     "saved": "Permissions saved",

@@ -1,0 +1,71 @@
+schema: 1
+apps:
+  - id: nginx
+    name: Nginx
+    description: 静态网站服务，含可编辑的站点配置和首页。
+    port: 8080
+    compose: |
+      services:
+        web:
+          image: nginx:stable-alpine
+          restart: unless-stopped
+          ports: ["{{BIND}}:{{PORT}}:80"]
+          volumes:
+            - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+            - ./index.html:/usr/share/nginx/html/index.html:ro
+    files:
+      default.conf: |
+        server {
+          listen 80;
+          root /usr/share/nginx/html;
+          index index.html;
+        }
+      index.html: |
+        <!doctype html>
+        <html lang="zh-CN"><meta charset="utf-8"><title>Nginx</title><h1>Nginx 正在运行</h1></html>
+  - id: caddy
+    name: Caddy
+    description: 轻量 HTTP 服务，含 Caddyfile 和健康检查路径 /health。
+    port: 8081
+    compose: |
+      services:
+        web:
+          image: caddy:2-alpine
+          restart: unless-stopped
+          ports: ["{{BIND}}:{{PORT}}:80"]
+          volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - data:/data
+            - config:/config
+      volumes:
+        data: {}
+        config: {}
+    files:
+      Caddyfile: |
+        :80 {
+          respond /health "OK" 200
+          respond "Caddy is running"
+        }
+  - id: uptime-kuma
+    name: Uptime Kuma
+    description: 网站可用性监控和状态页，监控记录保存在独立数据卷中。
+    port: 3001
+    compose: |
+      services:
+        monitor:
+          image: louislam/uptime-kuma:2
+          restart: unless-stopped
+          ports: ["{{BIND}}:{{PORT}}:3001"]
+          volumes: ["data:/app/data"]
+      volumes:
+        data: {}
+  - id: it-tools
+    name: IT-Tools
+    description: 浏览器端开发工具箱，提供编码转换、格式化和时间戳工具。
+    port: 8082
+    compose: |
+      services:
+        tools:
+          image: corentinth/it-tools:latest
+          restart: unless-stopped
+          ports: ["{{BIND}}:{{PORT}}:80"]

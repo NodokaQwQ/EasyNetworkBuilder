@@ -8,7 +8,10 @@ import (
 	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/accounts"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/clients"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/dbcore"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/community"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/releasefeed"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/api/remote"
@@ -16,6 +19,24 @@ import (
 
 func init() {
 	reg("containers.operation", containersOperation, "Session-authorized container cards and guarded Docker operations through Node")
+	reg("containers.catalog", containersCatalog, "ENB community Compose applications")
+}
+
+func containersCatalog(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if e := denyAPIKey(ctx); e != nil {
+		return nil, e
+	}
+	var in struct {
+		Refresh bool `json:"refresh"`
+	}
+	if err := req.BindParams(&in); err != nil {
+		return nil, virtualnetError(err)
+	}
+	catalog, err := community.Fetch(ctx, in.Refresh)
+	if err != nil {
+		return nil, virtualnetError(err)
+	}
+	return catalog, nil
 }
 
 func containerNeedsReauth(action string, payload map[string]any) bool {
@@ -45,7 +66,7 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		return nil, virtualnetError(errors.New("invalid container request"))
 	}
 	allowed := false
-	for _, action := range []string{"inventory", "resources", "image-pull", "image-remove", "network-create", "network-remove", "volume-create", "volume-remove", "container-stats", "container-logs", "container-start", "container-stop", "container-restart", "container-pause", "container-unpause", "container-remove", "container-exec", "compose-create", "metadata", "container-configure", "container-compose-read", "container-compose-fields", "container-compose-validate", "container-compose-apply"} {
+	for _, action := range []string{"inventory", "resources", "image-pull", "image-remove", "network-create", "network-remove", "volume-create", "volume-remove", "container-stats", "container-logs", "container-start", "container-stop", "container-restart", "container-pause", "container-unpause", "container-remove", "container-exec", "compose-create", "community-deploy", "metadata", "container-configure", "container-compose-read", "container-compose-fields", "container-compose-validate", "container-compose-apply"} {
 		if action == in.Action {
 			allowed = true
 		}
@@ -79,6 +100,20 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		}
 	}
 	fail := func(e error) (any, *rpc.JsonRpcError) { result["error"] = e.Error(); return result, nil }
+	if in.Action == "community-deploy" {
+		var deployment community.Deployment
+		if err := json.Unmarshal(in.Payload, &deployment); err != nil {
+			return fail(errors.New("invalid community application parameters"))
+		}
+		catalog, err := community.Fetch(ctx, false)
+		if err != nil {
+			return fail(err)
+		}
+		payload, err = catalog.Render(deployment)
+		if err != nil {
+			return fail(err)
+		}
+	}
 	db := dbcore.GetDBInstance()
 	p, policy, err := virtualnet.ContainerNodeProfile(db, in.ProfileID)
 	if err != nil {
@@ -235,6 +270,9 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 	}
 	data, err := virtualnet.NodeContainerCall(ctx, p, in.Action, payload)
 	if err != nil {
+		if in.Action == "community-deploy" && strings.Contains(err.Error(), "unsupported container operation") {
+			return fail(errors.New("该 Node 尚不支持社区部署，请先升级 Node"))
+		}
 		return fail(err)
 	}
 	result["data"] = data
@@ -254,6 +292,11 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 	}
 	result["transport"] = "node"
 	if in.Action == "inventory" {
+		if node, err := clients.GetClientByUUID(p.NodeUUID); err == nil {
+			if cmp, ok := releasefeed.Compare(node.Version, "0.2.2"); ok && cmp <= 0 {
+				result["community_unsupported_version"] = node.Version
+			}
+		}
 		var rows []struct {
 			ID   string `json:"id"`
 			Name string `json:"name"`

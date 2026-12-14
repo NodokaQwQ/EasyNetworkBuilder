@@ -33,6 +33,10 @@ type virtualnetHostAuth struct {
 }
 
 func authorizeVirtualnetHost(ctx context.Context, a virtualnetHostAuth) (map[string]any, error) {
+	return authorizeHostOperation(ctx, a, false)
+}
+
+func authorizeHostOperation(ctx context.Context, a virtualnetHostAuth, allowNodeGrant bool) (map[string]any, error) {
 	if e := denyAPIKey(ctx); e != nil {
 		return nil, errors.New(e.Message)
 	}
@@ -41,6 +45,9 @@ func authorizeVirtualnetHost(ctx context.Context, a virtualnetHostAuth) (map[str
 	}
 	m := rpc.MetaFromContext(ctx)
 	grant, expires, err := remotectl.ConsumeAndRotateGrant(a.Grant, m.Principal.UserUUID, m.SessionToken, remotectl.ScopeRemote, a.PageID)
+	if allowNodeGrant && errors.Is(err, remotectl.ErrGrantScope) {
+		grant, expires, err = remotectl.ConsumeAndRotateGrant(a.Grant, m.Principal.UserUUID, m.SessionToken, remotectl.ScopeVirtualnetNode, a.PageID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +119,7 @@ func virtualnetPermissionsSave(ctx context.Context, req *rpc.JsonRpcRequest) (an
 	}
 	meta := rpc.MetaFromContext(ctx)
 	epoch := accounts.UserSecurityEpoch(meta.Principal.UserUUID)
-	result, err := authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+	result, err := authorizeHostOperation(ctx, in.virtualnetHostAuth, true)
 	if err != nil {
 		return nil, virtualnetError(err)
 	}
@@ -231,7 +238,7 @@ func virtualnetHostOperation(ctx context.Context, req *rpc.JsonRpcRequest, works
 	}
 	meta := rpc.MetaFromContext(ctx)
 	epoch := accounts.UserSecurityEpoch(meta.Principal.UserUUID)
-	result, err := authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+	result, err := authorizeHostOperation(ctx, in.virtualnetHostAuth, !workspace)
 	if err != nil {
 		return nil, virtualnetError(err)
 	}
@@ -394,7 +401,7 @@ func virtualnetTerminalTicket(ctx context.Context, req *rpc.JsonRpcRequest, work
 	}
 	m := rpc.MetaFromContext(ctx)
 	epoch := accounts.UserSecurityEpoch(m.Principal.UserUUID)
-	result, err := authorizeVirtualnetHost(ctx, in)
+	result, err := authorizeHostOperation(ctx, in, !workspace)
 	if err != nil {
 		return nil, virtualnetError(err)
 	}

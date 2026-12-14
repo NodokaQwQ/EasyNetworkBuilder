@@ -33,6 +33,7 @@ export default function ContainerManager({
   refresh,
   resourcesOnly = false,
   headerAction,
+  community,
 }: {
   rows: Container[];
   disabled: boolean;
@@ -40,9 +41,10 @@ export default function ContainerManager({
   refresh: () => Promise<void>;
   resourcesOnly?: boolean;
   headerAction?: ReactNode;
+  community?: ReactNode;
 }) {
   const [inventory, setInventory] = useState<Container[]>(); const rows = inventory || savedRows;
-  const [tab, setTab] = useState(resourcesOnly ? 1 : 0); const [resources, setResources] = useState<Record<string, unknown>>({});
+  const [tab, setTab] = useState(community ? 4 : resourcesOnly ? 1 : 0); const [resources, setResources] = useState<Record<string, unknown>>({});
   const [error, setError] = useState(""); const [output, setOutput] = useState(""); const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ action: string; payload: Record<string, unknown> }>();
   const [name, setName] = useState(""); const [directory, setDirectory] = useState("/srv/my-app");
@@ -79,11 +81,14 @@ export default function ContainerManager({
           </Stack>
         )}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", borderBottom: "1px solid", borderColor: "divider", pb: { xs: 1, sm: 0 } }}>
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ minHeight: 44 }}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ minHeight: 44, minWidth: 0 }}>
+            {community && <Tab value={4} label="社区镜像" sx={{ minHeight: 44 }} />}
             {["容器操作", "镜像 / 网络 / 卷", "新建 Compose", "容器命令"].map((label, i) => (!resourcesOnly || i > 0) && <Tab key={label} value={i} label={label} sx={{ minHeight: 44 }} />)}
           </Tabs>
-          {headerAction && <Box sx={{ flexShrink: 0, pb: { sm: 0.75 } }}>{headerAction}</Box>}
+          {tab !== 4 && headerAction && <Box sx={{ flexShrink: 0, pb: { sm: 0.75 } }}>{headerAction}</Box>}
         </Stack>
+
+        {tab === 4 && community}
 
         {tab === 0 && (
           <Stack spacing={1.5}>
@@ -207,7 +212,7 @@ export default function ContainerManager({
           </Stack>
         )}
 
-        {output && (
+        {tab !== 4 && output && (
           <Box sx={{ borderRadius: "12px", border: "1px solid", borderColor: "divider", bgcolor: "var(--md-sys-color-surface-container-low)", overflow: "hidden" }}>
             <Stack direction="row" sx={{ px: 2, py: 1, borderBottom: "1px solid", borderColor: "divider", alignItems: "center", justifyContent: "space-between", bgcolor: "var(--md-sys-color-surface-container)" }}>
               <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary" }}>响应输出</Typography>

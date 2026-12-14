@@ -14,10 +14,12 @@ import (
 )
 
 const (
-	ScopeRemote     = "remote"
-	ScopeExec       = "exec"
-	GrantTTL        = 10 * time.Minute
-	grantSecretSize = 32
+	ScopeRemote         = "remote"
+	ScopeExec           = "exec"
+	ScopeVirtualnetNode = "virtualnet_node"
+	nodeConfirmationTTL = 30 * time.Minute
+	GrantTTL            = 10 * time.Minute
+	grantSecretSize     = 32
 )
 
 func init() {
@@ -59,6 +61,14 @@ type storedGrant struct {
 	epoch        uint64
 }
 
+// A confirmation survives closing the Node dialog. Each dialog still gets its
+// own rotating grant, bounded by the original confirmation deadline.
+type nodeConfirmation struct {
+	userUUID  string
+	expiresAt time.Time
+	epoch     uint64
+}
+
 // execPermit is the single-use right to rotate an exec grant that was just
 // consumed. It keeps the epoch from identity confirmation, not a later read.
 type execPermit struct {
@@ -70,9 +80,10 @@ type execPermit struct {
 }
 
 var (
-	grantMu     sync.Mutex
-	grants      = make(map[string]storedGrant) // keyed by hex(hash)
-	execPermits = make(map[string]execPermit)
+	grantMu           sync.Mutex
+	grants            = make(map[string]storedGrant) // keyed by hex(hash)
+	execPermits       = make(map[string]execPermit)
+	nodeConfirmations = make(map[string]nodeConfirmation) // keyed by login lookup key
 )
 
 func execPermitKey(userUUID, loginSession, pageID string) string {
@@ -86,7 +97,36 @@ func IssueGrant(userUUID, loginSession, scope, pageID string) (string, time.Time
 // IssueGrantAtEpoch stores a grant only when the account is still at the
 // security generation observed before the credential check.
 func IssueGrantAtEpoch(userUUID, loginSession, scope, pageID string, epoch uint64) (string, time.Time, error) {
+	if scope == ScopeVirtualnetNode {
+		prepared, err := prepareGrant(userUUID, loginSession, scope, pageID, time.Now().Add(nodeConfirmationTTL))
+		if err != nil {
+			return "", time.Time{}, err
+		}
+		grantMu.Lock()
+		defer grantMu.Unlock()
+		if accounts.UserSecurityEpoch(userUUID) != epoch {
+			return "", time.Time{}, ErrGrantInvalid
+		}
+		prepared.epoch = epoch
+		nodeConfirmations[prepared.loginSession] = nodeConfirmation{userUUID, prepared.expiresAt, epoch}
+		return storeGrantLocked(prepared)
+	}
 	return issueGrant(userUUID, loginSession, scope, pageID, time.Now().Add(GrantTTL), epoch)
+}
+
+func ResumeNodeGrant(userUUID, loginSession, pageID string) (string, time.Time, error) {
+	grantMu.Lock()
+	defer grantMu.Unlock()
+	confirmation, ok := nodeConfirmations[accounts.SessionLookupKey(loginSession)]
+	if !ok || confirmation.userUUID != userUUID || accounts.UserSecurityEpoch(userUUID) != confirmation.epoch {
+		return "", time.Time{}, ErrGrantInvalid
+	}
+	prepared, err := prepareGrant(userUUID, loginSession, ScopeVirtualnetNode, pageID, confirmation.expiresAt)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	prepared.epoch = confirmation.epoch
+	return storeGrantLocked(prepared)
 }
 
 func issueGrant(userUUID, loginSession, scope, pageID string, expires time.Time, epoch uint64) (string, time.Time, error) {
@@ -98,6 +138,12 @@ func issueGrant(userUUID, loginSession, scope, pageID string, expires time.Time,
 	defer grantMu.Unlock()
 	if accounts.UserSecurityEpoch(prepared.userUUID) != epoch {
 		return "", time.Time{}, ErrGrantInvalid
+	}
+	if scope == ScopeVirtualnetNode {
+		confirmation, ok := nodeConfirmations[prepared.loginSession]
+		if !ok || confirmation.userUUID != userUUID || confirmation.epoch != epoch || expires.After(confirmation.expiresAt) {
+			return "", time.Time{}, ErrGrantInvalid
+		}
 	}
 	prepared.epoch = epoch
 	return storeGrantLocked(prepared)
@@ -119,7 +165,7 @@ func prepareGrant(userUUID, loginSession, scope, pageID string, expires time.Tim
 		return preparedGrant{}, ErrGrantPrincipal
 	}
 	loginSession = accounts.SessionLookupKey(loginSession)
-	if scope != ScopeRemote && scope != ScopeExec {
+	if scope != ScopeRemote && scope != ScopeExec && scope != ScopeVirtualnetNode {
 		return preparedGrant{}, ErrGrantScope
 	}
 	pageID = strings.TrimSpace(pageID)
@@ -270,6 +316,7 @@ func RevokeLogin(loginSession string) {
 	}
 	loginSession = accounts.SessionLookupKey(loginSession)
 	grantMu.Lock()
+	delete(nodeConfirmations, loginSession)
 	for key, stored := range grants {
 		if stored.loginSession == loginSession {
 			delete(grants, key)
@@ -294,6 +341,11 @@ func RevokeUser(userUUID string) {
 		return
 	}
 	grantMu.Lock()
+	for key, confirmation := range nodeConfirmations {
+		if confirmation.userUUID == userUUID {
+			delete(nodeConfirmations, key)
+		}
+	}
 	for key, stored := range grants {
 		if stored.userUUID == userUUID {
 			delete(grants, key)
@@ -312,6 +364,7 @@ func RevokeUser(userUUID string) {
 
 func RevokeAll() {
 	grantMu.Lock()
+	clear(nodeConfirmations)
 	grants = make(map[string]storedGrant)
 	execPermits = make(map[string]execPermit)
 	grantMu.Unlock()
@@ -324,6 +377,11 @@ func RevokeAll() {
 }
 
 func pruneGrantsLocked(now time.Time) {
+	for key, confirmation := range nodeConfirmations {
+		if !confirmation.expiresAt.After(now) {
+			delete(nodeConfirmations, key)
+		}
+	}
 	for key, stored := range grants {
 		if !stored.expiresAt.After(now) {
 			delete(grants, key)
@@ -333,6 +391,7 @@ func pruneGrantsLocked(now time.Time) {
 
 func ResetForTest() {
 	grantMu.Lock()
+	clear(nodeConfirmations)
 	grants = make(map[string]storedGrant)
 	execPermits = make(map[string]execPermit)
 	grantMu.Unlock()

@@ -158,8 +158,26 @@ func Authorize(c *gin.Context) {
 		Credential json.RawMessage `json:"credential"`
 		Scope      string          `json:"scope"`
 		PageID     string          `json:"page_id"`
+		Resume     bool            `json:"resume"`
 	}
 	_ = c.ShouldBindJSON(&request)
+	if request.Resume {
+		if request.Scope != remotectl.ScopeVirtualnetNode {
+			respondGrantError(c, remotectl.ErrGrantScope)
+			return
+		}
+		grant, expires, err := remotectl.ResumeNodeGrant(principal.UserUUID, loginSession, request.PageID)
+		if errors.Is(err, remotectl.ErrGrantInvalid) || errors.Is(err, remotectl.ErrGrantExpired) {
+			api.RespondSuccess(c, gin.H{"authorized": false})
+			return
+		}
+		if err != nil {
+			respondGrantError(c, err)
+			return
+		}
+		api.RespondSuccess(c, gin.H{"grant": grant, "expires_at": expires.UTC(), "scope": request.Scope, "remaining_ms": time.Until(expires).Milliseconds()})
+		return
+	}
 	otp := request.OTP
 	if otp == "" {
 		otp = request.TwoFA
@@ -187,9 +205,10 @@ func Authorize(c *gin.Context) {
 		return
 	}
 	api.RespondSuccess(c, gin.H{
-		"grant":      grant,
-		"expires_at": expires.UTC(),
-		"scope":      scope,
+		"grant":        grant,
+		"expires_at":   expires.UTC(),
+		"remaining_ms": time.Until(expires).Milliseconds(),
+		"scope":        scope,
 	})
 }
 

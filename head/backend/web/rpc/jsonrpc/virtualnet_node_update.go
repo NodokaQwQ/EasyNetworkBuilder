@@ -118,7 +118,7 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 	if !online {
 		return nil, virtualnetError(errors.New("Node must be online before update"))
 	}
-	result, err := authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+	result, err := authorizeHostOperation(ctx, in.virtualnetHostAuth, true)
 	if err != nil {
 		return nil, virtualnetError(err)
 	}

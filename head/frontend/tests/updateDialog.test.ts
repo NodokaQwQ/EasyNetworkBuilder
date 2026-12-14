@@ -81,9 +81,9 @@ test("the version link is shared by the desktop and mobile sidebar", () => {
 
 test("snapshot versions use the compact wrapped layout on desktop and mobile", () => {
   assert.match(source, /const snapshot = version\.match\(\/\^snapshot-/);
-  assert.match(source, /text-sm font-normal leading-5/);
+  assert.match(source, /<span className="block break-words">/);
   assert.match(source, /<span className="block">Snapshot<\/span>/);
-  assert.match(source, /whitespace-nowrap text-base font-normal leading-5/);
+  assert.match(source, /className="min-w-0 truncate">\s*\{formatVersion\(version, hash\)\}/);
   assert.doesNotMatch(
     source,
     /<SidebarVersionLabel[\s\S]{0,160}isMobile=\{isMobile\}/,
