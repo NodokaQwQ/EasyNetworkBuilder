@@ -69,6 +69,8 @@ jobs:
           bash -n "$RUNNER_TEMP/assets/install-head.sh"
           bash "$RUNNER_TEMP/assets/install-head.sh" --help
           python3 -m unittest discover -s deploy/updater -p 'test_*.py' -v
+          # Hosted runners can ship /opt as 0777. Match the managed install layout.
+          sudo chmod 0755 /opt
           sudo python3 scripts/smoke-native-install.py "$RUNNER_TEMP/assets" "$VERSION"
 
       - uses: actions/upload-artifact@v4
