@@ -13,7 +13,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Head 前端 MIT](head/frontend/LICENSE) · [Node GPLv3](node/LICENSE)**。完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
-> 当前稳定版：**Head 0.2.23 · Node 0.2.1**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
+> 当前稳定版：**Head 0.2.23 · Node 0.2.2**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
 
 ## 项目特点
 

@@ -3,6 +3,20 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.2.2",
+      "hash": "525ea4a9ef7a5a8e26acbee3396d0dfea794e69e",
+      "image": "docker.io/nodokaqwq/enb@sha256:cadc82eeea1a4afa177f3be37f0363419e5a50600497ae4d8cf342cfd2c72583",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.2.1"
+      ],
+      "published_at": "2026-12-14T06:26:15.308403Z",
+      "notes": "集成模式的 sing-box 从 v1.14.4 升至 v1.14.9。独立模式继续使用已选版本，Xray 保持 v26.11.9。\n\n升级路径：Node 0.2.1 → 0.2.2（Linux/amd64），需要 Head 0.2.21 或更高版本。备份后在维护窗口升级，待 Node 重新上线后核对代理内核版本。\n",
+      "min_head": "0.2.21"
+    },
+    {
       "version": "0.2.1",
       "hash": "c598636b214d63c7a821f0719a6730360b277a7b",
       "image": "docker.io/nodokaqwq/enb@sha256:c2a2fa6e8943a21c700483603d75875fa0f0bc667be763275d2efb5761f29bf1",
