@@ -260,6 +260,13 @@ func (m *Manager) Execute(ctx context.Context, action string, payload json.RawMe
 		m.inventoryMetrics(ctx, rows)
 		return encode(rows)
 	}
+	if action == "community-deploy" {
+		request, err := communityRequest(payload, q.Policy)
+		if err != nil {
+			return nil, err
+		}
+		return m.compose(ctx, request)
+	}
 	if action == "compose" || action == "compose-create" {
 		if err := validateComposeAction(action, q.Action); err != nil {
 			return nil, err
