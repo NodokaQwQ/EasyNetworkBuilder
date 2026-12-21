@@ -39,7 +39,11 @@ def validate(catalog, component):
     if catalog.get("schema") != 1 or catalog.get("component") != component or not isinstance(catalog.get("releases"), list):
         raise ValueError("invalid release catalog")
     seen = set()
-    for release in catalog["releases"]:
+    for index, release in enumerate(catalog["releases"]):
+        if not isinstance(release.get("prerelease", False), bool):
+            raise ValueError("prerelease must be a boolean")
+        if release.get("prerelease") and (index == 0 or component != "head"):
+            raise ValueError("Head previews cannot be the default installation")
         version_tuple(release["version"])
         key = (release["version"], release["platform"])
         if key in seen:
@@ -77,6 +81,7 @@ def main():
             item.add_argument("--digest", required=True)
             item.add_argument("--from-version", action="append", required=True)
             item.add_argument("--notes", type=Path, required=True)
+            item.add_argument("--preview", action="store_true", help="Offer a Head preview without changing the default installer version")
             item.add_argument("--min-head", default="0.0.1")
             item.add_argument("--verified", action="store_true", help="Operator attests image, migrations and rollback have passed isolated acceptance")
     args = parser.parse_args()
@@ -144,7 +149,10 @@ def main():
                    "notes": args.notes.read_text()}
         if args.component == "node":
             release["min_head"] = args.min_head
-        catalog["releases"].insert(0, release)
+        # Existing installers use the first item. Updaters sort compatible versions themselves.
+        if args.preview:
+            release["prerelease"] = True
+        catalog["releases"].insert(1 if args.preview else 0, release)
         validate(catalog, args.component)
         write(path, catalog)
         print(f"Recorded {path.relative_to(ROOT)}. Review and commit/push the catalog to publish discovery. No Git push performed.")
