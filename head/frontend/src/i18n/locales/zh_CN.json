@@ -3584,10 +3584,18 @@
       "smtp_title": "SMTP 配置",
       "smtp_username": "用户名",
       "telegram": {
+        "admin_user_id": "小程序接收人的 Telegram 用户 ID",
+        "admin_user_id_help": "仅此数字 ID 对应的账号可在私聊中通过 /manage 收到入口。打开后仍需登录 ENB。",
         "bot_token": "Telegram Bot Token",
         "chat_id": "Chat ID",
+        "commands_enabled": "启用 Telegram 命令",
+        "commands_enabled_help": "指定会话内的成员可使用 /status 和 /offline。需要数字 Chat ID，且此机器人不能同时使用 Webhook 或其他轮询服务。此开关独立于告警通知。",
         "endpoint": "请求端点",
-        "endpoint_help": "Telegram Bot API 的请求端点，通常为 `https://api.telegram.org/bot`"
+        "endpoint_help": "Telegram Bot API 的请求端点，通常为 `https://api.telegram.org/bot`",
+        "message_thread_id": "话题 ID",
+        "message_thread_id_help": "可选。填写后，通知和命令仅限该话题。",
+        "mini_app_origin": "小程序的 Head 地址",
+        "mini_app_origin_help": "填写手机可访问的 HTTPS 站点地址，例如 https://head.example.org，不含路径。留空关闭小程序入口。"
       },
       "telegram_bot_token": "Telegram 机器人令牌",
       "telegram_chat_id_error": "Chat ID 不可为空",

@@ -44,6 +44,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/messageSender"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/notifier"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/tcplisten"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/telegrambot"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
 	agent_runtime "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/agent"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/api"
@@ -351,7 +352,11 @@ func (a *App) InitProviders() error {
 
 	// 消息发送 provider。
 	messageSender.Initialize()
+	if err := telegrambot.Reload(); err != nil {
+		logger.Errorf("telegram-bot", "Failed to load bot settings: %v", err)
+	}
 	a.addCleanup("message-sender", func(context.Context) error {
+		telegrambot.Stop()
 		return messageSender.Shutdown()
 	})
 

@@ -3584,10 +3584,18 @@
       "smtp_title": "SMTP 設定",
       "smtp_username": "ユーザー名",
       "telegram": {
+        "admin_user_id": "ミニアプリの Telegram ユーザー ID",
+        "admin_user_id_help": "この数値 ID のユーザーだけが個人チャットの /manage で起動ボタンを受け取れます。ENB へのログインが必要です。",
         "bot_token": "Telegramボットトークン",
         "chat_id": "チャットID",
+        "commands_enabled": "Telegram コマンドを有効化",
+        "commands_enabled_help": "指定したチャットの参加者は通知設定に関係なく /status と /offline を使用できます。数値のチャット ID が必要です。Webhook や他のポーリングサービスとは併用できません。",
         "endpoint": "リクエストエンドポイント",
-        "endpoint_help": "Telegram ボット API のリクエストエンドポイント、通常は `https://api.telegram.org/bot`"
+        "endpoint_help": "Telegram ボット API のリクエストエンドポイント、通常は `https://api.telegram.org/bot`",
+        "message_thread_id": "トピック ID",
+        "message_thread_id_help": "任意。指定すると通知とコマンドをこのトピックに限定します。",
+        "mini_app_origin": "ミニアプリの Head URL",
+        "mini_app_origin_help": "スマートフォンからアクセスできる HTTPS オリジンをパスなしで入力します（例：https://head.example.org）。空欄でボタンを無効にします。"
       },
       "telegram_bot_token": "Telegram ボットトークン",
       "telegram_chat_id_error": "チャット ID は空にできません",

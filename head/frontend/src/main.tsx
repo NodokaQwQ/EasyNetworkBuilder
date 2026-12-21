@@ -35,6 +35,7 @@ import MuiAppProvider from "./theme/MuiAppProvider";
 import { applyAppearanceChrome } from "./theme/appearanceChrome";
 import { clientCookieSuffix, isSafeTempKey } from "./utils/security";
 import { preparePrivateApplication } from "./utils/preparePrivateApplication";
+import { isTelegramMiniApp, prepareTelegramMiniApp } from "./utils/telegramMiniApp";
 
 import RadixThemeRoot from "./theme/RadixThemeRoot";
 
@@ -47,7 +48,7 @@ const AdminRoutePreloader = () => {
   const { account } = useAccount();
 
   React.useEffect(() => {
-    if (!account?.logged_in) return;
+    if (!account?.logged_in || isTelegramMiniApp(window.location)) return;
     const accountKey = account.uuid || account.username || "authenticated";
     const pathname = window.location.pathname.replace(/\/$/, "") || "/";
     if (pathname === "/admin") {
@@ -219,6 +220,7 @@ const App = () => {
 };
 
 void i18nReady.then(async () => {
+  prepareTelegramMiniApp();
   await preparePrivateApplication();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
