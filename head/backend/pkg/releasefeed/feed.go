@@ -32,6 +32,7 @@ type Release struct {
 	Image        string   `json:"image"`
 	Platform     string   `json:"platform"`
 	Channel      string   `json:"channel"`
+	Prerelease   bool     `json:"prerelease,omitempty"`
 	Rollback     string   `json:"rollback"`
 	FromVersions []string `json:"from_versions"`
 	MinHead      string   `json:"min_head,omitempty"`

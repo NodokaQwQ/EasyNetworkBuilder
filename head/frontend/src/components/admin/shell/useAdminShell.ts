@@ -58,9 +58,6 @@ export function useAdminShell() {
   const updateTimerRef = useRef<number | null>(null);
   const hoverPreloadTimerRef = useRef<number | null>(null);
   const hoverPreloadHrefRef = useRef<string | null>(null);
-  const [latestRelease, setLatestRelease] = useState<GithubReleaseInfo | null>(
-    null,
-  );
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [releaseCheck, setReleaseCheck] = useState<{ checkedAt?: string; error?: string }>({});
   const [checkGeneration, setCheckGeneration] = useState(0);
@@ -154,7 +151,6 @@ export function useAdminShell() {
         ...Array.from({ length: 12 }, (_, index) => `- 预览行 ${index + 1}：继续向下滑动，底部按钮应保持不动`),
       ].join("\n"),
     };
-    setLatestRelease(release);
     setReleasesSince([release]);
     setUpdateAvailable(true);
     setUpdateDialogOpen(true);
@@ -278,7 +274,7 @@ export function useAdminShell() {
       checking = true;
       try {
         const result = await call("admin:getENBReleases", { force }) as {
-          releases: { version: string; hash: string; image: string; notes: string; published_at: string }[];
+          releases: { version: string; hash: string; image: string; notes: string; published_at: string; prerelease?: boolean }[];
           checked_at: string; check_error?: string;
         };
         if (ignore) return;
@@ -286,10 +282,10 @@ export function useAdminShell() {
         if (result.check_error) return;
         const releases: GithubReleaseInfo[] = result.releases.map(release => ({
           tag_name: release.version, enb_hash: release.hash, image: release.image,
-          body: release.notes, published_at: release.published_at,
+          body: release.notes, published_at: release.published_at, prerelease: release.prerelease,
           html_url: versionInfo?.deployment === "docker" ? "https://hub.docker.com/r/nodokaqwq/enb/tags" : `https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v${release.version}`,
         }));
-        setReleasesSince(releases); setLatestRelease(releases[0] ?? null); setUpdateAvailable(releases.length > 0);
+        setReleasesSince(releases); setUpdateAvailable(releases.length > 0);
       } catch (error) {
         if (!ignore) setReleaseCheck({ error: String(error) });
       } finally { checking = false; }
@@ -477,10 +473,10 @@ export function useAdminShell() {
     });
   }, [previewUpdate, selfUpdate, waitForUpdatedService]);
 
-  const startSelfUpdate = useCallback(async () => {
-    if (!latestRelease || updateInFlight.current) return;
-    const targetVersion = latestRelease.tag_name || latestRelease.name || "";
-    const targetHash = latestRelease.enb_hash || parseReleaseVersionHash(latestRelease.body);
+  const startSelfUpdate = useCallback(async (target: GithubReleaseInfo) => {
+    if (!releasesSince.includes(target) || updateInFlight.current) return;
+    const targetVersion = target.tag_name || target.name || "";
+    const targetHash = target.enb_hash || parseReleaseVersionHash(target.body);
     if (!targetVersion || !targetHash) {
       toast.error(
         t(
@@ -518,7 +514,7 @@ export function useAdminShell() {
       toast.error(message);
       setUpdatePhase("idle");
     }
-  }, [callViaHTTP, latestRelease, t, waitForUpdatedService]);
+  }, [callViaHTTP, releasesSince, t, waitForUpdatedService]);
 
   return {
     reduceMotion,
@@ -526,7 +522,6 @@ export function useAdminShell() {
     versionInfo,
     selfUpdate,
     updatePhase,
-    latestRelease,
     releaseCheck,
     checkReleases: () => setCheckGeneration(value => value + 1),
     updateAvailable,

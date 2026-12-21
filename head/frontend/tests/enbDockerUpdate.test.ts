@@ -8,7 +8,8 @@ const dialog = readFileSync("src/components/admin/shell/UpdateReleaseDialog.tsx"
 test("ENB update uses host-approved releases, never the upstream release fetch", () => {
   assert.match(hook, /admin:getENBReleases/);
   assert.doesNotMatch(hook, /fetchGithubReleases|readGithubReleasesCache/);
-  assert.match(hook, /latestRelease.enb_hash/);
+  assert.match(hook, /releasesSince.includes\(target\)/);
+  assert.match(hook, /target.enb_hash/);
   assert.match(hook, /version_hash: targetHash/);
 });
 
