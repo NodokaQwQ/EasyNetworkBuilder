@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, LinearProgress, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
+import Flag from "@/components/Flag";
+import { getRegionCode } from "@/utils/regionHelper";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { createRandomId } from "@/utils/randomId";
@@ -34,7 +36,19 @@ const CheckCircleIcon = materialSymbol("CheckCircle");
 const VpnKeyIcon = materialSymbol("VpnKey");
 const TerminalIcon = materialSymbol("Terminal");
 
-type Host = { id: string; name: string; address: string };
+type Host = { id: string; name: string; address: string; region?: string; virtual_ip?: string; profile_id?: string };
+
+function hostTitle(host: Host) {
+  return host.name || host.address || host.virtual_ip || host.id;
+}
+
+function hostAddresses(host: Host) {
+  const title = hostTitle(host);
+  return [
+    host.address && host.address !== title && host.address,
+    host.virtual_ip && host.virtual_ip !== title && host.virtual_ip !== host.address && `内网 ${host.virtual_ip}`,
+  ].filter(Boolean).join("\n");
+}
 type Result = { data: unknown; notes?: Record<string, string>; retention?: Record<string, number>; protected_ids?: string[]; next_grant?: string; error?: string; community_unsupported_version?: string };
 type PendingOperation = { action: string; payload: Record<string, unknown>; label: string } | { nginx: NginxAction | NginxProxyOperation; label: string } | { config: NginxConfigOperation; complete: (result: NginxConfigResult) => void; label: string };
 
@@ -79,7 +93,8 @@ function containerStateColor(state: string): "success" | "warning" | "default" {
 
 export default function ServiceManagement() {
   const { call, callViaHTTP } = useRPC2Call();
-  const [hosts, setHosts] = useState<Host[]>([]), [hostID, setHostID] = useState("");
+  const [nodes, setNodes] = useState<Host[]>([]), [sshHosts, setSSHHosts] = useState<Host[]>([]);
+  const [nodeID, setNodeID] = useState(""), [sshID, setSSHID] = useState("");
   const [unsupportedVersion, setUnsupportedVersion] = useState<string>();
   const [rows, setRows] = useState<Container[]>([]), [notes, setNotes] = useState<Record<string, string>>({});
   const [query, setQuery] = useState(""), [tab, setTab] = useState(0), [busy, setBusy] = useState(false), [loading, setLoading] = useState(false);
@@ -96,6 +111,32 @@ export default function ServiceManagement() {
   const [nginxRefresh, setNginxRefresh] = useState(0);
   const [proxySaved, setProxySaved] = useState(0);
   const showContainers = tab !== 2;
+  const hosts = showContainers ? nodes : sshHosts;
+  const hostID = showContainers ? nodeID : sshID;
+  const host = hosts.find(h => h.id === hostID);
+  const profileID = showContainers ? host?.profile_id : undefined;
+  const title = host ? hostTitle(host) : "选择服务器";
+  const addresses = host ? hostAddresses(host) : "";
+  const identity = [title, addresses.replace("\n", " · ")].filter(Boolean).join(" · ");
+  const serverList = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = serverList.current;
+    const item = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !item || list.scrollWidth <= list.clientWidth) return;
+    const { left, right } = item.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    if (left < bounds.left || right > bounds.right) {
+      list.scrollLeft += (left + right - bounds.left - bounds.right) / 2;
+    }
+  }, [hostID, selected]);
+  function changeTab(next: number) {
+    if (next === 2 && profileID && sshHosts.some(h => h.id === profileID)) setSSHID(profileID);
+    if (tab === 2 && next !== 2) {
+      const linked = sshID && nodes.find(n => n.profile_id === sshID);
+      if (linked) setNodeID(linked.id);
+    }
+    setTab(next); setNotice(""); setError("");
+  }
   const containersVisible = useRef(showContainers);
   const grant = useRef(""), pageID = useRef(createRandomId()), currentHost = useRef(hostID), active = useRef(""), paused = useRef(false);
   containersVisible.current = showContainers;
@@ -103,19 +144,23 @@ export default function ServiceManagement() {
   paused.current = busy || !!selected;
 
   const operate = useCallback(async (action: string, payload: Record<string, unknown> = {}, confirmed = false): Promise<Result> => {
+    if (!profileID || !hostID) throw Error("此节点尚未关联唯一的虚拟内网设备");
     // One HTTP attempt, never replay a mutation via WebSocket.
-    const response = await fetch("/api/rpc2", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(200000), body: JSON.stringify({ jsonrpc: "2.0", id: createRandomId(), method: "admin:containers.operation", params: { profile_id: hostID, action, payload, confirmed, grant: grant.current, page_id: pageID.current } }) });
+    const response = await fetch("/api/rpc2", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(200000), body: JSON.stringify({ jsonrpc: "2.0", id: createRandomId(), method: "admin:containers.operation", params: { profile_id: profileID, node_uuid: hostID, action, payload, confirmed, grant: grant.current, page_id: pageID.current } }) });
     const data = await response.json(); const result = data.result as Result | undefined;
     if (result?.next_grant) grant.current = result.next_grant;
+    if (result?.error === "enable host container management in Virtual Network → Permissions & host management") {
+      throw Error("此节点尚未开启宿主机容器管理权限");
+    }
     if (!response.ok || data.error || !result || result.error) throw Error(data.error?.message || result?.error || `HTTP ${response.status}`);
     if ((result.data as { failed?: boolean })?.failed) throw Error("配置应用失败；请检查宿主机、操作前版本和容器实际状态，不要盲目重试");
     const warning = (result.data as { retention_warning?: string })?.retention_warning;
     if (warning) setNotice(warning);
     return result;
-  }, [hostID]);
+  }, [hostID, profileID]);
 
   const reload = useCallback(async () => {
-    if (!hostID || active.current === hostID) return;
+    if (!profileID || !hostID || active.current === hostID) return;
     active.current = hostID; setLoading(true);
     try {
       const result = await operate("inventory");
@@ -123,12 +168,36 @@ export default function ServiceManagement() {
       setUnsupportedVersion(result.community_unsupported_version);
       setRows(result.data as Container[]); setNotes(result.notes || {}); setRetention(result.retention || {}); setUpdated(new Date().toLocaleTimeString());
       if (containersVisible.current) setError("");
-    } catch (e) { if (currentHost.current === hostID && containersVisible.current) setError(String(e)); }
+    } catch (e) { if (currentHost.current === hostID && containersVisible.current) setError(e instanceof Error ? e.message : String(e)); }
     finally { if (active.current === hostID) active.current = ""; if (currentHost.current === hostID) setLoading(false); }
-  }, [hostID, operate]);
+  }, [hostID, profileID, operate]);
 
-  useEffect(() => { let live = true; void call("admin:services.list", {}).then(data => { if (live) { setHosts(data.hosts || []); setHostID(data.hosts?.[0]?.id || ""); } }).catch(e => live && setError(String(e))); return () => { live = false; }; }, [call]);
-  useEffect(() => { setRows([]); setUnsupportedVersion(undefined); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); }, [hostID]);
+  useEffect(() => {
+    let live = true, fetching = false;
+    const refreshHosts = async () => {
+      if (fetching || document.visibilityState !== "visible") return;
+      fetching = true;
+      try {
+        const data = await call("admin:services.list", {});
+        if (!live) return;
+        const next: Host[] = data.nodes || [];
+        const ssh: Host[] = data.hosts || [];
+        setNodes(next); setSSHHosts(ssh);
+        setNodeID(id => next.some(h => h.id === id) ? id : next.find(h => h.profile_id)?.id || next[0]?.id || "");
+        setSSHID(id => ssh.some(h => h.id === id) ? id : ssh[0]?.id || "");
+      } catch (e) { if (live) setError(String(e)); }
+      finally { fetching = false; }
+    };
+    void refreshHosts();
+    window.addEventListener("focus", refreshHosts);
+    document.addEventListener("visibilitychange", refreshHosts);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", refreshHosts);
+      document.removeEventListener("visibilitychange", refreshHosts);
+    };
+  }, [call]);
+  useEffect(() => { setLoading(false); setRows([]); setUnsupportedVersion(undefined); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); setError(""); setNotice(""); }, [hostID, profileID]);
   useEffect(() => {
     if (!showContainers) return;
     void reload();
@@ -275,13 +344,13 @@ export default function ServiceManagement() {
     setNotice([data?.backup_id ? `操作完成 · 保留项 ID：${data.backup_id}` : "操作完成", data?.retention_warning].filter(Boolean).join("\n"));
     await reload();
   }
-  const host = hosts.find(h => h.id === hostID), filtered = rows.filter(c => `${notes[c.id] || ""} ${c.name} ${c.image}`.toLowerCase().includes(query.toLowerCase()));
+  const filtered = rows.filter(c => `${notes[c.id] || ""} ${c.name} ${c.image}`.toLowerCase().includes(query.toLowerCase()));
   const diffText = preview ? sourceDiff(preview.files, files) : "";
 
   return <Stack spacing={2.5} sx={{ minWidth: 0 }}>
     {!selected ? <>
       <AdminPageTitle description="选择服务器，点击容器卡片查看状态、编辑配置或执行操作。">容器与服务</AdminPageTitle>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "260px minmax(0, 1fr)" }, gap: 2.5, alignItems: "start" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "280px minmax(0, 1fr)" }, gap: 2.5, alignItems: "start" }}>
         <Paper component="aside" variant="outlined" sx={{ borderRadius: "16px", bgcolor: "background.paper", overflow: "hidden", position: { md: "sticky" }, top: 16 }}>
           <Stack direction="row" spacing={1} sx={{ px: 2, py: 1.5, alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid", borderColor: "divider" }}>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -291,6 +360,7 @@ export default function ServiceManagement() {
             <Chip size="small" color="secondary" className="enb-mono" label={hosts.length} />
           </Stack>
           <List
+            ref={serverList}
             aria-label="服务器快速切换"
             disablePadding
             sx={{
@@ -305,15 +375,18 @@ export default function ServiceManagement() {
           >
             {hosts.map(h => {
               const isSelected = h.id === hostID;
+              const region = getRegionCode(h.region);
+              const details = hostAddresses(h);
               return (
                 <ListItemButton
                   key={h.id}
                   selected={isSelected}
+                  aria-current={isSelected ? "true" : undefined}
                   disabled={blocked}
-                  onClick={() => { setSelected(undefined); setHostID(h.id); setNotice(""); setError(""); }}
+                  onClick={() => { if (showContainers) setNodeID(h.id); else setSSHID(h.id); }}
                   sx={{
                     borderRadius: "12px",
-                    minWidth: { xs: 188, md: 0 },
+                    width: { xs: 230, md: "100%" }, minWidth: 0,
                     px: 1.25,
                     py: 1,
                     gap: 1.25,
@@ -335,15 +408,15 @@ export default function ServiceManagement() {
                       transition: "background-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1)",
                     }}
                   >
-                    <DnsIcon filled={isSelected} sx={{ fontSize: 18 }} />
+                    {region !== "UN" && region !== "ZZ" ? <Flag flag={region} width={24} height={18} /> : <DnsIcon filled={isSelected} sx={{ fontSize: 18 }} />}
                   </Box>
                   <ListItemText
-                    primary={h.name}
-                    secondary={h.address}
+                    primary={hostTitle(h)}
+                    secondary={details || undefined}
                     sx={{ my: 0, minWidth: 0 }}
                     slotProps={{
-                      primary: { sx: { fontWeight: isSelected ? 700 : 500, fontSize: 13.5, lineHeight: 1.35, overflowWrap: "anywhere" } },
-                      secondary: { className: "enb-mono", sx: { fontSize: 12, lineHeight: 1.35, overflowWrap: "anywhere" } },
+                      primary: { className: h.name ? undefined : "enb-mono", sx: { fontWeight: isSelected ? 700 : 500, fontSize: 13.5, lineHeight: 1.35, overflowWrap: "anywhere" } },
+                      secondary: { className: "enb-mono", sx: { whiteSpace: "pre-line", fontSize: 12, lineHeight: 1.5, overflowWrap: "anywhere" } },
                     }}
                   />
                   {isSelected && <ChevronRightIcon sx={{ fontSize: 18, flexShrink: 0, opacity: 0.72, display: { xs: "none", md: "block" } }} />}
@@ -351,7 +424,7 @@ export default function ServiceManagement() {
               );
             })}
           </List>
-          {!hosts.length && <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 2 }}>暂无关联服务器，请先在虚拟内网关联 Node。</Typography>}
+          {!hosts.length && <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 2 }}>{showContainers ? "暂无服务器节点" : "暂无 SSH 主机"}</Typography>}
         </Paper>
 
         <Stack spacing={2} sx={{ minWidth: 0 }}>
@@ -359,8 +432,11 @@ export default function ServiceManagement() {
           {error && <Alert severity="error">{error}{showContainers && updated && "（保留上次清单，当前状态可能已过期）"}</Alert>}
           {notice && <Alert severity="info" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{notice}</Alert>}
           <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-            <Typography variant="h6" sx={{ flex: 1, fontWeight: 700 }}>{host?.name || "选择服务器"}</Typography>
-            {showContainers && <>
+            <Box sx={{ flex: "1 1 180px", minWidth: 0, overflowWrap: "anywhere" }}>
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>{title}</Typography>
+              {addresses && <Typography variant="body2" className="enb-mono" color="text.secondary">{addresses.replace("\n", " · ")}</Typography>}
+            </Box>
+            {showContainers && profileID && <>
               <Chip size="small" color="secondary" className="enb-mono" label={`${rows.length} 个容器`} />
               <Button size="small" variant="outlined" startIcon={<RefreshIcon />} disabled={blocked || !hostID} onClick={() => void reload()}>
                 {loading ? "正在读取…" : "刷新"}
@@ -368,14 +444,15 @@ export default function ServiceManagement() {
             </>}
           </Stack>
           <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
-            <Tabs value={tab} variant="scrollable" scrollButtons="auto" onChange={(_, v) => { setTab(v); setNotice(""); setError(""); }}>
+            <Tabs value={tab} variant="scrollable" scrollButtons="auto" onChange={(_, v) => changeTab(v)}>
               <Tab label="容器" disabled={busy} />
               <Tab label="部署与资源" disabled={busy} />
               <Tab label="本机 Nginx" disabled={busy} />
             </Tabs>
           </Box>
 
-          {tab === 0 && <>
+          {showContainers && host && !profileID && <Alert severity="info">此节点尚未关联唯一的虚拟内网设备，容器管理不可用。</Alert>}
+          {tab === 0 && profileID && <>
             <Stack spacing={1}>
               <TextField
                 size="small"
@@ -490,7 +567,7 @@ export default function ServiceManagement() {
             )}
           </>}
 
-          {tab === 1 && (
+          {tab === 1 && profileID && (
             <ContainerManager
               resourcesOnly
               key={hostID}
@@ -500,7 +577,7 @@ export default function ServiceManagement() {
               community={
                 <CommunityApps
                   unsupportedVersion={unsupportedVersion}
-                  host={host?.name || host?.address || ""}
+                  host={identity}
                   rows={rows}
                   disabled={blocked || !hostID}
                   authorized={!!grant.current}
@@ -510,7 +587,7 @@ export default function ServiceManagement() {
                     setNotice("");
                     try {
                       await operate("community-deploy", payload, true);
-                      setNotice(`项目 ${payload.project} 部署成功 · ${host?.name} · ${payload.bind}:${payload.port}`);
+                      setNotice(`项目 ${payload.project} 部署成功 · ${title} · ${payload.bind}:${payload.port}`);
                       await reload();
                     } finally {
                       setBusy(false);
@@ -535,7 +612,7 @@ export default function ServiceManagement() {
       <Button variant="outlined" size="small" startIcon={<ArrowBackIcon />} disabled={busy} onClick={backToServices} sx={{ alignSelf: "flex-start" }}>返回容器与服务</Button>
 
       <Stack spacing={1}>
-        <AdminPageTitle description={`服务器 · ${host?.name || hostID}`}>{notes[selected.id] || selected.name} · 容器详情</AdminPageTitle>
+        <AdminPageTitle description={`服务器 · ${identity}`}>{notes[selected.id] || selected.name} · 容器详情</AdminPageTitle>
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
           <Chip size="small" variant="outlined" className="enb-mono" label={selected.name} />
           <Chip size="small" variant="outlined" className="enb-mono" label={selected.image} />
@@ -657,7 +734,7 @@ export default function ServiceManagement() {
       <DialogContent sx={{ overflowY: "auto" }}>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
-          <Chip size="small" variant="outlined" className="enb-mono" label={`${selected?.name} · ${host?.name}`} sx={{ alignSelf: "flex-start" }} />
+          <Chip size="small" variant="outlined" className="enb-mono" label={`${selected?.name} · ${title}`} sx={{ alignSelf: "flex-start", maxWidth: "100%" }} />
           <Typography variant="body2" color="text.secondary">关闭后，后续操作不再保存此容器的操作前版本；操作失败可能无法回滚。数据库和数据卷始终不在备份范围内。已有版本不会因关闭而立即删除。</Typography>
         </Stack>
       </DialogContent>
@@ -673,7 +750,7 @@ export default function ServiceManagement() {
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
           <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-            <Typography className="enb-mono" variant="body2">{pending && "nginx" in pending ? "nginx.service" : selected?.name} · {host?.name}{pending && "nginx" in pending && ` (${host?.address})`}</Typography>
+            <Typography className="enb-mono" variant="body2" sx={{ overflowWrap: "anywhere" }}>{pending && "nginx" in pending ? "nginx.service" : selected?.name} · {identity}</Typography>
           </Box>
           {pending && "nginx" in pending && pending.nginx === "install" && (
             <Typography variant="body2" color="text.secondary">将在此服务器上更新 APT 软件包索引并安装 nginx。安装完成后，系统可能自动启动 nginx.service 并监听 80 端口。</Typography>

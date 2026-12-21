@@ -58,6 +58,7 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 	var in struct {
 		virtualnetHostAuth
 		ProfileID string          `json:"profile_id"`
+		NodeUUID  string          `json:"node_uuid"`
 		Action    string          `json:"action"`
 		Payload   json.RawMessage `json:"payload"`
 		Confirmed bool            `json:"confirmed"`
@@ -115,10 +116,6 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		}
 	}
 	db := dbcore.GetDBInstance()
-	p, policy, err := virtualnet.ContainerNodeProfile(db, in.ProfileID)
-	if err != nil {
-		return fail(err)
-	}
 	canonical, err := virtualnet.CanonicalServiceProfile(db, in.ProfileID)
 	if err != nil {
 		return fail(err)
@@ -128,6 +125,13 @@ func containersOperation(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		return fail(err)
 	}
 	defer unlock()
+	p, policy, err := virtualnet.ContainerNodeProfile(db, in.ProfileID)
+	if err != nil {
+		return fail(err)
+	}
+	if in.NodeUUID != "" && p.NodeUUID != in.NodeUUID {
+		return fail(errors.New("所选服务器的 Node 关联已变更，请刷新后重试"))
+	}
 	if in.Action == "compose-create" && payload["action"] != "create" {
 		return fail(errors.New("new Compose project requires create action"))
 	}
