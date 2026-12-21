@@ -222,7 +222,7 @@ type Reachability = {
   }>;
 };
 
-type RouteEvent = {
+export type RouteEvent = {
   id: number;
   task_id: number;
   client: string;

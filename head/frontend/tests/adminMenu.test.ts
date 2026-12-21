@@ -202,7 +202,7 @@ test("keeps only one sidebar group expanded", () => {
 test("keeps the monitoring group open across nested monitoring routes", () => {
   let openSubMenus = { "/admin/monitoring": true };
 
-  for (const pathname of ["/admin/ping", "/admin/return-route"]) {
+  for (const pathname of ["/admin/monitoring/overview", "/admin/ping", "/admin/return-route"]) {
     const next = syncSubMenuForLocation(
       openSubMenus,
       menuConfig.menu,
