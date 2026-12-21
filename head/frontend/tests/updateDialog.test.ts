@@ -108,7 +108,7 @@ test("admin shell owns the viewport while the mobile drawer locks only main cont
   );
   assert.match(
     source,
-    /data-admin-scroll-container[\s\S]*overflowY: isMobile && sidebarOpen \? "hidden" : "auto"/,
+    /data-admin-scroll-container[\s\S]*overflowY: !telegram && isMobile && sidebarOpen \? "hidden" : "auto"/,
   );
   assert.match(globalStyles, /--app-viewport-height: 100vh/);
   assert.match(

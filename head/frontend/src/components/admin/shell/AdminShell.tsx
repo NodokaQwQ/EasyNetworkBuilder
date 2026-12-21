@@ -16,6 +16,8 @@ import {
 import AdminSidebar from "./AdminSidebar";
 import AdminChartTokens from "@/components/admin/AdminChartTokens";
 import AdminTopbar from "./AdminTopbar";
+import TelegramMiniNav from "./TelegramMiniNav";
+import { isTelegramMiniApp } from "@/utils/telegramMiniApp";
 import UpdateReleaseDialog from "./UpdateReleaseDialog";
 import { footerMenuItems, useAdminShell } from "./useAdminShell";
 
@@ -27,6 +29,7 @@ export default function AdminShell({ content }: AdminShellProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const location = useLocation();
+  const telegram = isTelegramMiniApp(location);
   const scrollRef = useRef<HTMLDivElement>(null);
   useAdminScrollRestore(scrollRef);
   const [sidebarOpen, setSidebarOpen] = useState(!isMobile);
@@ -316,7 +319,7 @@ export default function AdminShell({ content }: AdminShellProps) {
       }}
     >
       <AdminChartTokens />
-      <Drawer
+      {!telegram && <Drawer
         variant={isMobile ? "temporary" : "permanent"}
         open={isMobile ? sidebarOpen : true}
         onClose={() => setSidebarOpen(false)}
@@ -352,7 +355,7 @@ export default function AdminShell({ content }: AdminShellProps) {
         }}
       >
         {sidebar}
-      </Drawer>
+      </Drawer>}
 
       <Box
         sx={{
@@ -363,19 +366,19 @@ export default function AdminShell({ content }: AdminShellProps) {
           bgcolor: "background.default",
         }}
       >
-        <AdminTopbar
+        {telegram ? <TelegramMiniNav /> : <AdminTopbar
           isMobile={isMobile}
           onOpenNav={() => setSidebarOpen(true)}
           updateAvailable={shell.updateAvailable && shell.releasesSince.length > 0}
           onOpenUpdate={() => shell.setUpdateDialogOpen(true)}
-        />
+        />}
         <Box
           ref={scrollRef}
           data-admin-scroll-container
           sx={{
             flex: 1,
             minHeight: 0,
-            overflowY: isMobile && sidebarOpen ? "hidden" : "auto",
+            overflowY: !telegram && isMobile && sidebarOpen ? "hidden" : "auto",
             overscrollBehaviorY: "contain",
             px: { xs: 1.5, md: 3 },
             pt: { xs: 2, md: 3 },

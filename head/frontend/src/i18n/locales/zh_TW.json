@@ -3584,10 +3584,18 @@
       "smtp_title": "SMTP 設定",
       "smtp_username": "使用者名稱",
       "telegram": {
+        "admin_user_id": "小程式接收人的 Telegram 使用者 ID",
+        "admin_user_id_help": "僅此數字 ID 對應的帳號可在私訊中透過 /manage 收到入口。開啟後仍須登入 ENB。",
         "bot_token": "Telegram Bot Token",
         "chat_id": "Chat ID",
+        "commands_enabled": "啟用 Telegram 指令",
+        "commands_enabled_help": "指定聊天中的成員可以使用 /status 和 /offline。需要數字 Chat ID，且機器人不能同時使用 Webhook 或其他輪詢服務。此開關獨立於警報通知。",
         "endpoint": "Endpoint",
-        "endpoint_help": "Telegram Bot API 的 Endpoint，通常為 `https://api.telegram.org/bot`"
+        "endpoint_help": "Telegram Bot API 的 Endpoint，通常為 `https://api.telegram.org/bot`",
+        "message_thread_id": "話題 ID",
+        "message_thread_id_help": "選填。填寫後，通知和指令僅限該話題。",
+        "mini_app_origin": "小程式的 Head 位址",
+        "mini_app_origin_help": "填寫手機可存取的 HTTPS 網站位址，例如 https://head.example.org，不含路徑。留空關閉小程式入口。"
       },
       "telegram_bot_token": "Telegram Bot Token",
       "telegram_chat_id_error": "Chat ID 為必填",

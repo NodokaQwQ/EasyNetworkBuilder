@@ -3584,10 +3584,18 @@
       "smtp_title": "SMTP Configuration",
       "smtp_username": "Username",
       "telegram": {
+        "admin_user_id": "Telegram user ID for the Mini App",
+        "admin_user_id_help": "Only this numeric user ID receives the /manage button in private chat. ENB sign-in is still required.",
         "bot_token": "Telegram Bot Token",
         "chat_id": "Chat ID",
+        "commands_enabled": "Enable Telegram commands",
+        "commands_enabled_help": "Members of this chat can use /status and /offline independently of alerts. Requires a numeric chat ID and a bot without a webhook or another poller.",
         "endpoint": "Request Endpoint",
-        "endpoint_help": "Request endpoint for the Telegram Bot API, usually `https://api.telegram.org/bot`"
+        "endpoint_help": "Request endpoint for the Telegram Bot API, usually `https://api.telegram.org/bot`",
+        "message_thread_id": "Topic ID",
+        "message_thread_id_help": "Optional. Restricts notifications and commands to this topic.",
+        "mini_app_origin": "Head URL for the Mini App",
+        "mini_app_origin_help": "Enter the HTTPS origin accessible from your phone, e.g. https://head.example.org, without a path. Leave blank to disable the button."
       },
       "telegram_bot_token": "Telegram Bot Token",
       "telegram_chat_id_error": "Chat ID must be a number",

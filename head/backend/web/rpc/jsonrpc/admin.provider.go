@@ -9,6 +9,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/messageSender"
 	msfactory "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/messageSender/factory"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/telegrambot"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/oauth"
 	oauthfactory "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/oauth/factory"
 )
@@ -59,8 +60,18 @@ func adminSetMessageSender(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 	if _, exists := msfactory.GetConstructor(senderConfig.Name); !exists {
 		return nil, rpc.MakeError(rpc.NotFound, "Provider not found: "+senderConfig.Name, nil)
 	}
+	if senderConfig.Name == "telegram" {
+		if _, err := telegrambot.ParseConfig(senderConfig.Addition); err != nil {
+			return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
+		}
+	}
 	if err := database.SaveMessageSenderConfig(&senderConfig); err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to save message sender provider configuration: "+err.Error(), nil)
+	}
+	if senderConfig.Name == "telegram" {
+		if err := telegrambot.Reload(); err != nil {
+			return nil, rpc.MakeError(rpc.InternalError, "Failed to reload Telegram commands: "+err.Error(), nil)
+		}
 	}
 	selected, err := messageSender.ChannelSelected(senderConfig.Name)
 	if err != nil {
