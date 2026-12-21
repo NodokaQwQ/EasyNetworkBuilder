@@ -59,9 +59,9 @@ func ContainerNodeProfile(db *gorm.DB, id string) (Profile, PolicyInput, error) 
 	if db.First(&p, "peer_id = ?", id).Error != nil {
 		return p, PolicyInput{}, errors.New("host association unavailable")
 	}
-	if p.HostID != "" && strings.HasPrefix(p.PeerID, "host:") {
+	if hostID, managed := strings.CutPrefix(p.PeerID, "host:"); managed && hostID != "" {
 		var linked []Profile
-		if db.Where("host_id = ? AND node_uuid <> ''", p.HostID).Find(&linked).Error != nil {
+		if db.Where("(host_id = ? OR peer_id = ?) AND node_uuid <> ''", hostID, p.PeerID).Find(&linked).Error != nil {
 			return p, PolicyInput{}, errors.New("Node association unavailable")
 		}
 		ids := map[string]bool{}

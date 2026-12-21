@@ -131,8 +131,7 @@ func LoadServicePolicy(db *gorm.DB, id string) (ServicePolicy, error) {
 // Deployment registration supplements names/images and user-pinned IDs. This
 // list is runtime-only; never silently overwrite the administrator's policy.
 func ServiceRuntimePolicy(db *gorm.DB, policy ServicePolicy) ServicePolicy {
-	var p Profile
-	if db.First(&p, "peer_id = ?", policy.ProfileID).Error == nil && p.HostID != "" {
+	if p, err := CanonicalServiceProfile(db, policy.ProfileID); err == nil && p.HostID != "" {
 		var h NetworkHost
 		if db.First(&h, "id = ?", p.HostID).Error == nil && containerIDPattern.MatchString(h.ContainerID) {
 			policy.ForcedIDs = append(policy.ForcedIDs, h.ContainerID)
@@ -154,6 +153,10 @@ func CanonicalServiceProfile(db *gorm.DB, id string) (Profile, error) {
 		if db.First(&p, "peer_id = ?", "host:"+hostID).Error != nil {
 			return p, errors.New("host SSH identity unavailable")
 		}
+	}
+	// Bootstrap profiles predate the link and store the host ID in their key.
+	if id, ok := strings.CutPrefix(p.PeerID, "host:"); ok {
+		p.HostID = id
 	}
 	return p, nil
 }

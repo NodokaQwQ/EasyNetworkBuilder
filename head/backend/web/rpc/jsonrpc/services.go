@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
-	"strings"
 	"sync"
 	"time"
 
@@ -36,32 +35,19 @@ func servicesList(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonR
 	}
 	db := dbcore.GetDBInstance()
 	if in.ProfileID == "" {
-		var profiles []virtualnet.Profile
-		if err := db.Find(&profiles).Error; err != nil {
+		hosts, err := virtualnet.ListServiceHosts(db)
+		if err != nil {
 			return nil, virtualnetError(err)
 		}
-		type host struct {
-			ID      string `json:"id"`
-			Name    string `json:"name"`
-			Address string `json:"address"`
-			Sudo    bool   `json:"sudo"`
+		clients, err := listAdminClients()
+		if err != nil {
+			return nil, virtualnetError(err)
 		}
-		hosts := []host{}
-		for _, p := range profiles {
-			if p.HostID != "" && !strings.HasPrefix(p.PeerID, "host:") {
-				continue
-			}
-			name := p.Address
-			if p.PeerID == virtualnet.HeadHostPeerID {
-				name = "Head 宿主机"
-			}
-			var h virtualnet.NetworkHost
-			if p.HostID != "" && db.First(&h, "id = ?", p.HostID).Error == nil {
-				name = h.Hostname
-			}
-			hosts = append(hosts, host{p.PeerID, name, p.Address, p.Sudo})
+		nodes, err := containerServers(db, clients)
+		if err != nil {
+			return nil, virtualnetError(err)
 		}
-		return map[string]any{"hosts": hosts}, nil
+		return map[string]any{"hosts": hosts, "nodes": nodes}, nil
 	}
 	p, err := virtualnet.CanonicalServiceProfile(db, in.ProfileID)
 	if err != nil {
