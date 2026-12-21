@@ -16,6 +16,20 @@
       "notes": "# ENB Head 0.2.24\n\n适用 Linux/amd64，升级路径为 Head 0.2.23 → 0.2.24，配套 Node 0.2.2。\n\n- 「虚拟内网」中的「权限与宿主机管理」和「升级 Node」共用 30 分钟身份验证。切换 Node 或刷新页面无需重复验证，操作不续时，退出登录后失效。\n- 调整桌面侧栏的折叠入口、图标和选中状态，优化移动端抽屉布局。\n- 「服务管理 → 部署与资源」新增社区镜像目录。Node 0.2.2 及更早版本支持模板预览，一键部署需配套的新版 Node。\n- 新版原生安装包与默认 Compose 部署随附独立更新器。\n\n升级前请备份完整数据目录。已接入兼容更新器的 0.2.23 可在面板检查更新。旧版原生安装请先查看[升级说明](https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/native/README.md)。\n\n[镜像与验收记录](https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/releases/0.2.24.md)\n"
     },
     {
+      "version": "0.3.0",
+      "hash": "7e072f241e15a9513cdfd32d593a5bc8075d63a7",
+      "image": "docker.io/nodokaqwq/enb@sha256:566dc4b331fff04a4b4db102bb8250ce23cd1d0e72bacd2f9a4915546e04804d",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.2.24"
+      ],
+      "published_at": "2026-12-21T15:53:31.760156Z",
+      "notes": "# ENB Head 0.3.0 Preview（可选预览版）\n\n适用 Linux/amd64，升级路径为 **Head 0.2.24 → 0.3.0 Preview**。想继续使用正式版，可以关闭弹窗，保留 0.2.24。配套 Node 0.2.21 无需更新。\n\n- **监测概览**：按服务器、任务查看 1 小时、6 小时、24 小时或 7 天的延迟和丢包趋势，并查看全网回程状态与近 24 小时事件。\n- **Telegram**：可选开启 `/list`、`/status`、`/offline` 查询和私聊 `/manage` 小程序入口。指定会话内的成员可查询包括隐藏节点在内的所有服务器，小程序管理仍需登录 ENB。\n- **虚拟内网**：支持清理离线档案、解除 Node 关联和处理 Peer ID 变化。删除设备会清理本地凭据、权限及相关服务数据，保留服务器记录和远端安装。\n- **服务管理**：容器按服务器列表选机，Nginx 按 SSH 主机选机。容器操作会重新核对 Node 关联。\n- **版本选择**：升级至 0.3.0 后，面板可从兼容的更新目标中选择版本，有多个目标时优先正式版。\n\n升级前请备份完整数据目录。更新会短暂中断服务。自动回滚仅用于升级失败恢复，升级成功后不提供一键降级。\n\n[发布说明与验收记录](https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/tag/head-v0.3.0)\n",
+      "prerelease": true
+    },
+    {
       "version": "0.2.23",
       "hash": "be845d478351fb8c3b992cd048cd1de203f2f0ff",
       "image": "docker.io/nodokaqwq/enb@sha256:5f245c98ffdfc25d9ac19f8f35216d6750f19d97cdc91aced4de5a6bd922dc01",

@@ -14,6 +14,8 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 > [!IMPORTANT]
 > 当前稳定版：**Head 0.2.24 · Node 0.2.21**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
+>
+> 可选预览版：[Head 0.3.0 Preview](releases/0.3.0.md)。0.2.24 用户可在面板中手动升级；默认安装仍使用正式版。
 
 ## 项目特点
 
