@@ -75,7 +75,7 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 - 当前版本为 Head `0.2.24` / Node `0.2.21`。面板从 stable 清单读取适用版本，历史镜像身份与升级路径见对应版本说明。
 
 - `versions.json`：下一次构建的 Head/Node 版本，各自递增。
-- `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，最新版本优先。
+- `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，首项为默认安装的正式版。Head 预览版通过 `record head --preview` 写入首项之后，标记 `prerelease: true`，仍使用数字版本和 `stable` 分发通道。旧版面板按版本排序，仅显示兼容的升级目标，须在说明首行标注 Preview；从 0.3.0 起，多个兼容目标可手动选择，默认优先正式版。
 - 默认 HTTPS：`https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/<head|node>-stable.json`。
 - 首次安装与历史测试版本迁移见 [0.0.1.md](0.0.1.md)。受管部署使用 `~/enb/node`；旧 `~/enb-test` 请按迁移说明处理。
 - 当前源码的一键安装与默认 Compose 已包含独立更新器；旧版原生包和自定义部署按[更新器说明](../deploy/updater/README.md)接入。

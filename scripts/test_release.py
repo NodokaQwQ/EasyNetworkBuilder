@@ -33,6 +33,16 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.validate({"schema": 1, "component": "node", "releases": [self.release, self.release]}, "node")
 
+    def test_head_preview_is_opt_in(self):
+        stable = dict(self.release, rollback="restore-data-v1")
+        preview = dict(stable, version="0.0.2", prerelease=True)
+        catalog = {"schema": 1, "component": "head", "releases": [stable, preview]}
+        module.validate(catalog, "head")
+        with self.assertRaises(ValueError):
+            module.validate(dict(catalog, releases=[preview, stable]), "head")
+        with self.assertRaises(ValueError):
+            module.validate(dict(catalog, releases=[stable, dict(preview, prerelease="false")]), "head")
+
     def test_version_bounds_and_order(self):
         self.assertGreater(module.version_tuple("0.0.10"), module.version_tuple("0.0.2"))
         for value in ["00.0.1", "0.0.1-test", "4294967296.0.0"]:
