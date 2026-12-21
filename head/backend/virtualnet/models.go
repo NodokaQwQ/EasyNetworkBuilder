@@ -48,7 +48,7 @@ func ReconcileNodeAssociations(db *gorm.DB) error {
 	if db.Migrator().HasTable(&Job{}) {
 		q = q.Where("NOT EXISTS (SELECT 1 FROM enb_virtualnet_jobs WHERE enb_virtualnet_jobs.peer_id = enb_virtualnet_profiles.peer_id AND enb_virtualnet_jobs.status = ?)", "running")
 	}
-	return q.Update("node_uuid", "").Error
+	return q.Updates(map[string]any{"node_uuid": "", "paused": false}).Error
 }
 
 // ForgetCredentials retains the deployment association, even for failed installs.

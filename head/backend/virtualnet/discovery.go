@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type Peer struct {
@@ -219,6 +221,10 @@ func FindPeer(ctx context.Context, id, address string) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
+	return d.findPeer(id, address)
+}
+
+func (d Discovery) findPeer(id, address string) (Peer, error) {
 	a, err := netip.ParseAddr(address)
 	if err != nil || a.IsLoopback() || a.IsUnspecified() || a.IsMulticast() {
 		return Peer{}, errors.New("invalid virtual address")
@@ -243,4 +249,29 @@ func FindPeer(ctx context.Context, id, address string) (Peer, error) {
 		}
 	}
 	return Peer{}, fmt.Errorf("target is not a current remote EasyTier peer")
+}
+
+func SaveDiscoveredProfile(ctx context.Context, db *gorm.DB, in ProfileInput) (string, error) {
+	d, err := Discover(ctx)
+	if err != nil {
+		return "", err
+	}
+	if _, err = d.findPeer(in.PeerID, in.Address); err != nil {
+		return "", err
+	}
+	old, err := previousPeer(db, in, d.Peers)
+	if err != nil {
+		return "", err
+	}
+	if old == "" {
+		return "", SaveProfile(db, in)
+	}
+	fp, err := Fingerprint(ctx, in.Address, in.Port)
+	if err != nil {
+		return "", err
+	}
+	if fp != strings.TrimSpace(in.Fingerprint) {
+		return "", errors.New("SSH host key mismatch")
+	}
+	return old, replacePeer(db, old, in)
 }

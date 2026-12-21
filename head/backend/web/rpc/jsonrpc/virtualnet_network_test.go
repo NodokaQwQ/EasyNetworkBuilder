@@ -15,7 +15,7 @@ func TestNetworkManagementRequiresHumanAdminSession(t *testing.T) {
 	for name, handler := range map[string]rpc.Handler{
 		"network": virtualnetNetwork, "detect": virtualnetNetworkDetect, "save": virtualnetNetworkSave, "hosts": virtualnetNetworkHosts, "fingerprint": virtualnetNetworkFingerprint,
 		"host.save": virtualnetNetworkHostSave, "host.forget": virtualnetNetworkHostForget, "inspect": virtualnetNetworkInspect, "deploy": virtualnetNetworkDeploy,
-		"verify": virtualnetNetworkVerify, "observe": virtualnetNetworkObserve, "link": virtualnetNetworkLink,
+		"verify": virtualnetNetworkVerify, "observe": virtualnetNetworkObserve, "link": virtualnetNetworkLink, "remove": virtualnetRemoveDevice,
 		"topology": virtualnetTopology, "addresses": virtualnetAddresses, "template": virtualnetTemplate, "template.save": virtualnetTemplateSave, "config": virtualnetConfig, "change.inspect": virtualnetChangeInspect, "change.apply": virtualnetChangeApply,
 	} {
 		t.Run(name, func(t *testing.T) {

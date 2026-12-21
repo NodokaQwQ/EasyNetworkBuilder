@@ -17,6 +17,7 @@ type virtualnetConfirmation struct {
 	profile      virtualnet.Profile
 	settings     virtualnet.Settings
 	installation virtualnet.Installation
+	stale        []virtualnet.StaleDevice
 	session      [32]byte
 	expires      time.Time
 	action       string
@@ -72,6 +73,14 @@ func virtualnetInspection(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 			return nil, virtualnetError(errors.New("Node panel association was deleted; restore requires the original server record"))
 		}
 	}
+	overwrite := i.Existing() || p.NodeUUID != ""
+	var stale []virtualnet.StaleDevice
+	if options.Action == "deploy" && overwrite {
+		stale, err = virtualnet.StaleDevices(ctx, dbcore.GetDBInstance(), p)
+		if err != nil {
+			return nil, virtualnetError(err)
+		}
+	}
 	virtualnetConfirmations.Lock()
 	defer virtualnetConfirmations.Unlock()
 	for id, v := range virtualnetConfirmations.items {
@@ -83,15 +92,11 @@ func virtualnetInspection(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		return nil, virtualnetError(errors.New("too many pending confirmations"))
 	}
 	token := uuid.NewString()
-	virtualnetConfirmations.items[token] = virtualnetConfirmation{profile: p, settings: s, installation: i, session: sha256.Sum256([]byte(rpc.MetaFromContext(ctx).SessionToken)), expires: time.Now().Add(5 * time.Minute), action: options.Action}
-	return map[string]any{"confirmation_token": token, "installation": i, "requires_overwrite": i.Existing() || p.NodeUUID != "", "directory": "~/enb/node", "node_uuid": p.NodeUUID}, nil
+	virtualnetConfirmations.items[token] = virtualnetConfirmation{profile: p, settings: s, installation: i, stale: stale, session: sha256.Sum256([]byte(rpc.MetaFromContext(ctx).SessionToken)), expires: time.Now().Add(5 * time.Minute), action: options.Action}
+	return map[string]any{"confirmation_token": token, "installation": i, "requires_overwrite": overwrite, "stale_devices": stale, "directory": "~/enb/node", "node_uuid": p.NodeUUID}, nil
 }
 
-func consumeVirtualnetConfirmation(ctx context.Context, token string, p virtualnet.Profile, s virtualnet.Settings, overwrite bool) error {
-	return consumeVirtualnetActionConfirmation(ctx, token, p, s, overwrite, "deploy")
-}
-
-func consumeVirtualnetActionConfirmation(ctx context.Context, token string, p virtualnet.Profile, s virtualnet.Settings, overwrite bool, action string) error {
+func consumeVirtualnetActionConfirmation(ctx context.Context, token string, p virtualnet.Profile, s virtualnet.Settings, overwrite bool, action string) ([]virtualnet.StaleDevice, error) {
 	virtualnetConfirmations.Lock()
 	c, ok := virtualnetConfirmations.items[token]
 	delete(virtualnetConfirmations.items, token)
@@ -100,16 +105,16 @@ func consumeVirtualnetActionConfirmation(ctx context.Context, token string, p vi
 		c.action = "deploy"
 	} // compatibility with prior in-process test fixtures
 	if !ok || time.Now().After(c.expires) || c.session != sha256.Sum256([]byte(rpc.MetaFromContext(ctx).SessionToken)) || c.profile != p || c.settings != s || c.action != action {
-		return errors.New("deployment confirmation expired or configuration changed; inspect installation again")
+		return nil, errors.New("deployment confirmation expired or configuration changed; inspect installation again")
 	}
 	if action != "deploy" {
-		return nil
+		return nil, nil
 	}
 	if (c.installation.Existing() || p.NodeUUID != "") && !overwrite {
-		return errors.New("existing installation requires explicit overwrite confirmation")
+		return nil, errors.New("existing installation requires explicit overwrite confirmation")
 	}
 	if overwrite && !c.installation.Existing() && p.NodeUUID == "" {
-		return errors.New("overwrite requires a detected installation; inspect installation again")
+		return nil, errors.New("overwrite requires a detected installation; inspect installation again")
 	}
-	return nil
+	return c.stale, nil
 }

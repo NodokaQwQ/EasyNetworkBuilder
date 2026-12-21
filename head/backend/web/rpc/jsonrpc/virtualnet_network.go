@@ -188,7 +188,7 @@ func virtualnetNetworkHostForget(ctx context.Context, req *rpc.JsonRpcRequest) (
 		return nil, virtualnetError(errors.New("explicit host credential deletion confirmation required"))
 	}
 	if err := virtualnet.ForgetNetworkHost(dbcore.GetDBInstance(), in.HostID); err != nil {
-		return nil, virtualnetError(errors.New("could not forget host credentials"))
+		return nil, virtualnetError(err)
 	}
 	closeNetworkHostSessions(in.HostID)
 	virtualnetAudit(ctx, "forget all bootstrap host credentials", in.HostID)
@@ -397,8 +397,9 @@ func startNetworkJob(ctx context.Context, n virtualnet.Network, h virtualnet.Net
 		if seed && len(d.Peers) == 1 {
 			state = "seed_ready"
 		}
-		if db.Model(&h).Updates(map[string]any{"state": state, "peer_id": d.Peers[0].ID}).Error != nil {
-			update("failed", "easytier_verify", "verified instance state could not be saved")
+		h.State, h.PeerID = state, d.Peers[0].ID
+		if err := saveVerifiedHost(db, h, nil); err != nil {
+			update("failed", "easytier_verify", err.Error())
 			return
 		}
 		update("succeeded", "easytier_"+state, "")
@@ -481,9 +482,32 @@ func virtualnetNetworkLink(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 	if !found {
 		return nil, virtualnetError(errors.New("choose a managed discovery source that can see this member before linking Node management"))
 	}
-	err = dbcore.GetDBInstance().Transaction(func(tx *gorm.DB) error {
+	h.PeerID = member.ID
+	if err := saveVerifiedHost(dbcore.GetDBInstance(), h, &p); err != nil {
+		return nil, virtualnetError(err)
+	}
+	virtualnetAudit(ctx, "link bootstrap SSH host to EasyTier peer", h.ID)
+	return map[string]bool{"linked": true}, nil
+}
+
+// Only an explicit link request may create a new Node management profile.
+func saveVerifiedHost(db *gorm.DB, h virtualnet.NetworkHost, link *virtualnet.Profile) error {
+	var previous []string
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&virtualnet.Profile{}).Where("host_id = ? AND peer_id <> ?", h.ID, h.PeerID).Pluck("peer_id", &previous).Error; err != nil {
+			return errors.New("could not read previous host links")
+		}
+		if err := virtualnet.ReconcileHostPeer(tx, h); err != nil {
+			return err
+		}
+		if err := tx.Save(&h).Error; err != nil {
+			return errors.New("could not save verified instance")
+		}
+		if link == nil {
+			return nil
+		}
 		var old virtualnet.Profile
-		find := tx.First(&old, "peer_id = ?", member.ID).Error
+		find := tx.First(&old, "peer_id = ?", h.PeerID).Error
 		if find == nil {
 			if old.HostID == h.ID {
 				return nil
@@ -493,15 +517,17 @@ func virtualnetNetworkLink(ctx context.Context, req *rpc.JsonRpcRequest) (any, *
 		if !errors.Is(find, gorm.ErrRecordNotFound) {
 			return errors.New("could not inspect peer SSH profile")
 		}
-		p.PeerID = member.ID
+		p := *link
+		p.PeerID = h.PeerID
 		p.HostID = h.ID
 		p.VirtualIPv4 = h.IPv4
 		p.UpdatedAt = time.Now()
 		return tx.Create(&p).Error
 	})
-	if err != nil {
-		return nil, virtualnetError(err)
+	if err == nil {
+		for _, id := range previous {
+			hostctl.ClosePeer(id)
+		}
 	}
-	virtualnetAudit(ctx, "link bootstrap SSH host to EasyTier peer", h.ID)
-	return map[string]bool{"linked": true}, nil
+	return err
 }

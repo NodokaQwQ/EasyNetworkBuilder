@@ -9,6 +9,7 @@ import { virtualnetErrorKey } from "@/utils/virtualnet";
 import NodePermissions from "./NodePermissions";
 import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 import EasyTierNetwork from "./EasyTierNetwork";
+import RemoveVirtualDevice from "./RemoveVirtualDevice";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import { createRandomId } from "@/utils/randomId";
 
@@ -22,11 +23,11 @@ function TextField(props: TextFieldProps) {
 }
 
 type Peer = { id: string; hostname: string; ipv4: string; ipv6: string; version: string; local: boolean; hops: number; latency_ms: number };
-type Profile = { peer_id: string; host_id?: string; address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; node_uuid: string; has_credentials: boolean; paused: boolean };
+type Profile = { peer_id: string; updated_at: string; host_id?: string; virtual_ipv4?: string; address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; node_uuid: string; has_credentials: boolean; paused: boolean };
 type Job = { id: string; peer_id: string; status: string; stage: string; error: string };
-type Form = Omit<Profile, "node_uuid" | "has_credentials" | "paused"> & { password: string; private_key: string; passphrase: string; sudo_password: string };
+type Form = Omit<Profile, "node_uuid" | "has_credentials" | "paused" | "updated_at"> & { password: string; private_key: string; passphrase: string; sudo_password: string };
 type DeploymentSettings = { control_url: string; control_ip: string; easytier_rpc?: string; easytier_instance?: string };
-type InstallationCheck = { confirmation_token: string; requires_overwrite: boolean; directory: string; node_uuid: string; installation: { directory: boolean; compose: boolean; running: boolean } };
+type InstallationCheck = { confirmation_token: string; requires_overwrite: boolean; stale_devices?: Pick<Profile, "peer_id" | "node_uuid" | "updated_at">[]; directory: string; node_uuid: string; installation: { directory: boolean; compose: boolean; running: boolean } };
 const headHostID = "head:self";
 const headHostPeer: Peer = { id: headHostID, hostname: "Head 宿主机", ipv4: "", ipv6: "", version: "—", local: false, hops: 0, latency_ms: 0 };
 
@@ -128,7 +129,8 @@ export default function VirtualNetwork() {
     try { await fn(); } catch (e) { const key = virtualnetErrorKey(e); setError(key ? t(key) : String(e)); } finally { setBusy(false); }
   }
   async function inspectDeployment(peer: Peer,force=false) {
-    if (profiles.find(p=>p.peer_id===peer.id)?.paused && !force) { await inspectLifecycle(peer,"resume"); return; }
+    const retained = profiles.find(p=>p.peer_id===peer.id);
+    if (retained?.node_uuid && retained.paused && !force) { await inspectLifecycle(peer,"resume"); return; }
     setInstallationCheck(null); setOverwriteConfirmed(false);
     const result = await call("admin:virtualnet.inspect", { peer_id: peer.id });
     setInstallationCheck(result); setConfirm(peer);
@@ -151,6 +153,10 @@ export default function VirtualNetwork() {
     if (["address", "port"].includes(key)) setProbe("");
     setForm({ ...form, [key]: value });
   };
+  const visible = [headHostPeer, ...(discovery?.peers || [])];
+  const visibleIDs = new Set(visible.map(peer => peer.id));
+  const missing = profiles.filter(p => !visibleIDs.has(p.peer_id));
+  const removeButton = (profile: Profile) => <RemoveVirtualDevice device={profile} disabled={busy || jobs.some(j => j.status === "running")} onRemoved={() => action(refresh)} />;
   return <Stack spacing={2.5}>
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
       <AdminPageTitle description="管理 EasyTier 单一虚拟网络、设备发现及受管 ENB Node 节点部署。">
@@ -185,7 +191,7 @@ export default function VirtualNetwork() {
             </Stack>
           </TableCell>
         </TableRow>
-      ) : null}{[headHostPeer, ...(discovery?.peers || [])].map(peer => {
+      ) : null}{visible.map(peer => {
         const profile = profiles.find(p => p.peer_id === peer.id);
         return <TableRow key={peer.id} hover>
           <TableCell>{peer.hostname || peer.id}{peer.local && ` (${t("virtualnet.local")})`}<Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>{peer.id}</Typography></TableCell>
@@ -193,19 +199,25 @@ export default function VirtualNetwork() {
           <TableCell className="enb-mono">{peer.local || peer.id === headHostID ? "—" : `${peer.hops} hop · ${peer.latency_ms} ms`}</TableCell>
           <TableCell className="enb-mono">{peer.version}</TableCell>
            <TableCell><span className={profile?.has_credentials ? "enb-mono" : undefined}>{profile?.has_credentials ? `${profile.username}@${profile.address}:${profile.port}` : t("virtualnet.not_configured")}</span>{profile?.node_uuid && <Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>Node: {profile.node_uuid}</Typography>}{profile?.paused && <Typography variant="caption" color="warning.main">{t("virtualnet.paused")}</Typography>}</TableCell>
-          <TableCell>{!peer.local && <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+          <TableCell><Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>{!peer.local && <>
             <Button size="small" variant="outlined" disabled={busy} onClick={() => profile?.host_id ? setMessage("此设备保留入网前的 SSH 管理地址，请在上方对应服务器更新 SSH 凭据。") : edit(peer)}>{profile?.host_id ? "上方管理 SSH" : t("virtualnet.configure")}</Button>
             <Button size="small" variant="outlined" disabled={busy || !profile?.has_credentials} onClick={() => { setPermissionsTab(0); setPermissionsPeer(peer); }}>{t("hostctl.title")}</Button>
             <Button size="small" variant="outlined" disabled={busy || !profile?.has_credentials || !profile.node_uuid || profile.paused} onClick={() => { setPermissionsTab(5); setPermissionsPeer(peer); }}>升级 Node</Button>
             <Button size="small" variant="text" disabled={busy || !profile?.has_credentials} onClick={() => void action(async () => { await call("admin:virtualnet.test", { peer_id: peer.id }); setMessage(t("virtualnet.test_ok")); })}>{t("virtualnet.test")}</Button>
             <Button size="small" variant="contained" disabled={busy || !profile?.has_credentials || !settings?.control_url} onClick={() => void action(() => inspectDeployment(peer))}>{t("virtualnet.deploy")}</Button>
-            <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials} onClick={() => void action(() => inspectLifecycle(peer,"pause"))}>{t("virtualnet.pause")}</Button>
+            <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials || !profile.node_uuid || profile.paused} onClick={() => void action(() => inspectLifecycle(peer,"pause"))}>{t("virtualnet.pause")}</Button>
             <Button size="small" variant="text" disabled={busy || !profile?.has_credentials || !profile.node_uuid} onClick={() => void action(() => inspectLifecycle(peer,"resume"))}>{t("virtualnet.resume")}</Button>
             {profile?.paused && <Button size="small" variant="outlined" color="error" disabled={busy || !profile.has_credentials || !settings?.control_url} onClick={()=>void action(()=>inspectDeployment(peer,true))}>{t("virtualnet.force_deploy")}</Button>}
             <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials} onClick={() => { setError(""); setForgetConfirm(peer); }}>{t("virtualnet.forget")}</Button>
-          </Stack>}</TableCell>
+          </>}{profile && removeButton(profile)}</Stack></TableCell>
         </TableRow>;
-      })}</TableBody>
+      })}{missing.map(p => <TableRow key={p.peer_id} hover>
+        <TableCell><Chip size="small" variant="outlined" label={t("virtualnet.not_discovered")} /><Typography variant="caption" className="enb-mono" sx={{ display: "block" }}>{p.peer_id}</Typography></TableCell>
+        <TableCell className="enb-mono">{p.virtual_ipv4 || p.address}</TableCell>
+        <TableCell>—</TableCell><TableCell>—</TableCell>
+        <TableCell className="enb-mono">{p.has_credentials ? `${p.username}@${p.address}:${p.port}` : t("virtualnet.not_configured")}{p.node_uuid && <Typography variant="caption" sx={{ display: "block" }}>Node: {p.node_uuid}</Typography>}</TableCell>
+        <TableCell>{removeButton(p)}</TableCell>
+      </TableRow>)}</TableBody>
     </Table></Paper>
     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
     {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={taskStatusLabel(job.status)} /><Typography variant="body2" color="text.secondary">{taskStageLabel(job.stage)}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}<details><summary>任务详情</summary><span className="enb-mono">{job.id} · {job.status} / {job.stage}</span></details></Stack></Paper>)}
@@ -275,11 +287,18 @@ export default function VirtualNetwork() {
         <Typography>{t("virtualnet.installation_detected", { directory: installationCheck?.installation.directory ? t("virtualnet.detected_yes") : t("virtualnet.detected_no"), compose: installationCheck?.installation.compose ? t("virtualnet.detected_yes") : t("virtualnet.detected_no"), running: installationCheck?.installation.running ? t("virtualnet.detected_yes") : t("virtualnet.detected_no") })}</Typography>
         {installationCheck?.requires_overwrite && <>
           <Alert severity="error">{t("virtualnet.overwrite_warning")}</Alert>
+          {!!installationCheck.stale_devices?.length && <Alert severity="warning" sx={{ overflowWrap: "anywhere" }}>
+            {t("virtualnet.retire_stale")}
+            {installationCheck.stale_devices.map(p => <Typography key={p.peer_id} className="enb-mono" variant="body2">Peer {p.peer_id}{p.node_uuid && ` · Node: ${p.node_uuid}`}</Typography>)}
+          </Alert>}
           <FormControlLabel control={<Checkbox checked={overwriteConfirmed} onChange={(_,v) => setOverwriteConfirmed(v)} />} label={t("virtualnet.overwrite_confirm")} />
         </>}
         {error && <Alert severity="error">{error}</Alert>}
       </Stack></DialogContent>
-      <DialogActions><Button disabled={busy} onClick={() => setConfirm(null)}>{t("virtualnet.cancel")}</Button><Button variant="contained" color={installationCheck?.requires_overwrite ? "error" : "primary"} disabled={busy || !installationCheck || (!!installationCheck.requires_overwrite && !overwriteConfirmed)} onClick={() => confirm && installationCheck && void action(async () => { await call("admin:virtualnet.deploy", { peer_id: confirm.id, confirmation_token: installationCheck.confirmation_token, overwrite_confirmed: overwriteConfirmed }); setConfirm(null); await refresh(); })}>{installationCheck?.requires_overwrite ? t("virtualnet.force_deploy") : t("virtualnet.confirm_deploy")}</Button></DialogActions>
+      <DialogActions><Button disabled={busy} onClick={() => setConfirm(null)}>{t("virtualnet.cancel")}</Button><Button variant="contained" color={installationCheck?.requires_overwrite ? "error" : "primary"} disabled={busy || !installationCheck || (!!installationCheck.requires_overwrite && !overwriteConfirmed)} onClick={() => confirm && installationCheck && void action(async () => {
+        await call("admin:virtualnet.deploy", { peer_id: confirm.id, confirmation_token: installationCheck.confirmation_token, overwrite_confirmed: overwriteConfirmed, retire_stale: !!installationCheck.stale_devices?.length });
+        setConfirm(null); await refresh();
+      })}>{installationCheck?.requires_overwrite ? t("virtualnet.force_deploy") : t("virtualnet.confirm_deploy")}</Button></DialogActions>
     </Dialog>
     <Dialog open={!!forgetConfirm} onClose={() => !busy && setForgetConfirm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{t("virtualnet.forget")} — {forgetConfirm?.hostname || forgetConfirm?.id}</DialogTitle>

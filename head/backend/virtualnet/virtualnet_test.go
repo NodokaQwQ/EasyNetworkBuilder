@@ -45,7 +45,7 @@ func TestReconcileDeletedNodeAssociations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []Profile{
-		{PeerID: "deleted", NodeUUID: "gone", AuthType: "key", PrivateKey: "sealed"},
+		{PeerID: "deleted", NodeUUID: "gone", Paused: true, AuthType: "key", PrivateKey: "sealed"},
 		{PeerID: "live", NodeUUID: "live"},
 		{PeerID: "running", NodeUUID: "new"},
 	} {
@@ -64,7 +64,7 @@ func TestReconcileDeletedNodeAssociations(t *testing.T) {
 	for _, p := range ps {
 		switch p.PeerID {
 		case "deleted":
-			if p.NodeUUID != "" || p.PrivateKey != "sealed" {
+			if p.NodeUUID != "" || p.Paused || p.PrivateKey != "sealed" {
 				t.Fatal("stale association or credentials corrupted")
 			}
 		case "live":

@@ -402,10 +402,7 @@ func executeAdvancedChange(ctx context.Context, c advancedConfirmation) error {
 		if len(d.Peers) == 1 {
 			h.State = "seed_ready"
 		}
-		if db.Save(&h).Error != nil {
-			return errors.New("could not save verified adoption")
-		}
-		return nil
+		return saveVerifiedHost(db, h, nil)
 	case "config":
 		text, err := secretcrypt.Open(c.Change.Config)
 		if err != nil {
@@ -492,11 +489,8 @@ func executeAdvancedChange(ctx context.Context, c advancedConfirmation) error {
 				return errors.New("old identity restored but connectivity not verified; recovery journal retained")
 			}
 			h.PeerID = d.Peers[0].ID
-			if err := virtualnet.ReconcileHostPeer(db, h); err != nil {
+			if err := saveVerifiedHost(db, h, nil); err != nil {
 				return err
-			}
-			if db.Model(&h).Update("peer_id", h.PeerID).Error != nil {
-				return errors.New("could not persist recovered peer ID")
 			}
 		}
 		return db.Model(&virtualnet.Network{}).Where("id = 1").Update("recovery", "").Error

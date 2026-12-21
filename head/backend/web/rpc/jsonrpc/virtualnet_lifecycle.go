@@ -53,7 +53,7 @@ func virtualnetLifecycle(ctx context.Context, req *rpc.JsonRpcRequest, resume bo
 	if resume {
 		action = "resume"
 	}
-	if e = consumeVirtualnetActionConfirmation(ctx, options.ConfirmationToken, p, s, false, action); e != nil {
+	if _, e = consumeVirtualnetActionConfirmation(ctx, options.ConfirmationToken, p, s, false, action); e != nil {
 		return nil, virtualnetError(e)
 	}
 	if resume {

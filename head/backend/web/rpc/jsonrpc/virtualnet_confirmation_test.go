@@ -33,11 +33,11 @@ func TestOverwriteConfirmationBinding(t *testing.T) {
 			virtualnetConfirmations.Lock()
 			virtualnetConfirmations.items[mode] = c
 			virtualnetConfirmations.Unlock()
-			err := consumeVirtualnetConfirmation(ctx, mode, pp, ss, mode != "unchecked")
+			_, err := consumeVirtualnetActionConfirmation(ctx, mode, pp, ss, mode != "unchecked", "deploy")
 			if (err == nil) != (mode == "allowed") {
 				t.Fatalf("unexpected confirmation outcome: %v", err)
 			}
-			if consumeVirtualnetConfirmation(ctx, mode, pp, ss, true) == nil {
+			if _, err := consumeVirtualnetActionConfirmation(ctx, mode, pp, ss, true, "deploy"); err == nil {
 				t.Fatal("confirmation replay allowed")
 			}
 		})
@@ -52,13 +52,13 @@ func TestLifecycleConfirmationCannotChangeAction(t *testing.T) {
 		virtualnetConfirmations.Lock()
 		virtualnetConfirmations.items[action] = virtualnetConfirmation{profile: p, settings: s, session: sha256.Sum256([]byte("session")), expires: time.Now().Add(time.Minute), action: action}
 		virtualnetConfirmations.Unlock()
-		if consumeVirtualnetActionConfirmation(ctx, action, p, s, false, "deploy") == nil {
+		if _, err := consumeVirtualnetActionConfirmation(ctx, action, p, s, false, "deploy"); err == nil {
 			t.Fatal("lifecycle confirmation authorized destructive deployment")
 		}
 		virtualnetConfirmations.Lock()
 		virtualnetConfirmations.items[action] = virtualnetConfirmation{profile: p, settings: s, session: sha256.Sum256([]byte("session")), expires: time.Now().Add(time.Minute), action: action}
 		virtualnetConfirmations.Unlock()
-		if err := consumeVirtualnetActionConfirmation(ctx, action, p, s, false, action); err != nil {
+		if _, err := consumeVirtualnetActionConfirmation(ctx, action, p, s, false, action); err != nil {
 			t.Fatalf("matching lifecycle confirmation rejected: %v", err)
 		}
 	}
