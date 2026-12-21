@@ -29,6 +29,7 @@ func init() {
 	reg("virtualnet.profiles", virtualnetProfiles, "List SSH profiles without secrets")
 	reg("virtualnet.save", virtualnetSave, "Encrypt and save peer SSH credentials")
 	reg("virtualnet.delete", virtualnetDelete, "Delete saved SSH credentials (does not remove remote Node)")
+	reg("virtualnet.device.remove", virtualnetRemoveDevice, "Remove local device, SSH access and service data; keep remote installation and server")
 	reg("virtualnet.test", virtualnetTest, "Verify pinned SSH identity and Docker Compose privileges")
 	reg("virtualnet.deploy", virtualnetDeploy, "Explicitly provision a new Node via SSH and Docker Compose")
 	reg("virtualnet.inspect", virtualnetInspection, "Inspect managed installation before explicit deployment confirmation")
@@ -171,11 +172,13 @@ func virtualnetSave(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Jso
 	if dbcore.GetDBInstance().First(&existing, "peer_id = ?", p.PeerID).Error == nil && existing.HostID != "" {
 		return nil, virtualnetError(errors.New("SSH identity of an onboarded host is managed separately; existing management endpoint is retained"))
 	}
-	if _, e := virtualnet.FindPeer(ctx, p.PeerID, p.Address); e != nil {
+	old, e := virtualnet.SaveDiscoveredProfile(ctx, dbcore.GetDBInstance(), p)
+	if e != nil {
 		return nil, virtualnetError(e)
 	}
-	if e := virtualnet.SaveProfile(dbcore.GetDBInstance(), p); e != nil {
-		return nil, virtualnetError(e)
+	if old != "" {
+		hostctl.ClosePeer(old)
+		virtualnetAudit(ctx, "replace restarted peer", old+" -> "+p.PeerID)
 	}
 	virtualnetAudit(ctx, "save SSH credentials", p.PeerID)
 	hostctl.ClosePeer(p.PeerID)
@@ -224,6 +227,33 @@ func authorizeHeadHostEndpoint(ctx context.Context, req *rpc.JsonRpcRequest, in 
 	}
 	return result, p, nil
 }
+func virtualnetRemoveDevice(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if e := denyAPIKey(ctx); e != nil {
+		return nil, e
+	}
+	var q struct {
+		PeerID    string    `json:"peer_id"`
+		UpdatedAt time.Time `json:"updated_at"`
+		Confirmed bool      `json:"confirmed"`
+	}
+	if req.BindParams(&q) != nil || !q.Confirmed {
+		return nil, virtualnetError(errors.New("explicit device removal confirmation required"))
+	}
+	if e := networkLock(); e != nil {
+		return nil, e
+	}
+	defer virtualnetDeployment.Unlock()
+	ids, err := virtualnet.RemoveDevice(dbcore.GetDBInstance(), q.PeerID, q.UpdatedAt)
+	if err != nil {
+		return nil, virtualnetError(err)
+	}
+	for _, id := range ids {
+		hostctl.ClosePeer(id)
+	}
+	virtualnetAudit(ctx, "remove local device and service data", q.PeerID)
+	return map[string]bool{"deleted": true}, nil
+}
+
 func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	if e := denyAPIKey(ctx); e != nil {
 		return nil, e
@@ -231,7 +261,7 @@ func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 	var q struct {
 		PeerID string `json:"peer_id"`
 	}
-	if e := req.BindParams(&q); e != nil {
+	if e := req.BindParams(&q); e != nil || q.PeerID == "" || strings.HasPrefix(q.PeerID, "host:") {
 		return nil, virtualnetError(errors.New("invalid request"))
 	}
 	if !virtualnetDeployment.TryLock() {
@@ -241,11 +271,14 @@ func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 	db := dbcore.GetDBInstance()
 	var linked virtualnet.Profile
 	forget := func() error { return virtualnet.ForgetCredentials(db, q.PeerID) }
-	if db.First(&linked, "peer_id = ?", q.PeerID).Error == nil && linked.HostID != "" {
+	if db.First(&linked, "peer_id = ?", q.PeerID).Error != nil {
+		return nil, virtualnetError(errors.New("SSH profile not found"))
+	}
+	if linked.HostID != "" {
 		forget = func() error { return virtualnet.ForgetNetworkHost(db, linked.HostID) }
 	}
 	if e := forget(); e != nil {
-		return nil, virtualnetError(errors.New("delete failed"))
+		return nil, virtualnetError(e)
 	}
 	if linked.HostID != "" {
 		closeNetworkHostSessions(linked.HostID)
@@ -294,6 +327,7 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 	var options struct {
 		ConfirmationToken  string `json:"confirmation_token"`
 		OverwriteConfirmed bool   `json:"overwrite_confirmed"`
+		RetireStale        bool   `json:"retire_stale"`
 	}
 	if e := req.BindParams(&options); e != nil {
 		return nil, virtualnetError(errors.New("invalid request"))
@@ -320,7 +354,8 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		virtualnetDeployment.Unlock()
 		return nil, virtualnetError(e)
 	}
-	if e := consumeVirtualnetConfirmation(ctx, options.ConfirmationToken, p, settings, options.OverwriteConfirmed); e != nil {
+	stale, e := consumeVirtualnetActionConfirmation(ctx, options.ConfirmationToken, p, settings, options.OverwriteConfirmed, "deploy")
+	if e != nil {
 		virtualnetDeployment.Unlock()
 		return nil, virtualnetError(e)
 	}
@@ -335,6 +370,7 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 	} else {
 		virtualnetAudit(ctx, "deploy Node", p.PeerID)
 	}
+	auditCtx := context.WithoutCancel(ctx)
 	go func() {
 		defer virtualnetDeployment.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -432,6 +468,10 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 			case <-ticker.C:
 				connection, online := agent_runtime.ActiveConnectionID(id)
 				if online && (previousConnection == 0 || connection != previousConnection) {
+					if options.OverwriteConfirmed && options.RetireStale && len(stale) > 0 && !retireStaleDevices(ctx, auditCtx, p, stale) {
+						update("succeeded", "online", "Node online; some old device records were retained. Review them in Virtual Network.")
+						return
+					}
 					update("succeeded", "online", "")
 					return
 				}
@@ -439,4 +479,29 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		}
 	}()
 	return job, nil
+}
+
+// Re-discover only after the replacement Agent connects. A stale dialog must
+// never delete a peer that has since returned or changed its association.
+func retireStaleDevices(ctx, auditCtx context.Context, p virtualnet.Profile, confirmed []virtualnet.StaleDevice) bool {
+	db := dbcore.GetDBInstance()
+	eligible, err := virtualnet.StaleDevices(ctx, db, p)
+	if err != nil {
+		return false
+	}
+	removed := 0
+	for _, old := range eligible {
+		for _, request := range confirmed {
+			if request.PeerID != old.PeerID || request.NodeUUID != old.NodeUUID || !request.UpdatedAt.Equal(old.UpdatedAt) {
+				continue
+			}
+			if _, err := virtualnet.RemoveDevice(db, old.PeerID, old.UpdatedAt); err == nil {
+				hostctl.ClosePeer(old.PeerID)
+				virtualnetAudit(auditCtx, "retire replaced device", old.PeerID)
+				removed++
+			}
+			break
+		}
+	}
+	return removed == len(confirmed)
 }

@@ -407,6 +407,9 @@ func SaveNetworkHost(db *gorm.DB, in NetworkHostInput) (NetworkHost, error) {
 // Node associations and task history. Never leave a hidden observer credential.
 func ForgetNetworkHost(db *gorm.DB, id string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		if err := checkHostRemoval(tx, id); err != nil {
+			return err
+		}
 		var h NetworkHost
 		if tx.First(&h, "id = ?", id).Error != nil {
 			return errors.New("bootstrap host not found")

@@ -5,6 +5,7 @@ import { materialSymbol } from "@/theme/MaterialSymbol";
 import { createRandomId } from "@/utils/randomId";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import EasyTierAdvanced from "./EasyTierAdvanced";
+import RemoveVirtualDevice from "./RemoveVirtualDevice";
 import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 
 const HubIcon = materialSymbol("Hub");
@@ -14,8 +15,8 @@ const SettingsIcon = materialSymbol("Settings");
 
 type Network = { revision: number; mode: string; name: string; cidr: string; peers: string[] | null; has_secret: boolean; observer_host_id: string; needs_recovery?: boolean; template_review_required?: boolean };
 type SSH = { address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; has_credentials?: boolean };
-type Host = { id: string; hostname: string; ipv4: string; listen_port: number; ws_port: number; wss_port: number; quic_port: number; faketcp_port: number; rpc_port: number; peer_id: string; state: string; ssh: SSH };
-type HostForm = Omit<Host, "state" | "peer_id"> & { ssh: SSH & { password: string; private_key: string; passphrase: string; sudo_password: string } };
+type Host = { id: string; updated_at: string; hostname: string; ipv4: string; listen_port: number; ws_port: number; wss_port: number; quic_port: number; faketcp_port: number; rpc_port: number; peer_id: string; state: string; ssh: SSH };
+type HostForm = Omit<Host, "state" | "peer_id" | "updated_at"> & { ssh: SSH & { password: string; private_key: string; passphrase: string; sudo_password: string } };
 type NetworkForm = { revision: number; mode: string; name: string; cidr: string; peers: string; secret: string; read_only: boolean; config: string; advanced_template: boolean };
 type DetectedNetwork = { source_revision: string; rpc: string; instance: string; peer_count: number; name: string; cidr: string; peers: string[]; has_secret: boolean; missing: string[]; warnings: string[]; can_deploy: boolean };
 type Check = { confirmation_token: string; directory: string; image: string; ipv4: string; listen_port: number; listeners: string[]; rpc_port: number; seed: boolean };
@@ -153,7 +154,9 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
           <Button size="small" variant="outlined" disabled={blocked || network?.observer_host_id === h.id} onClick={() => setSelection(h)}>用此服务器发现设备</Button>
           <Button size="small" variant="contained" color="inherit" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.link", { host_id: h.id }); await onChanged(); setMessage("已关联原 SSH 管理地址。可在下方设备列表单独部署 ENB Node。"); })}>关联到下方 Node 管理</Button>
         </>}
-        <Button size="small" variant="text" color="warning" disabled={blocked || !h.ssh.has_credentials} onClick={() => { setError(""); setForgetHost(h); }}>忘记 SSH 凭据</Button>
+        <Button size="small" variant="text" color="warning" disabled={blocked || !h.ssh.has_credentials || network?.observer_host_id === h.id || network?.needs_recovery} onClick={() => { setError(""); setForgetHost(h); }}>忘记 SSH 凭据</Button>
+        <RemoveVirtualDevice device={{ peer_id: `host:${h.id}`, updated_at: h.updated_at, address: `${h.hostname} · ${h.ipv4}` }} disabled={blocked || network?.observer_host_id === h.id || !!network?.needs_recovery} onRemoved={() => action(async () => { await refresh(); await onChanged(); })} />
+        {network?.observer_host_id === h.id && <Typography variant="caption" color="text.secondary">删除前请先切换发现来源。</Typography>}
       </Stack>
     </Stack></Paper>)}
     {jobs.map(j => <Alert key={j.id} severity={j.status === "succeeded" ? "success" : j.status === "running" ? "info" : "warning"}>{hosts.find(h => `host:${h.id}` === j.peer_id)?.hostname || j.peer_id} · {taskStatusLabel(j.status)} · {taskStageLabel(j.stage)}{j.error && ` · ${j.error}`}<details><summary>任务详情</summary><span className="enb-mono">{j.id} · {j.status} / {j.stage}</span></details></Alert>)}
@@ -258,7 +261,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
     </Dialog>
     <Dialog open={!!forgetHost} onClose={() => !busy && setForgetHost(null)} maxWidth="sm" fullWidth>
       <DialogTitle>忘记 SSH 凭据 — {forgetHost?.hostname}</DialogTitle>
-      <DialogContent><Stack spacing={2}><Alert severity="warning">清除这台服务器及已关联设备的 SSH 和 sudo 凭据，撤销宿主机授权，保留远端程序和数据。若它是发现来源，请重新配置凭据或切回 Head RPC 以恢复设备发现。</Alert>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
+      <DialogContent><Stack spacing={2}><Alert severity="warning">清除这台服务器及已关联设备的 SSH 和 sudo 凭据，撤销宿主机授权，保留远端程序和数据。</Alert>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={() => setForgetHost(null)}>取消</Button><Button variant="contained" color="warning" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => forgetHost && void action(async () => { await mutate("admin:virtualnet.network.host.forget", { host_id: forgetHost.id, confirmed: true }); setForgetHost(null); await refresh(); await onChanged(); })}>确认忘记凭据</Button></DialogActions>
     </Dialog>
   </Stack></Paper>;

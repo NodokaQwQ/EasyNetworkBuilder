@@ -119,12 +119,12 @@ func ReconcileHostPeer(db *gorm.DB, h NetworkHost) error {
 		if p.PeerID == h.PeerID {
 			continue
 		}
-		if err := RevokeHostPolicy(db, p.PeerID); err != nil {
-			return err
-		}
 		var count int64
 		if db.Model(&Profile{}).Where("peer_id = ?", h.PeerID).Count(&count).Error != nil || count != 0 {
 			return errors.New("new peer ID already has a profile; refusing to overwrite Node association")
+		}
+		if err := movePeerPolicy(db, p.PeerID, h.PeerID); err != nil {
+			return err
 		}
 		if db.Model(&Profile{}).Where("peer_id = ? AND host_id = ?", p.PeerID, h.ID).Updates(map[string]any{"peer_id": h.PeerID, "virtual_ipv4": h.IPv4}).Error != nil {
 			return errors.New("could not reconcile restarted peer ID")
