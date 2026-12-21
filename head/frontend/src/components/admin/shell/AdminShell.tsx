@@ -412,11 +412,10 @@ export default function AdminShell({ content }: AdminShellProps) {
         isMobile={isMobile}
         currentVersion={shell.currentVersion}
         versionInfo={shell.versionInfo}
-        latestRelease={shell.latestRelease}
         releasesSince={shell.releasesSince}
         selfUpdate={shell.selfUpdate}
         updatePhase={shell.updatePhase}
-        onUpdate={() => void shell.startSelfUpdate()}
+        onUpdate={shell.startSelfUpdate}
         releaseCheck={shell.releaseCheck}
         onCheck={shell.checkReleases}
       />

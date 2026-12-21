@@ -11,6 +11,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
 import Link from "@mui/material/Link";
+import TextField from "@mui/material/TextField";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { Components } from "react-markdown";
@@ -216,11 +217,10 @@ type UpdateReleaseDialogProps = {
   isMobile: boolean;
   currentVersion?: string | null;
   versionInfo: VersionInfo | null;
-  latestRelease: GithubReleaseInfo | null;
   releasesSince: GithubReleaseInfo[];
   selfUpdate: SelfUpdateCapability | null;
   updatePhase: UpdatePhase;
-  onUpdate: () => void;
+  onUpdate: (target: GithubReleaseInfo) => void;
   releaseCheck?: { checkedAt?: string; error?: string };
   onCheck?: () => void;
 };
@@ -231,7 +231,6 @@ export default function UpdateReleaseDialog({
   isMobile,
   currentVersion,
   versionInfo,
-  latestRelease,
   releasesSince,
   selfUpdate,
   updatePhase,
@@ -240,18 +239,28 @@ export default function UpdateReleaseDialog({
   onCheck,
 }: UpdateReleaseDialogProps) {
   const { t } = useTranslation();
-  const [confirmedImage, setConfirmedImage] = useState<string | null>(null);
-  const confirmed = Boolean(latestRelease?.image && confirmedImage === latestRelease.image);
+  const [selection, setSelection] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const target = releasesSince.find((release) => release.tag_name === selection)
+    ?? releasesSince.find((release) => !release.prerelease) ?? releasesSince[0];
+  const identity = target ? JSON.stringify([target.tag_name, target.enb_hash, target.image]) : "";
+  const confirmed = Boolean(identity && confirmation === identity);
+  const close = () => {
+    if (updatePhase !== "idle") return;
+    setConfirmation("");
+    setSelection("");
+    onClose();
+  };
   const canSelfUpdate =
     (versionInfo?.deployment === "docker" || versionInfo?.deployment === "linux") &&
     Boolean(selfUpdate?.supported) &&
-    Boolean(latestRelease?.image && latestRelease?.enb_hash);
+    !releaseCheck?.error && Boolean(target?.image && target?.enb_hash);
 
   return (
     <Dialog
       data-testid="admin-update-dialog"
       open={open}
-      onClose={() => { if (updatePhase === "idle") { setConfirmedImage(null); onClose(); } }}
+      onClose={close}
       maxWidth={false}
       slotProps={{
         paper: {
@@ -292,9 +301,17 @@ export default function UpdateReleaseDialog({
             sx={{ fontFamily: "var(--font-mono)" }}
           />
           <ArrowForward sx={{ fontSize: 16, color: "text.disabled" }} />
-          <Chip
+          {releasesSince.length > 1 ? (
+            <TextField select size="small" label="目标版本" value={target.tag_name}
+              slotProps={{ select: { native: true } }} disabled={updatePhase !== "idle"}
+              onChange={(event) => { setSelection(event.target.value); setConfirmation(""); }}>
+              {releasesSince.map((release) => (
+                <option key={release.tag_name} value={release.tag_name}>{formatReleaseVersion(release)}</option>
+              ))}
+            </TextField>
+          ) : <Chip
             size="small"
-            label={formatReleaseVersion(latestRelease) || "—"}
+            label={formatReleaseVersion(target) || "—"}
             sx={{
               fontWeight: 700,
               fontFamily: "var(--font-mono)",
@@ -302,7 +319,7 @@ export default function UpdateReleaseDialog({
               bgcolor: "var(--md-sys-color-secondary-container)",
               "& .MuiChip-label": { px: 1.25 },
             }}
-          />
+          />}
         </Stack>
         <Typography variant="body2" color="warning.main" sx={{ mb: 2 }}>
           请在维护窗口升级 Head。Head 将短暂中断；回滚会恢复旧版本和停机快照，升级期间产生的数据可能丢失。
@@ -310,7 +327,7 @@ export default function UpdateReleaseDialog({
         <Button onClick={onCheck} disabled={updatePhase !== "idle"}>立即检查更新</Button>
         {releaseCheck?.checkedAt && <Typography variant="caption">上次检查：{new Date(releaseCheck.checkedAt).toLocaleString()}</Typography>}
         {releaseCheck?.error && <Typography color="error">检查更新失败：{releaseCheck.error}。点击「立即检查更新」重试。</Typography>}
-        {latestRelease?.image && versionInfo?.deployment === "docker" ? <Typography variant="caption" sx={{ overflowWrap: "anywhere" }}>{latestRelease.image}</Typography> : null}
+        {target?.image && versionInfo?.deployment === "docker" ? <Typography variant="caption" sx={{ overflowWrap: "anywhere" }}>{target.image}</Typography> : null}
         {selfUpdate?.last_result ? <Box sx={{ mt: 1 }}>
           <Typography variant="body2">更新任务：{taskStatusLabel(selfUpdate.last_result.status)} · {taskStageLabel(selfUpdate.last_result.stage || "")} · {selfUpdate.last_result.target_version}</Typography>
           <details><summary>任务详情</summary>{selfUpdate.last_result.status} / {selfUpdate.last_result.stage}{selfUpdate.last_result.message && ` — ${selfUpdate.last_result.message}`}</details>
@@ -320,27 +337,26 @@ export default function UpdateReleaseDialog({
           <Link href={selfUpdate && selfUpdate.deployment !== "docker" ? "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/native/README.md" : "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/updater/README.md"} target="_blank" rel="noreferrer">更新说明</Link>
           {selfUpdate?.reason && <details><summary>诊断详情</summary>{selfUpdate.reason}</details>}
         </Box> : null}
-        {!releaseCheck?.error && releaseCheck?.checkedAt && !latestRelease ? <Typography variant="body2" sx={{ mt: 1 }}>当前没有已发布的兼容 ENB 更新。</Typography> : null}
-        {releasesSince.map((release, index) => (
-          <Box key={release.html_url} data-testid="admin-update-release">
-            {index > 0 ? <Divider sx={{ my: 2.5 }} /> : null}
+        {!releaseCheck?.error && releaseCheck?.checkedAt && !target ? <Typography variant="body2" sx={{ mt: 1 }}>当前没有已发布的兼容 ENB 更新。</Typography> : null}
+        {target && (
+          <Box data-testid="admin-update-release">
             <Stack
               direction="row"
               spacing={2}
               sx={{ alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap" }}
             >
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                {formatReleaseVersion(release)}
+                {formatReleaseVersion(target)}
               </Typography>
-              {release.published_at ? (
+              {target.published_at ? (
                 <Typography variant="caption" color="text.secondary">
-                  {new Date(release.published_at).toLocaleString()}
+                  {new Date(target.published_at).toLocaleString()}
                 </Typography>
               ) : null}
             </Stack>
-            <ReleaseMarkdown body={release.body} />
+            <ReleaseMarkdown body={target.body} />
           </Box>
-        ))}
+        )}
       </DialogContent>
       <DialogActions
         sx={{
@@ -352,15 +368,15 @@ export default function UpdateReleaseDialog({
           bgcolor: "background.paper",
         }}
       >
-        {canSelfUpdate ? <FormControlLabel control={<Checkbox checked={confirmed} disabled={updatePhase !== "idle"} onChange={(event) => setConfirmedImage(event.target.checked ? latestRelease?.image ?? null : null)} />} label="我已确认中断和数据回滚风险" /> : null}
-        <Button onClick={() => { setConfirmedImage(null); onClose(); }} disabled={updatePhase !== "idle"} color="inherit">
+        {canSelfUpdate ? <FormControlLabel control={<Checkbox checked={confirmed} disabled={updatePhase !== "idle"} onChange={(event) => setConfirmation(event.target.checked ? identity : "")} />} label="我已确认中断和数据回滚风险" /> : null}
+        <Button onClick={close} disabled={updatePhase !== "idle"} color="inherit">
           {t("cancel", "取消")}
         </Button>
         {canSelfUpdate ? (
           <Button
             variant="contained"
             color="primary"
-            onClick={onUpdate}
+            onClick={() => { setConfirmation(""); onUpdate(target); }}
             disabled={!confirmed || updatePhase !== "idle"}
             startIcon={
               updatePhase === "idle" ? undefined : (
@@ -378,7 +394,7 @@ export default function UpdateReleaseDialog({
           <Button
             variant="outlined"
             component="a"
-            href={latestRelease?.html_url ?? "#"}
+            href={target?.html_url ?? "#"}
             target="_blank"
             rel="noopener noreferrer"
             startIcon={<OpenInNew sx={{ fontSize: 16 }} />}

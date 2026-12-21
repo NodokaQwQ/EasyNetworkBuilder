@@ -70,10 +70,11 @@ export function formatVersion(version?: string | null, hash?: string | null) {
 
 export function formatReleaseVersion(release?: GithubReleaseInfo | null) {
   if (!release) return "";
-  return formatVersion(
+  const version = formatVersion(
     release.tag_name || release.name,
     parseReleaseVersionHash(release.body),
   );
+  return release.prerelease ? `${version} Preview` : version;
 }
 
 export function visibleReleaseBody(body?: string | null) {
