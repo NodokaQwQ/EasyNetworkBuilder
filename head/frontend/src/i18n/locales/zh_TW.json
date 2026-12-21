@@ -1777,6 +1777,18 @@
     "view_requests_subtitle": "請透過 AI 工具提供的授權連結完成驗證，或直接在此拒絕申請。",
     "waiting": "等待執行"
   },
+  "monitoring_overview": {
+    "active": "啟用任務",
+    "all_servers": "全部伺服器",
+    "all_tasks": "全部任務",
+    "empty": "所選範圍暫無樣本",
+    "events": "最近 24 小時回程事件",
+    "other": "其他狀態",
+    "routes": "全網回程狀態",
+    "title": "監測概覽",
+    "trends": "延遲與丟包趨勢",
+    "updated": "更新於 {{time}}"
+  },
   "navigation": {
     "account": "帳號",
     "account_security": "帳號管理",

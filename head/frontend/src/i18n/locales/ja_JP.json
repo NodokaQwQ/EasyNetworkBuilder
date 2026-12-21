@@ -1777,6 +1777,18 @@
     "view_requests_subtitle": "AI クライアントから届いた承認リンクを開くと承認できます。ここで拒否することもできます。",
     "waiting": "待機中"
   },
+  "monitoring_overview": {
+    "active": "有効なタスク",
+    "all_servers": "すべてのサーバー",
+    "all_tasks": "すべてのタスク",
+    "empty": "選択した範囲にデータがありません",
+    "events": "過去 24 時間の復路イベント",
+    "other": "その他の状態",
+    "routes": "全サーバーの復路状況",
+    "title": "監視概要",
+    "trends": "遅延とパケットロスの推移",
+    "updated": "更新時刻 {{time}}"
+  },
   "navigation": {
     "account": "アカウント",
     "account_security": "アカウント管理",

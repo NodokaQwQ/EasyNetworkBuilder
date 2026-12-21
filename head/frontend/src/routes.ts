@@ -78,6 +78,7 @@ const adminRoutePreloaders: Record<string, () => Promise<unknown>> = {
       ]),
     ),
   ),
+  "/admin/monitoring/overview": () => import("./pages/admin/monitoringOverview"),
   "/admin/ping": loadAdminPing,
   "/admin/return-route": loadAdminReturnRoute,
   "/admin/logs": () => import("./pages/admin/log"),
@@ -441,6 +442,14 @@ export const routes: RouteObject[] = [
             ),
           },
         ],
+      },
+      {
+        path: "monitoring",
+        element: React.createElement(Navigate, { replace: true, to: "/admin/monitoring/overview" }),
+      },
+      {
+        path: "monitoring/overview",
+        element: React.createElement(lazy(() => import("./pages/admin/monitoringOverview"))),
       },
       {
         path: "ping",

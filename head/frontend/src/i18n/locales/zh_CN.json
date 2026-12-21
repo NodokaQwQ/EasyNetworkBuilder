@@ -1777,6 +1777,18 @@
     "view_requests_subtitle": "打开 AI 客户端给出的授权链接后即可完成授权。也可在此拒绝申请。",
     "waiting": "等待操作"
   },
+  "monitoring_overview": {
+    "active": "启用任务",
+    "all_servers": "全部服务器",
+    "all_tasks": "全部任务",
+    "empty": "所选范围暂无样本",
+    "events": "最近 24 小时回程事件",
+    "other": "其他状态",
+    "routes": "全网回程状态",
+    "title": "监测概览",
+    "trends": "延迟与丢包趋势",
+    "updated": "更新于 {{time}}"
+  },
   "navigation": {
     "account": "账户",
     "account_security": "账户管理",

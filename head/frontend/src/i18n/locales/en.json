@@ -1777,6 +1777,18 @@
     "view_requests_subtitle": "Open the authorization link from the AI client to finish granting access. You can deny a request here.",
     "waiting": "Waiting"
   },
+  "monitoring_overview": {
+    "active": "Active tasks",
+    "all_servers": "All servers",
+    "all_tasks": "All tasks",
+    "empty": "No samples for this selection",
+    "events": "Return-route events in the last 24 hours",
+    "other": "Other states",
+    "routes": "Return routes across all servers",
+    "title": "Monitoring overview",
+    "trends": "Latency and packet loss",
+    "updated": "Updated at {{time}}"
+  },
   "navigation": {
     "account": "Account",
     "account_security": "Account management",
