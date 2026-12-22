@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ secrets.ENB_DOCS_DISPATCH_TOKEN }}
         run: |
           if [[ -z "$GH_TOKEN" ]]; then
-            echo '::error::Configure ENB_DOCS_DISPATCH_TOKEN with Actions write access to NodokaQwQ/enb-docs.'
-            exit 1
+            echo '::warning::ENB_DOCS_DISPATCH_TOKEN is not configured; enb-docs will pick up this change on its scheduled check.'
+            exit 0
           fi
           gh workflow run docs.yml --repo NodokaQwQ/enb-docs --ref main
