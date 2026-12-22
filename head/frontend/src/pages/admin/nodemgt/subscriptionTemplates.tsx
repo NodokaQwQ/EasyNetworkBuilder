@@ -9,6 +9,8 @@ import MenuItem from "@mui/material/MenuItem";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Accordion from "@mui/material/Accordion";
@@ -562,10 +564,19 @@ export default function SubscriptionTemplates({
         ) : (
           <Typography color="text.secondary" sx={{ fontSize: 13 }}>{t("nodemgt.tpl_compare_help")}</Typography>
         )}
-        {dialog === "edit" && formSupported && <Stack direction="row" spacing={1}>
-          <Button variant={editorMode === "form" ? "contained" : "outlined"} disabled={busy || formWorking || formPending} onClick={() => setEditorMode("form")}>{ruleTr.form}</Button>
-          <Button variant={editorMode === "source" ? "contained" : "outlined"} disabled={busy || formWorking || formPending} onClick={() => setEditorMode("source")}>{ruleTr.source}</Button>
-        </Stack>}
+        {dialog === "edit" && formSupported && (
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={editorMode}
+            disabled={busy || formWorking || formPending}
+            onChange={(_, value: "form" | "source" | null) => { if (value) setEditorMode(value); }}
+            sx={{ alignSelf: "flex-start" }}
+          >
+            <ToggleButton value="form">{ruleTr.form}</ToggleButton>
+            <ToggleButton value="source">{ruleTr.source}</ToggleButton>
+          </ToggleButtonGroup>
+        )}
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: dialog === "edit" && formSupported && editorMode === "form" ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" }, gap: 2.5, pb: 1 }}>
           <Stack spacing={1.5} sx={{ minWidth: 0 }}>
             <Typography sx={{ fontWeight: 600, fontSize: 13.5 }}>{t("nodemgt.tpl_content")}</Typography>
@@ -578,14 +589,30 @@ export default function SubscriptionTemplates({
                 value={draft.content}
                 disabled={busy}
                 onChange={(e) => updateDraft({ ...draft, content: e.target.value })}
-                slotProps={{ htmlInput: { "aria-label": t("nodemgt.tpl_content"), spellCheck: false, style: { fontFamily: "var(--font-mono, monospace)", fontSize: 12, lineHeight: 1.7 } } }}
+                slotProps={{ htmlInput: { "aria-label": t("nodemgt.tpl_content"), spellCheck: false, style: { fontFamily: "var(--font-mono)", fontSize: 12.5, lineHeight: 1.7 } } }}
               />
             ) : (
               <Box component="pre" sx={codeSx}>{draft.content}</Box>
             )}
             {draft.kind === "sing-box" ? <Typography color="text.secondary" sx={{ fontSize: 12 }}>{t("nodemgt.tpl_marker_help")}</Typography> : null}
           </Stack>
-          {dialog === "edit" && formSupported && editorMode === "form" ? <Accordion disableGutters elevation={0} sx={{ border: "1px solid", borderColor: "divider", borderRadius: "12px", "&:before": { display: "none" } }}><AccordionSummary expandIcon={<ArrowDown size={16} />}>{t("nodemgt.tpl_preview_result")}</AccordionSummary><AccordionDetails>{previewResult}</AccordionDetails></Accordion> : previewResult}
+          {dialog === "edit" && formSupported && editorMode === "form" ? (
+            <Accordion
+              disableGutters
+              elevation={0}
+              sx={{
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: "12px",
+                bgcolor: "background.paper",
+                overflow: "hidden",
+                "&:before": { display: "none" },
+              }}
+            >
+              <AccordionSummary expandIcon={<ArrowDown size={16} />}>{t("nodemgt.tpl_preview_result")}</AccordionSummary>
+              <AccordionDetails>{previewResult}</AccordionDetails>
+            </Accordion>
+          ) : previewResult}
         </Box>
       </SettingsSheetDialog>
 

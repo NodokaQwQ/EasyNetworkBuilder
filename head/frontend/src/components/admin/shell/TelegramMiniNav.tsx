@@ -15,10 +15,22 @@ export default function TelegramMiniNav() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   return (
-    <AppBar position="static" color="inherit" elevation={0} sx={{
+    <AppBar position="sticky" color="inherit" elevation={0} sx={{
       flexDirection: "row", alignItems: "center", pt: "var(--safe-area-top)",
       pl: "var(--safe-area-left)", pr: "var(--safe-area-right)",
-      borderBottom: 1, borderColor: "divider",
+      bgcolor: (theme) =>
+        theme.palette.mode === "light"
+          ? "rgba(243, 242, 248, 0.88)"
+          : "rgba(24, 24, 33, 0.88)",
+      backdropFilter: "blur(12px)",
+      WebkitBackdropFilter: "blur(12px)",
+      backgroundImage: "none",
+      color: "text.primary",
+      boxShadow: "none",
+      borderBottom: "1px solid",
+      borderColor: "divider",
+      zIndex: 11,
+      transition: "none",
     }}>
       <Tabs value={pathname} variant="scrollable" scrollButtons={false} aria-label={t("navigation.nodemgt")}
         sx={{ flex: 1, minWidth: 0, "& .MuiTab-root": { minWidth: 60, flex: "1 0 auto", px: 1, textTransform: "none" } }}>

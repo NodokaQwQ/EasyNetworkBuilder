@@ -70,7 +70,7 @@ export default function NodeUpgrade({ peerID, enabled, busy, submit }: {
         {error && <Alert severity="error">{error}</Alert>}
         {!error && checkedAt && releases.length === 0 && <Alert severity="info">当前没有已发布的兼容 Node 更新。</Alert>}
         {!supported && checkedAt && <Alert severity="info">请先关联并启动受管 Node，保存设备的 SSH 凭据。</Alert>}
-        {job && <Alert severity={job.status === "succeeded" ? "success" : job.status === "running" ? "info" : "warning"}>{taskStatusLabel(job.status)} · {taskStageLabel(job.stage)}{job.status !== "succeeded" && job.error && ` · ${job.error}`}<details><summary>任务详情</summary><span className="enb-mono">{job.id} · {job.status} / {job.stage}</span></details></Alert>}
+        {job && <Alert severity={job.status === "succeeded" ? "success" : job.status === "running" ? "info" : "warning"}>{taskStatusLabel(job.status)} · {taskStageLabel(job.stage)}{job.status !== "succeeded" && job.error && ` · ${job.error}`}<Box component="details" sx={{ mt: 0.5, fontSize: 12.5, "& summary": { cursor: "pointer", userSelect: "none", fontWeight: 500 } }}><summary>任务详情</summary><Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.25 }}>{job.id} · {job.status} / {job.stage}</Box></Box></Alert>}
         <TextField select size="small" fullWidth label="目标版本" value={selected} disabled={busy || blocked} onChange={event => { setSelected(event.target.value); setConfirmedImage(""); }}>
           {releases.map(release => <MenuItem key={release.image} value={release.image} className="enb-mono">{release.version} · {release.platform}</MenuItem>)}
         </TextField>

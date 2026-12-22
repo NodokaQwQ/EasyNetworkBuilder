@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
@@ -22,6 +24,13 @@ import type { RouteEvent } from "./returnRoute";
 
 const ranges = [1, 6, 24, 168];
 const noParams = {};
+
+const surfaceCardSx = {
+  p: { xs: 2, md: 3 },
+  borderRadius: "16px",
+  bgcolor: "background.paper",
+  minWidth: 0,
+} as const;
 
 function useOverviewQuery<T>(method: string, params: object, refresh: number) {
   const { client } = useRPC2();
@@ -55,12 +64,12 @@ function TrendChart({ data, label, loss }: {
   const unit = loss ? "%" : " ms";
   const multiDay = data.end - data.start > 86400000;
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 rounded-[12px] border border-[var(--border)] bg-[var(--md-sys-color-surface-container-low)] p-4">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <span className="size-2 rounded-full" style={{ background: color }} />{label}
       </div>
-      <div className="mb-2 mt-1 text-2xl font-semibold tabular-nums">
-        {data.average === null ? "—" : <>{data.average.toFixed(2)}<span className="ml-1 text-sm font-normal">{unit}</span></>}
+      <div className="enb-mono mb-2 mt-1 text-2xl font-semibold">
+        {data.average === null ? "—" : <>{data.average.toFixed(2)}<span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span></>}
       </div>
       {data.average === null ? (
         <div className="grid h-48 place-items-center text-sm text-muted-foreground">{t("monitoring_overview.empty")}</div>
@@ -76,7 +85,7 @@ function TrendChart({ data, label, loss }: {
               tickFormatter={(value) => `${Number(value.toFixed(2))}${loss ? "%" : ""}`} />
             <Tooltip labelFormatter={(time) => new Date(time).toLocaleString()}
               formatter={(v) => [`${Number(v).toFixed(2)}${unit}`, label]}
-              contentStyle={{ background: "var(--chart-tooltip-bg)", borderColor: "var(--border)", borderRadius: 8 }} />
+              contentStyle={{ background: "var(--chart-tooltip-bg)", borderColor: "var(--border)", borderRadius: 12 }} />
             <Area type="linear" dataKey="value" stroke={color} strokeWidth={2} fill={`url(#${id})`}
               dot={{ r: 1.5, fill: color, strokeWidth: 0 }} activeDot={{ r: 4 }} isAnimationActive={false} />
           </AreaChart>
@@ -90,10 +99,10 @@ function RouteChart({ summary }: { summary: RouteSummary }) {
   const { t } = useTranslation();
   const counts = routeDistribution(summary);
   const slices = [
-    { name: t("return_route.state.healthy"), value: counts.healthy, fill: chartSeriesColor(3) },
-    { name: t("return_route.state.switched"), value: counts.switched, fill: "var(--orange-9)" },
-    { name: t("return_route.state.probe_error"), value: counts.abnormal, fill: chartSeriesColor(7) },
-    { name: t("monitoring_overview.other"), value: counts.other, fill: "var(--gray-8)" },
+    { name: t("return_route.state.healthy"), value: counts.healthy, fill: "var(--ops-color-healthy)" },
+    { name: t("return_route.state.switched"), value: counts.switched, fill: "var(--ops-color-warning)" },
+    { name: t("return_route.state.probe_error"), value: counts.abnormal, fill: "var(--md-sys-color-error)" },
+    { name: t("monitoring_overview.other"), value: counts.other, fill: "var(--md-sys-color-outline)" },
   ];
   return (
     <>
@@ -105,7 +114,7 @@ function RouteChart({ summary }: { summary: RouteSummary }) {
                 startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false} />
             </PieChart>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <strong className="text-2xl tabular-nums">{summary.active}</strong>
+              <strong className="enb-mono text-2xl">{summary.active}</strong>
               <span className="text-xs text-muted-foreground">{t("monitoring_overview.active")}</span>
             </div>
           </div>
@@ -113,14 +122,16 @@ function RouteChart({ summary }: { summary: RouteSummary }) {
             {slices.map(({ name, fill, value }) => (
               <div key={name} className="flex items-center justify-between gap-3">
                 <dt className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{ background: fill }} />{name}</dt>
-                <dd className="font-semibold tabular-nums">{value}</dd>
+                <dd className="enb-mono font-semibold">{value}</dd>
               </div>
             ))}
           </dl>
         </div>
       ) : <p className="py-10 text-center text-sm text-muted-foreground">{t("admin_dashboard.return_route_none")}</p>}
       {summary.suspected_blocked > 0 && (
-        <p className="text-sm text-[var(--red-11)]">{t("admin_dashboard.return_route_blocked_nodes", { count: summary.suspected_blocked })}</p>
+        <p className="mt-2 rounded-[12px] bg-[var(--md-sys-color-error-container)] px-3 py-2 text-sm text-[var(--md-sys-color-on-error-container)]">
+          {t("admin_dashboard.return_route_blocked_nodes", { count: summary.suspected_blocked })}
+        </p>
       )}
     </>
   );
@@ -131,19 +142,22 @@ function RecentEvents({ events }: { events: RouteEvent[] }) {
   if (!events.length) return <p className="py-10 text-center text-sm text-muted-foreground">{t("return_route.empty.no_records")}</p>;
   return (
     <ul className="divide-y divide-[var(--border)] text-sm">
-      {events.map((event) => (
-        <li key={event.id} className="flex items-center gap-3 py-2">
-          <time className="text-xs tabular-nums text-muted-foreground" dateTime={event.occurred_at}
-            title={new Date(event.occurred_at).toLocaleString()}>{clock(Date.parse(event.occurred_at))}</time>
-          <div className="min-w-0 flex-1">
-            <div className="break-words font-medium">{event.node_name || event.client} · {event.task_name || event.target}</div>
-            {(event.from_line || event.to_line) && <div className="break-words text-xs text-muted-foreground">{event.from_line || "—"} → {event.to_line || "—"}</div>}
-          </div>
-          <span className="max-w-[36%] text-end text-xs font-medium" style={{ color: event.kind.endsWith("recovery") ? "var(--green-11)" : "var(--orange-11)" }}>
-            {t(`return_route.kind.${event.kind}`)}
-          </span>
-        </li>
-      ))}
+      {events.map((event) => {
+        const recovery = event.kind.endsWith("recovery");
+        return (
+          <li key={event.id} className="flex items-center gap-3 py-2.5">
+            <time className="enb-mono shrink-0 text-xs text-muted-foreground" dateTime={event.occurred_at}
+              title={new Date(event.occurred_at).toLocaleString()}>{clock(Date.parse(event.occurred_at))}</time>
+            <div className="min-w-0 flex-1">
+              <div className="break-words font-medium">{event.node_name || event.client} · {event.task_name || event.target}</div>
+              {(event.from_line || event.to_line) && <div className="enb-mono break-words text-xs text-muted-foreground">{event.from_line || "—"} → {event.to_line || "—"}</div>}
+            </div>
+            <span className={`km-dashboard-chip shrink-0 px-2.5 py-0.5 text-xs ${recovery ? "km-dashboard-chip--green" : "km-dashboard-chip--orange"}`}>
+              {t(`return_route.kind.${event.kind}`)}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -189,56 +203,56 @@ export default function MonitoringOverview() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <AdminPageTitle>{t("monitoring_overview.title")}</AdminPageTitle>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {metrics.data && t("monitoring_overview.updated", { time: clock(Date.parse(metrics.data.end)) })}
+          {metrics.data && <span className="enb-mono">{t("monitoring_overview.updated", { time: clock(Date.parse(metrics.data.end)) })}</span>}
           <IconButton title={t("common.refresh")} aria-label={t("common.refresh")} disabled={loading} onClick={() => setRefresh(Date.now())}>
             <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
           </IconButton>
         </div>
       </div>
-      <section className="min-w-0 space-y-4">
+      <Paper component="section" variant="outlined" sx={surfaceCardSx} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <AdminSectionTitle>{t("monitoring_overview.trends")}</AdminSectionTitle>
-          <Button component={Link} to="/admin/ping" endIcon={<ChevronRight size={16} />}>{t("ping.title")}</Button>
+          <Button component={Link} to="/admin/ping" size="small" endIcon={<ChevronRight size={16} />}>{t("ping.title")}</Button>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <TextField select size="small" label={t("common.server")} value={server} sx={{ flex: "1 1 150px", minWidth: 0 }}
-            slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
             onChange={(event) => { setServer(event.target.value); setTask(""); }}>
-            <option value="">{t("monitoring_overview.all_servers")}</option>
-            {nodeDetail.map((node) => <option key={node.uuid} value={node.uuid}>{node.name || node.uuid}</option>)}
+            <MenuItem value="">{t("monitoring_overview.all_servers")}</MenuItem>
+            {nodeDetail.map((node) => <MenuItem key={node.uuid} value={node.uuid}>{node.name || node.uuid}</MenuItem>)}
           </TextField>
           <TextField select size="small" label={t("ping.task")} value={task} sx={{ flex: "2 1 200px", minWidth: 0 }}
-            slotProps={{ select: { native: true }, inputLabel: { shrink: true } }} onChange={(event) => setTask(event.target.value)}>
-            <option value="">{t("monitoring_overview.all_tasks")}</option>
-            {tasks?.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.target}</option>)}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} onChange={(event) => setTask(event.target.value)}>
+            <MenuItem value="">{t("monitoring_overview.all_tasks")}</MenuItem>
+            {tasks?.map((item) => <MenuItem key={item.id} value={item.id}>{item.name} · {item.target}</MenuItem>)}
           </TextField>
           <ToggleButtonGroup exclusive size="small" value={hours} aria-label={t("return_route.filter.range")}
             onChange={(_, value) => { if (value) setHours(value); }}>
-            {ranges.map((value) => <ToggleButton key={value} value={value} sx={{ minWidth: 46, textTransform: "none" }}>{value === 168 ? "7d" : `${value}h`}</ToggleButton>)}
+            {ranges.map((value) => <ToggleButton key={value} value={value} className="enb-mono" sx={{ minWidth: 46, textTransform: "none" }}>{value === 168 ? "7d" : `${value}h`}</ToggleButton>)}
           </ToggleButtonGroup>
         </div>
         {trends ? (
-          <div className="grid min-w-0 gap-5 @min-[44rem]:grid-cols-2">
+          <div className="grid min-w-0 gap-4 @min-[44rem]:grid-cols-2">
             <TrendChart label={t("admin_dashboard.average_latency")} data={trends.latency} loss={false} />
             <TrendChart label={t("admin_dashboard.average_packet_loss")} data={trends.loss} loss />
           </div>
         ) : message(metrics.loading)}
-      </section>
-      <div className="grid min-w-0 gap-6 border-t border-[var(--border)] pt-4 @min-[48rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section className="min-w-0">
+      </Paper>
+      <div className="grid min-w-0 gap-5 @min-[48rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <Paper component="section" variant="outlined" sx={surfaceCardSx}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <AdminSectionTitle>{t("monitoring_overview.routes")}</AdminSectionTitle>
-            <Button component={Link} to="/admin/return-route" endIcon={<ChevronRight size={16} />}>{t("return_route.title")}</Button>
+            <Button component={Link} to="/admin/return-route" size="small" endIcon={<ChevronRight size={16} />}>{t("return_route.title")}</Button>
           </div>
           {routes.data ? <RouteChart summary={routes.data} /> : message(routes.loading)}
-        </section>
-        <section className="min-w-0">
+        </Paper>
+        <Paper component="section" variant="outlined" sx={surfaceCardSx}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <AdminSectionTitle>{t("monitoring_overview.events")}{events.data && ` · ${events.data.total}`}</AdminSectionTitle>
-            <Button component={Link} to="/admin/return-route?tab=records" endIcon={<ChevronRight size={16} />}>{t("return_route.tab.records")}</Button>
+            <AdminSectionTitle>{t("monitoring_overview.events")}{events.data && <span className="enb-mono"> · {events.data.total}</span>}</AdminSectionTitle>
+            <Button component={Link} to="/admin/return-route?tab=records" size="small" endIcon={<ChevronRight size={16} />}>{t("return_route.tab.records")}</Button>
           </div>
           {events.data ? <RecentEvents events={events.data.events ?? []} /> : message(events.loading)}
-        </section>
+        </Paper>
       </div>
     </div>
   );

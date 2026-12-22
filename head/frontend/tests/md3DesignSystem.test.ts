@@ -189,9 +189,13 @@ test("newly added feature pages follow ENB MD3 tonal surfaces, radii, monospace 
   const pageFeatureFiles = [
     "src/pages/admin/services/index.tsx",
     "src/pages/admin/services/ContainerManager.tsx",
+    "src/pages/admin/services/NginxProxyManager.tsx",
+    "src/pages/admin/services/NginxSyncManager.tsx",
+    "src/pages/admin/services/CommunityApps.tsx",
     "src/pages/admin/nodemgt/CoreManager.tsx",
     "src/pages/admin/EasyTierNetwork.tsx",
     "src/pages/admin/EasyTierAdvanced.tsx",
+    "src/pages/admin/monitoringOverview.tsx",
   ];
   for (const file of pageFeatureFiles) {
     const content = readFileSync(file, "utf8");
@@ -203,9 +207,14 @@ test("newly added feature pages follow ENB MD3 tonal surfaces, radii, monospace 
   const dialogFeatureFiles = [
     "src/pages/admin/NodePermissions.tsx",
     "src/pages/admin/NodeUpgrade.tsx",
+    "src/pages/admin/RemoveVirtualDevice.tsx",
+    "src/pages/admin/services/NginxManager.tsx",
+    "src/pages/admin/nodemgt/RuleConfigEditor.tsx",
+    "src/pages/admin/nodemgt/RuleSetLibrary.tsx",
     "src/pages/admin/nodemgt/ProtocolOptionFields.tsx",
     "src/pages/admin/nodemgt/XHTTPFields.tsx",
     "src/pages/admin/nodemgt/subPreview.tsx",
+    "src/components/admin/shell/UpdateReleaseDialog.tsx",
   ];
   for (const file of dialogFeatureFiles) {
     const content = readFileSync(file, "utf8");
@@ -216,11 +225,43 @@ test("newly added feature pages follow ENB MD3 tonal surfaces, radii, monospace 
   for (const file of [
     "src/pages/admin/services/index.tsx",
     "src/pages/admin/services/ContainerManager.tsx",
+    "src/pages/admin/services/NginxManager.tsx",
+    "src/pages/admin/services/NginxProxyManager.tsx",
+    "src/pages/admin/services/NginxSyncManager.tsx",
+    "src/pages/admin/services/CommunityApps.tsx",
+    "src/pages/admin/nodemgt/RuleConfigEditor.tsx",
+    "src/pages/admin/nodemgt/RuleSetLibrary.tsx",
+    "src/pages/admin/monitoringOverview.tsx",
+    "src/pages/admin/RemoveVirtualDevice.tsx",
     "src/pages/admin/NodePermissions.tsx",
     "src/pages/admin/NodeUpgrade.tsx",
+    "src/components/admin/shell/UpdateReleaseDialog.tsx",
   ]) {
     assert.match(readFileSync(file, "utf8"), /className="enb-mono"/, file);
   }
+});
+
+test("recent features keep MD3 frosted chrome, MUI select menus, ops colors, and explicit radii", () => {
+  for (const file of sourceFiles("src")) {
+    const content = readFileSync(file, "utf8");
+    assert.doesNotMatch(content, /borderRadius:\s*[2-9]\b/, file);
+    assert.doesNotMatch(content, /select:\s*\{\s*native:\s*true/, file);
+  }
+
+  const telegramNav = readFileSync("src/components/admin/shell/TelegramMiniNav.tsx", "utf8");
+  assert.match(telegramNav, /backdropFilter:\s*"blur\(12px\)"/);
+
+  const monitoring = readFileSync("src/pages/admin/monitoringOverview.tsx", "utf8");
+  assert.match(monitoring, /var\(--ops-color-healthy\)/);
+  assert.match(monitoring, /var\(--ops-color-warning\)/);
+  assert.match(monitoring, /var\(--md-sys-color-error\)/);
+  assert.match(monitoring, /borderRadius:\s*12/);
+
+  const ruleMgmt = readFileSync("src/pages/admin/nodemgt/RuleManagement.tsx", "utf8");
+  assert.match(ruleMgmt, /borderBottom:\s*"1px solid"/);
+
+  const subTemplates = readFileSync("src/pages/admin/nodemgt/subscriptionTemplates.tsx", "utf8");
+  assert.match(subTemplates, /<ToggleButtonGroup/);
 });
 
 test("console top-left ENB brand mark locks strict 1:1 square dimensions", () => {
