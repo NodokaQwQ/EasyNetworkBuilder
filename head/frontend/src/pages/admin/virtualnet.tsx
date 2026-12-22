@@ -220,7 +220,7 @@ export default function VirtualNetwork() {
       </TableRow>)}</TableBody>
     </Table></Paper>
     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
-    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={taskStatusLabel(job.status)} /><Typography variant="body2" color="text.secondary">{taskStageLabel(job.stage)}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}<details><summary>任务详情</summary><span className="enb-mono">{job.id} · {job.status} / {job.stage}</span></details></Stack></Paper>)}
+    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={taskStatusLabel(job.status)} /><Typography variant="body2" color="text.secondary">{taskStageLabel(job.stage)}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}<Box component="details" sx={{ fontSize: 12.5, color: "text.secondary", "& summary": { cursor: "pointer", userSelect: "none", fontWeight: 500, py: 0.25 } }}><summary>任务详情</summary><Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.5 }}>{job.id} · {job.status} / {job.stage}</Box></Box></Stack></Paper>)}
     <Dialog className="enb-virtualnet-ssh-dialog" open={!!form} onClose={() => !busy && setForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{isHeadForm ? "Head 宿主机 SSH 配置" : t("virtualnet.configure")}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={{ pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { height: 40, minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0, mt: 0.75 }, "& .MuiFormControlLabel-root": { mx: 0, alignItems: "flex-start" }, "& .MuiFormControlLabel-label": { pt: 1, overflowWrap: "anywhere" } }}>
@@ -231,11 +231,11 @@ export default function VirtualNetwork() {
             <Alert severity="info">填写 Head 所在宿主机的 SSH 地址，并独立核实主机指纹。host 网络可用 127.0.0.1；bridge 网络请使用宿主机网关或已配置的 host.docker.internal。</Alert>
             <FormControlLabel control={<Checkbox checked={headConfirmed} disabled={busy} onChange={(_, v) => setHeadConfirmed(v)} />} label="我确认这是 Head 宿主机，并授权通过 SSH 部署和维护独立 Node" />
             {!headAuthorized ? <>
-              <TextField label={t("hostctl.password")} type="password" autoComplete="current-password" value={headPassword} onChange={e => setHeadPassword(e.target.value)} />
-              <TextField label={t("hostctl.otp")} autoComplete="one-time-code" value={headOTP} onChange={e => setHeadOTP(e.target.value)} />
-              <Stack direction="row" spacing={1}><Button disabled={busy || !headConfirmed} onClick={() => void action(() => authorizeHead())}>{t("hostctl.authorize")}</Button><Button disabled={busy || !headConfirmed} onClick={() => void action(() => authorizeHead(true))}>{t("hostctl.passkey")}</Button></Stack>
+              <TextField size="small" fullWidth label={t("hostctl.password")} type="password" autoComplete="current-password" value={headPassword} onChange={e => setHeadPassword(e.target.value)} />
+              <TextField size="small" fullWidth label={t("hostctl.otp")} autoComplete="one-time-code" value={headOTP} onChange={e => setHeadOTP(e.target.value)} />
+              <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}><Button variant="contained" size="small" disabled={busy || !headConfirmed} onClick={() => void action(() => authorizeHead())}>{t("hostctl.authorize")}</Button><Button variant="outlined" size="small" disabled={busy || !headConfirmed} onClick={() => void action(() => authorizeHead(true))}>{t("hostctl.passkey")}</Button></Stack>
             </> : <Alert severity="success">已完成管理员二次认证</Alert>}
-            <TextField label="宿主机 SSH 地址" value={form.address} onChange={e => field("address", e.target.value.trim())} placeholder="127.0.0.1 / host.docker.internal" helperText="域名保存为核实后的数值地址；地址或指纹变化需重新确认并提供凭据。" />
+            <TextField size="small" fullWidth label="宿主机 SSH 地址" value={form.address} onChange={e => field("address", e.target.value.trim())} placeholder="127.0.0.1 / host.docker.internal" helperText="域名保存为核实后的数值地址；地址或指纹变化需重新确认并提供凭据。" sx={{ "& input": { fontFamily: "var(--font-mono)" } }} />
           </> : <TextField select label={t("virtualnet.addresses")} value={form.address} onChange={e => field("address", e.target.value)}>{[discovery?.peers.find(p => p.id === form.peer_id)?.ipv4, discovery?.peers.find(p => p.id === form.peer_id)?.ipv6].filter(Boolean).map(ip => <MenuItem key={ip} value={ip}>{ip}</MenuItem>)}</TextField>}
           <TextField label={t("virtualnet.port")} type="number" value={form.port} onChange={e => field("port", Number(e.target.value))} />
           <TextField label={t("virtualnet.username")} value={form.username} onChange={e => field("username", e.target.value)} autoComplete="off" />
@@ -281,9 +281,9 @@ export default function VirtualNetwork() {
     </Dialog>
     <Dialog open={!!confirm} onClose={() => !busy && setConfirm(null)}>
       <DialogTitle>{t("virtualnet.deploy")} — {confirm?.hostname}</DialogTitle>
-      <DialogContent><Stack spacing={2}>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5 }}>
         <Alert severity="info" sx={{ whiteSpace: "pre-line" }}>{t("virtualnet.deploy_notice")}</Alert>
-        <Typography sx={{ overflowWrap: "anywhere" }}>{t("virtualnet.control_url")}: {settings?.control_url}{settings?.control_ip && ` → ${settings.control_ip}`}</Typography>
+        <Typography sx={{ overflowWrap: "anywhere" }}>{t("virtualnet.control_url")}: <span className="enb-mono">{settings?.control_url}{settings?.control_ip && ` → ${settings.control_ip}`}</span></Typography>
         <Typography>{t("virtualnet.installation_detected", { directory: installationCheck?.installation.directory ? t("virtualnet.detected_yes") : t("virtualnet.detected_no"), compose: installationCheck?.installation.compose ? t("virtualnet.detected_yes") : t("virtualnet.detected_no"), running: installationCheck?.installation.running ? t("virtualnet.detected_yes") : t("virtualnet.detected_no") })}</Typography>
         {installationCheck?.requires_overwrite && <>
           <Alert severity="error">{t("virtualnet.overwrite_warning")}</Alert>

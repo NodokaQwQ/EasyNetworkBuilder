@@ -412,12 +412,12 @@ function BreakdownPanel({ overview, currency }: { overview: BillingOverview; cur
               <Typography color="text.secondary" sx={{ fontSize: 13 }}>{item.label}</Typography>
               <Typography sx={{ fontSize: 13, fontWeight: 400 }}>{formatBillingMoney(item.amount, currency)} · {item.percent || "0.00"}%</Typography>
             </Stack>
-            <Box sx={{ height: 6, borderRadius: 3, bgcolor: "action.hover", overflow: "hidden" }}>
+            <Box sx={{ height: 6, borderRadius: "9999px", bgcolor: "var(--md-sys-color-surface-container-highest)", overflow: "hidden" }}>
               <Box
                 sx={{
                   width: `${Math.min(100, Math.max(0, Number(item.percent) || 0))}%`,
                   height: "100%",
-                  borderRadius: 3,
+                  borderRadius: "9999px",
                   bgcolor: item.color,
                 }}
               />

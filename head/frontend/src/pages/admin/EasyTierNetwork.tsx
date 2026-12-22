@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import { createRandomId } from "@/utils/randomId";
@@ -159,7 +159,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
         {network?.observer_host_id === h.id && <Typography variant="caption" color="text.secondary">删除前请先切换发现来源。</Typography>}
       </Stack>
     </Stack></Paper>)}
-    {jobs.map(j => <Alert key={j.id} severity={j.status === "succeeded" ? "success" : j.status === "running" ? "info" : "warning"}>{hosts.find(h => `host:${h.id}` === j.peer_id)?.hostname || j.peer_id} · {taskStatusLabel(j.status)} · {taskStageLabel(j.stage)}{j.error && ` · ${j.error}`}<details><summary>任务详情</summary><span className="enb-mono">{j.id} · {j.status} / {j.stage}</span></details></Alert>)}
+    {jobs.map(j => <Alert key={j.id} severity={j.status === "succeeded" ? "success" : j.status === "running" ? "info" : "warning"}>{hosts.find(h => `host:${h.id}` === j.peer_id)?.hostname || j.peer_id} · {taskStatusLabel(j.status)} · {taskStageLabel(j.stage)}{j.error && ` · ${j.error}`}<Box component="details" sx={{ mt: 0.5, fontSize: 12.5, "& summary": { cursor: "pointer", userSelect: "none", fontWeight: 500 } }}><summary>任务详情</summary><Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.25 }}>{j.id} · {j.status} / {j.stage}</Box></Box></Alert>)}
 
     {network?.name && <EasyTierAdvanced network={network} hosts={hosts} onChanged={async () => { await refresh(); await onChanged(); }} />}
 

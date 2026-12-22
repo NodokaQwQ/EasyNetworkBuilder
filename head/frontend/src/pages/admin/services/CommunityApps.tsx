@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent,
+  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, IconButton, InputAdornment, LinearProgress, MenuItem,
-  Stack, Tab, Tabs, TextField, Tooltip, Typography,
+  Paper, Stack, Tab, Tabs, TextField, Tooltip, Typography,
 } from "@mui/material";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
@@ -14,6 +14,16 @@ const Layers = materialSymbol("Layers");
 const Play = materialSymbol("PlayArrow");
 const Key = materialSymbol("VpnKey");
 const Open = materialSymbol("OpenInNew");
+
+const dialogSectionCardSx = {
+  p: { xs: 1.75, sm: 2.25 },
+  borderRadius: "16px",
+  bgcolor: "background.paper",
+} as const;
+
+const monoInputSx = {
+  "& input, & textarea": { fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: 1.65 },
+};
 
 type App = {
   id: string; name: string; description: string; port: number;
@@ -68,18 +78,36 @@ export default function CommunityApps(props: Props) {
           <span><IconButton aria-label="刷新社区清单" disabled={loading} onClick={() => setAttempt(n => n + 1)}><Refresh /></IconButton></span>
         </Tooltip>
         <TextField size="small" placeholder="搜索应用或镜像" value={query} onChange={e => setQuery(e.target.value)}
-          sx={{ width: { xs: "100%", sm: 220 } }}
-          slotProps={{ htmlInput: { "aria-label": "搜索应用或镜像" }, input: { startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> } }} />
+          sx={{ width: { xs: "100%", sm: 240 } }}
+          slotProps={{ htmlInput: { "aria-label": "搜索应用或镜像" }, input: { startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment>, sx: { borderRadius: "9999px", bgcolor: "background.paper" } } }} />
       </Stack>
-      {loading && <LinearProgress />}
+      {loading && <LinearProgress sx={{ borderRadius: "9999px" }} />}
       {error && <Alert severity="error">清单加载失败：{error}</Alert>}
-      {results?.length === 0 && <Typography color="text.secondary">没有匹配的社区镜像</Typography>}
+      {results?.length === 0 && (
+        <Box sx={{ p: 3, textAlign: "center", borderRadius: "12px", bgcolor: "var(--md-sys-color-surface-container-low)", border: "1px solid", borderColor: "divider" }}>
+          <Typography variant="body2" color="text.secondary">没有匹配的社区镜像</Typography>
+        </Box>
+      )}
       <Stack divider={<Divider />}>
         {results?.map(item => (
-          <Stack key={item.id} direction="row" sx={{ alignItems: "center", gap: { xs: 1, sm: 2 }, py: 2 }}>
-            <Layers sx={{ color: "primary.main", display: { xs: "none", sm: "block" } }} />
+          <Stack key={item.id} direction="row" sx={{ alignItems: "center", gap: { xs: 1.25, sm: 2 }, py: 2 }}>
+            <Box
+              sx={{
+                width: 36,
+                height: 36,
+                borderRadius: "8px",
+                display: { xs: "none", sm: "flex" },
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                bgcolor: "var(--md-sys-color-primary-container)",
+                color: "var(--md-sys-color-on-primary-container)",
+              }}
+            >
+              <Layers sx={{ fontSize: 19 }} />
+            </Box>
             <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
-              <Typography variant="subtitle1">{item.name}</Typography>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>{item.name}</Typography>
               <Typography variant="body2" color="text.secondary">{item.description}</Typography>
               <Typography variant="caption" className="enb-mono" color="text.secondary">{item.images.join(", ")} · :{item.port}</Typography>
             </Stack>
@@ -123,34 +151,47 @@ function DeployDialog({ app, revision, onClose, host, rows, disabled, authorized
 
   return (
     <Dialog open fullWidth maxWidth="md" onClose={() => !busy && onClose()}
-      slotProps={{ paper: { sx: { m: { xs: 1.5, sm: 4 }, width: { xs: "calc(100% - 24px)", sm: "calc(100% - 64px)" }, maxHeight: "calc(100dvh - 32px)" } } }}>
-      <DialogTitle>{unsupportedVersion ? "预览" : "部署"} {app.name}</DialogTitle>
+      slotProps={{ paper: { sx: { m: { xs: 1.5, sm: 4 }, width: { xs: "calc(100% - 24px)", sm: "calc(100% - 64px)" }, maxHeight: "calc(100dvh - 32px)", borderRadius: "28px" } } }}>
+      <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+        <Layers sx={{ fontSize: 20, color: "primary.main" }} />
+        <Box component="span">{unsupportedVersion ? "预览" : "部署"} {app.name}</Box>
+        {host && <Chip size="small" color="secondary" className="enb-mono" label={host} />}
+      </DialogTitle>
       <DialogContent sx={{ overflowY: "auto", px: { xs: 2, sm: 3 } }}>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
-          <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>目标服务器：{host || "未选择"}</Typography>
-          {unsupportedVersion && <Alert severity="info">Node {unsupportedVersion} 不支持社区镜像一键部署，当前仅可预览配置。</Alert>}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "2fr 1.5fr 1fr" }, gap: 1.5 }}>
-            <TextField size="small" label="项目名" value={project} disabled={busy} onChange={e => setProject(e.target.value)}
-              error={!validName || conflict} helperText={conflict ? "项目已存在，请更换名称" : !validName ? "使用小写字母、数字、下划线或连字符，以字母或数字开头，最长 63 位" : undefined} />
-            <TextField select size="small" label="监听地址" value={bind} disabled={busy} onChange={e => setBind(e.target.value)}>
-              <MenuItem value="0.0.0.0">全部网卡</MenuItem><MenuItem value="127.0.0.1">仅本机</MenuItem>
-            </TextField>
-            <TextField size="small" label="宿主机端口" value={port} disabled={busy} onChange={e => setPort(e.target.value)}
-              error={!validPort} helperText={!validPort ? "1 至 65535" : undefined} slotProps={{ htmlInput: { inputMode: "numeric" } }} />
-          </Box>
-          <Typography color="text.secondary" variant="body2" sx={{ overflowWrap: "anywhere" }}>新建目录：<span className="enb-mono">/srv/compose-apps/{project}</span></Typography>
-          <Tabs value={file} onChange={(_, value) => setFile(value)} variant="scrollable" scrollButtons="auto">
-            {["compose.yaml", ...Object.keys(files)].map(name => (
-              <Tab key={name} value={name} label={name} sx={{ textTransform: "none", minWidth: 0, px: { xs: 1, sm: 2 }, fontSize: { xs: 13, sm: 14 } }} />
-            ))}
-          </Tabs>
-          <TextField key={file} fullWidth multiline rows={9} disabled={busy}
-            label={file === "compose.yaml" ? "Compose 预览" : file}
-            value={file === "compose.yaml" ? compose : files[file]}
-            onChange={e => setFiles({ ...files, [file]: e.target.value })}
-            error={file !== "compose.yaml" && !files[file]}
-            slotProps={{ input: { readOnly: file === "compose.yaml" }, htmlInput: { spellCheck: false, wrap: "off" } }}
-            sx={{ "& textarea": { fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre" } }} />
+          {unsupportedVersion && <Alert severity="info">Node <span className="enb-mono">{unsupportedVersion}</span> 不支持社区镜像一键部署，当前仅可预览配置。</Alert>}
+          <Paper variant="outlined" sx={dialogSectionCardSx}>
+            <Stack spacing={2}>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "2fr 1.5fr 1fr" }, gap: 1.5 }}>
+                <TextField size="small" label="项目名" value={project} disabled={busy} sx={monoInputSx} onChange={e => setProject(e.target.value)}
+                  error={!validName || conflict} helperText={conflict ? "项目已存在，请更换名称" : !validName ? "使用小写字母、数字、下划线或连字符，以字母或数字开头，最长 63 位" : undefined} />
+                <TextField select size="small" label="监听地址" value={bind} disabled={busy} onChange={e => setBind(e.target.value)}>
+                  <MenuItem value="0.0.0.0">全部网卡</MenuItem><MenuItem value="127.0.0.1">仅本机</MenuItem>
+                </TextField>
+                <TextField size="small" label="宿主机端口" value={port} disabled={busy} sx={monoInputSx} onChange={e => setPort(e.target.value)}
+                  error={!validPort} helperText={!validPort ? "1 至 65535" : undefined} slotProps={{ htmlInput: { inputMode: "numeric" } }} />
+              </Box>
+              <Typography color="text.secondary" variant="body2" sx={{ overflowWrap: "anywhere" }}>新建目录：<span className="enb-mono">/srv/compose-apps/{project}</span></Typography>
+            </Stack>
+          </Paper>
+          <Paper variant="outlined" sx={dialogSectionCardSx}>
+            <Stack spacing={1.5}>
+              <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
+                <Tabs value={file} onChange={(_, value) => setFile(value)} variant="scrollable" scrollButtons="auto">
+                  {["compose.yaml", ...Object.keys(files)].map(name => (
+                    <Tab key={name} value={name} label={name} className="enb-mono" sx={{ textTransform: "none", minWidth: 0, px: { xs: 1, sm: 2 }, fontSize: { xs: 13, sm: 13.5 } }} />
+                  ))}
+                </Tabs>
+              </Box>
+              <TextField key={file} fullWidth multiline rows={9} disabled={busy}
+                label={file === "compose.yaml" ? "Compose 预览" : file}
+                value={file === "compose.yaml" ? compose : files[file]}
+                onChange={e => setFiles({ ...files, [file]: e.target.value })}
+                error={file !== "compose.yaml" && !files[file]}
+                slotProps={{ input: { readOnly: file === "compose.yaml" }, htmlInput: { spellCheck: false, wrap: "off" } }}
+                sx={{ "& textarea": { fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre" } }} />
+            </Stack>
+          </Paper>
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>

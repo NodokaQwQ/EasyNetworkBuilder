@@ -1,3 +1,4 @@
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -11,6 +12,8 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
 import Link from "@mui/material/Link";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -34,6 +37,19 @@ import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 
 const ArrowForward = materialSymbol("ArrowForward");
 const OpenInNew = materialSymbol("OpenInNew");
+const Refresh = materialSymbol("Refresh");
+
+const detailsSx = {
+  mt: 1,
+  fontSize: 12.5,
+  color: "text.secondary",
+  "& summary": {
+    cursor: "pointer",
+    userSelect: "none",
+    fontWeight: 500,
+    py: 0.25,
+  },
+} as const;
 
 const ALERT_TONES: Record<string, { light: string; dark: string }> = {
   note: { light: "#5845FF", dark: "#ACA3FF" },
@@ -171,7 +187,9 @@ const markdownComponents: Components = {
         overflowX: "auto",
         p: 1.5,
         borderRadius: "12px",
-        bgcolor: "var(--md-sys-color-surface-container-high)",
+        border: "1px solid",
+        borderColor: "divider",
+        bgcolor: "var(--md-sys-color-surface-container-low)",
         fontFamily: "var(--font-mono)",
         fontSize: 13,
         lineHeight: 1.55,
@@ -187,9 +205,9 @@ const markdownComponents: Components = {
       sx={{
         px: 0.6,
         borderRadius: "4px",
-        fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
+        fontFamily: "var(--font-mono)",
         fontSize: "0.85em",
-        bgcolor: "var(--md-sys-color-surface-container-high)",
+        bgcolor: "var(--md-sys-color-surface-container-low)",
       }}
     >
       {children}
@@ -293,51 +311,118 @@ export default function UpdateReleaseDialog({
           py: 2.5,
         }}
       >
-        <Stack direction="row" spacing={1} sx={{ mb: 2.5, alignItems: "center", flexWrap: "wrap" }}>
+        <Stack direction="row" spacing={1} sx={{ mb: 2, alignItems: "center", flexWrap: "wrap" }}>
           <Chip
             size="small"
             variant="outlined"
+            className="enb-mono"
             label={formatVersion(currentVersion, versionInfo?.hash) || "—"}
-            sx={{ fontFamily: "var(--font-mono)" }}
           />
           <ArrowForward sx={{ fontSize: 16, color: "text.disabled" }} />
           {releasesSince.length > 1 ? (
-            <TextField select size="small" label="目标版本" value={target.tag_name}
-              slotProps={{ select: { native: true } }} disabled={updatePhase !== "idle"}
-              onChange={(event) => { setSelection(event.target.value); setConfirmation(""); }}>
+            <TextField
+              select
+              size="small"
+              label="目标版本"
+              value={target.tag_name}
+              disabled={updatePhase !== "idle"}
+              sx={{ minWidth: 196, "& .MuiSelect-select": { fontFamily: "var(--font-mono)", fontSize: 13 } }}
+              onChange={(event) => { setSelection(event.target.value); setConfirmation(""); }}
+            >
               {releasesSince.map((release) => (
-                <option key={release.tag_name} value={release.tag_name}>{formatReleaseVersion(release)}</option>
+                <MenuItem key={release.tag_name} value={release.tag_name} className="enb-mono">
+                  {formatReleaseVersion(release)}
+                </MenuItem>
               ))}
             </TextField>
           ) : <Chip
             size="small"
+            className="enb-mono"
             label={formatReleaseVersion(target) || "—"}
             sx={{
               fontWeight: 700,
-              fontFamily: "var(--font-mono)",
               color: "var(--md-sys-color-on-secondary-container)",
               bgcolor: "var(--md-sys-color-secondary-container)",
               "& .MuiChip-label": { px: 1.25 },
             }}
           />}
         </Stack>
-        <Typography variant="body2" color="warning.main" sx={{ mb: 2 }}>
+        <Alert severity="warning" sx={{ mb: 2 }}>
           请在维护窗口升级 Head。Head 将短暂中断；回滚会恢复旧版本和停机快照，升级期间产生的数据可能丢失。
-        </Typography>
-        <Button onClick={onCheck} disabled={updatePhase !== "idle"}>立即检查更新</Button>
-        {releaseCheck?.checkedAt && <Typography variant="caption">上次检查：{new Date(releaseCheck.checkedAt).toLocaleString()}</Typography>}
-        {releaseCheck?.error && <Typography color="error">检查更新失败：{releaseCheck.error}。点击「立即检查更新」重试。</Typography>}
-        {target?.image && versionInfo?.deployment === "docker" ? <Typography variant="caption" sx={{ overflowWrap: "anywhere" }}>{target.image}</Typography> : null}
-        {selfUpdate?.last_result ? <Box sx={{ mt: 1 }}>
-          <Typography variant="body2">更新任务：{taskStatusLabel(selfUpdate.last_result.status)} · {taskStageLabel(selfUpdate.last_result.stage || "")} · {selfUpdate.last_result.target_version}</Typography>
-          <details><summary>任务详情</summary>{selfUpdate.last_result.status} / {selfUpdate.last_result.stage}{selfUpdate.last_result.message && ` — ${selfUpdate.last_result.message}`}</details>
-        </Box> : null}
-        {!selfUpdate?.supported ? <Box sx={{ mt: 1 }}>
-          <Typography variant="body2">{selfUpdate?.reason === "unsupported_database_layout" ? "当前数据布局需手动更新，请先备份完整数据目录。" : selfUpdate?.reason === "enb_host_updater_not_configured" ? "请检查 Head 更新器服务及 Socket 连接。" : "面板更新暂不可用，请查看更新说明。"}</Typography>
-          <Link href={selfUpdate && selfUpdate.deployment !== "docker" ? "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/native/README.md" : "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/updater/README.md"} target="_blank" rel="noreferrer">更新说明</Link>
-          {selfUpdate?.reason && <details><summary>诊断详情</summary>{selfUpdate.reason}</details>}
-        </Box> : null}
-        {!releaseCheck?.error && releaseCheck?.checkedAt && !target ? <Typography variant="body2" sx={{ mt: 1 }}>当前没有已发布的兼容 ENB 更新。</Typography> : null}
+        </Alert>
+        <Stack direction="row" spacing={1.25} sx={{ mb: 2, alignItems: "center", flexWrap: "wrap" }}>
+          <Button variant="outlined" size="small" startIcon={<Refresh sx={{ fontSize: 16 }} />} onClick={onCheck} disabled={updatePhase !== "idle"}>
+            立即检查更新
+          </Button>
+          {releaseCheck?.checkedAt && (
+            <Typography variant="caption" color="text.secondary">
+              上次检查：<span className="enb-mono">{new Date(releaseCheck.checkedAt).toLocaleString()}</span>
+            </Typography>
+          )}
+        </Stack>
+        {releaseCheck?.error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            检查更新失败：{releaseCheck.error}。点击「立即检查更新」重试。
+          </Alert>
+        )}
+        {target?.image && versionInfo?.deployment === "docker" ? (
+          <Box sx={{ mb: 2, p: 1.5, borderRadius: "12px", bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
+            <Typography variant="caption" className="enb-mono" color="text.secondary" sx={{ overflowWrap: "anywhere", display: "block" }}>
+              {target.image}
+            </Typography>
+          </Box>
+        ) : null}
+        {selfUpdate?.last_result ? (
+          <Paper variant="outlined" sx={{ mb: 2, p: 1.75, borderRadius: "12px", bgcolor: "background.paper" }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>更新任务</Typography>
+              <Chip
+                size="small"
+                color={selfUpdate.last_result.status === "succeeded" ? "success" : selfUpdate.last_result.status === "running" ? "primary" : "warning"}
+                label={taskStatusLabel(selfUpdate.last_result.status)}
+              />
+              <Typography variant="body2" color="text.secondary">{taskStageLabel(selfUpdate.last_result.stage || "")}</Typography>
+              {selfUpdate.last_result.target_version && (
+                <Chip size="small" variant="outlined" className="enb-mono" label={selfUpdate.last_result.target_version} />
+              )}
+            </Stack>
+            <Box component="details" sx={detailsSx}>
+              <summary>任务详情</summary>
+              <Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.5, overflowWrap: "anywhere" }}>
+                {selfUpdate.last_result.status} / {selfUpdate.last_result.stage}{selfUpdate.last_result.message && ` — ${selfUpdate.last_result.message}`}
+              </Box>
+            </Box>
+          </Paper>
+        ) : null}
+        {!selfUpdate?.supported ? (
+          <Paper variant="outlined" sx={{ mb: 2, p: 1.75, borderRadius: "12px", bgcolor: "background.paper" }}>
+            <Stack spacing={1}>
+              <Typography variant="body2" color="text.secondary">
+                {selfUpdate?.reason === "unsupported_database_layout" ? "当前数据布局需手动更新，请先备份完整数据目录。" : selfUpdate?.reason === "enb_host_updater_not_configured" ? "请检查 Head 更新器服务及 Socket 连接。" : "面板更新暂不可用，请查看更新说明。"}
+              </Typography>
+              <Link
+                href={selfUpdate && selfUpdate.deployment !== "docker" ? "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/native/README.md" : "https://github.com/NodokaQwQ/EasyNetworkBuilder/blob/master/deploy/updater/README.md"}
+                target="_blank"
+                rel="noopener noreferrer"
+                underline="hover"
+                sx={{ alignSelf: "flex-start", fontSize: 13.5, fontWeight: 600 }}
+              >
+                更新说明
+              </Link>
+              {selfUpdate?.reason && (
+                <Box component="details" sx={{ ...detailsSx, mt: 0 }}>
+                  <summary>诊断详情</summary>
+                  <Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.5, overflowWrap: "anywhere" }}>
+                    {selfUpdate.reason}
+                  </Box>
+                </Box>
+              )}
+            </Stack>
+          </Paper>
+        ) : null}
+        {!releaseCheck?.error && releaseCheck?.checkedAt && !target ? (
+          <Alert severity="info" sx={{ mb: 2 }}>当前没有已发布的兼容 ENB 更新。</Alert>
+        ) : null}
         {target && (
           <Box data-testid="admin-update-release">
             <Stack
@@ -345,11 +430,11 @@ export default function UpdateReleaseDialog({
               spacing={2}
               sx={{ alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap" }}
             >
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              <Typography variant="subtitle1" className="enb-mono" sx={{ fontWeight: 700 }}>
                 {formatReleaseVersion(target)}
               </Typography>
               {target.published_at ? (
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" className="enb-mono" color="text.secondary">
                   {new Date(target.published_at).toLocaleString()}
                 </Typography>
               ) : null}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import { createRandomId } from "@/utils/randomId";
@@ -38,15 +38,17 @@ export default function RemoveVirtualDevice({ device, disabled, onRemoved }: {
     <Button size="small" color="error" startIcon={<DeleteIcon />} disabled={disabled || busy} onClick={() => { setTarget(device); setError(""); }}>{label}</Button>
     <Dialog open={!!target} onClose={() => !busy && setTarget(undefined)} maxWidth="sm" fullWidth>
       <DialogTitle>{label}</DialogTitle>
-      <DialogContent><Stack spacing={2}>
-        <Typography className="enb-mono" sx={{ overflowWrap: "anywhere" }}>{target?.address} · {target?.peer_id}{target?.node_uuid && <><br />Node: {target.node_uuid}</>}</Typography>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5 }}>
+        <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
+          <Typography variant="body2" className="enb-mono" sx={{ overflowWrap: "anywhere" }}>{target?.address} · {target?.peer_id}{target?.node_uuid && <><br />Node: {target.node_uuid}</>}</Typography>
+        </Box>
         <Alert severity="warning">{t(target?.host_id ? "virtualnet.unlink_notice" : target?.peer_id.startsWith("host:") ? "virtualnet.remove_host_notice" : "virtualnet.remove_device_notice")}</Alert>
-        <Typography variant="body2">{t("virtualnet.remove_local_only")}</Typography>
+        <Typography variant="body2" color="text.secondary">{t("virtualnet.remove_local_only")}</Typography>
         {error && <Alert severity="error">{error}</Alert>}
       </Stack></DialogContent>
       <DialogActions>
         <Button disabled={busy} onClick={() => setTarget(undefined)}>{t("virtualnet.cancel")}</Button>
-        <Button color="error" variant="contained" disabled={disabled || busy} onClick={() => void remove()}>{label}</Button>
+        <Button color="error" variant="contained" disabled={disabled || busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <DeleteIcon />} onClick={() => void remove()}>{label}</Button>
       </DialogActions>
     </Dialog>
   </>;
