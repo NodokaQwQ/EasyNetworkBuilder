@@ -58,7 +58,7 @@ func EnsureDeploymentImage(ctx context.Context, target Profile, donors []Profile
 	if err := release.Validate("node"); err != nil {
 		return "", err
 	}
-	prepare := func(p Profile) error {
+	prepareImage := func(p Profile, image string) error {
 		attempt, cancel := context.WithTimeout(ctx, 35*time.Second)
 		defer cancel()
 		c, _, err := connect(attempt, p, false)
@@ -66,20 +66,31 @@ func EnsureDeploymentImage(ctx context.Context, target Profile, donors []Profile
 			return err
 		}
 		defer c.Close()
-		return run(attempt, c, p, imageReadyScript(release.Image), "")
+		return run(attempt, c, p, imageReadyScript(image), "")
 	}
-	if prepare(target) == nil {
+	prepareTarget := func() error {
+		if err := prepareImage(target, release.Image); err != nil {
+			return err
+		}
+		if release.SidecarImage != "" {
+			return prepareImage(target, release.SidecarImage)
+		}
+		return nil
+	}
+	if prepareTarget() == nil {
 		return release.Image, nil
 	}
 	for _, donor := range donors {
 		if ctx.Err() != nil {
 			break
 		}
-		if prepare(donor) != nil {
+		if prepareImage(donor, release.Image) != nil {
 			continue
 		}
 		if image, err := transferDeploymentImage(ctx, donor, target, release); err == nil {
-			return image, nil
+			if release.SidecarImage == "" || prepareImage(target, release.SidecarImage) == nil {
+				return image, nil
+			}
 		}
 	}
 	return "", errors.New("Node image unavailable: direct pull and all authorized relay peers failed; previous deployment unchanged")
