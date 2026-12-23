@@ -43,13 +43,13 @@ func TestRelocationSourcesDoNotEnumerateOrPatchLaunch(t *testing.T) {
 
 func TestPathsReferToSameExecutable(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		if !pathsReferToSameExecutable(`C:\Program Files\Lite\Lite-agent.exe`, `c:\program files\lite\lite-agent.exe`) {
+		if !pathsReferToSameExecutable(`C:\Program Files\ENB\node.exe`, `c:\program files\lite\enb-node.exe`) {
 			t.Fatal("windows paths should match case-insensitively")
 		}
 		return
 	}
 	dir := t.TempDir()
-	exe := filepath.Join(dir, "Lite-agent")
+	exe := filepath.Join(dir, "node")
 	if err := os.WriteFile(exe, []byte("bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}

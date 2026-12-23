@@ -45,21 +45,9 @@ var v2BasePullCapabilities = []string{"exec", "ping", "route", "message", "event
 func currentV2PullCapabilities() ([]string, map[string]int) {
 	caps := append([]string(nil), v2BasePullCapabilities...)
 	versions := map[string]int{}
-	if pkg_flags.PermissionAllowed("containers") {
-		caps = append(caps, "host-containers")
-		versions["host-containers"] = 2
-	}
-	if pkg_flags.PermissionAllowed("mcp") {
+	if pkg_flags.RemoteControlEnabled() {
 		caps = append(caps, v2.CapabilityMCPFull)
 		versions[v2.CapabilityMCPFull] = v2.MCPFullVersion
-	}
-	if pkg_flags.PermissionAllowed("firewall") {
-		caps = append(caps, v2.CapabilityFirewall)
-		versions[v2.CapabilityFirewall] = v2.FirewallVersion
-	}
-	if pkg_flags.PermissionAllowed("protection") {
-		caps = append(caps, v2.CapabilityServiceProtection)
-		versions[v2.CapabilityServiceProtection] = v2.ServiceProtectionVersion
 	}
 	return caps, versions
 }
@@ -90,7 +78,6 @@ func (s *agentWebSocketSession) drop(reason string) {
 		log.Println(reason)
 	}
 	if s.conn != nil {
-		clearLiveWebSocket(s.conn)
 		s.conn.Close()
 		s.conn = nil
 	}
@@ -99,7 +86,6 @@ func (s *agentWebSocketSession) drop(reason string) {
 
 func (s *agentWebSocketSession) attach(conn *ws.SafeConn) {
 	s.conn = conn
-	setLiveWebSocket(conn)
 	done := make(chan struct{})
 	s.readDone = done
 	go handleWebSocketMessages(conn, done)
@@ -441,8 +427,6 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 		return true
 	}
 	switch method {
-	case v2.MethodAgentContainers, v2.MethodAgentContainersCancel:
-		return processContainersEvent(method, params)
 	case v2.MethodAgentExec:
 		var p struct {
 			TaskID  string `json:"task_id"`
@@ -544,7 +528,7 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 	case v2.MethodAgentRemote:
 		var p v2.RemoteRequestParams
 		if err := v2.BindParams(params, &p); err == nil && p.RequestID != "" && p.Ticket != "" {
-			go establishRemoteConnectionForSource(flags.Token, p.RequestID, p.Ticket, flags.Endpoint, p.Source)
+			go establishRemoteConnection(flags.Token, p.RequestID, p.Ticket, flags.Endpoint)
 			return true
 		} else {
 			log.Printf("bad v2 remote params: %v", err)
@@ -557,17 +541,6 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 			return false
 		}
 		return processRuntimeConfig(p, eventID)
-	case v2.MethodNodemgtControl:
-		if nodemgtrt := nodemgtRuntimeHandle(); nodemgtrt != nil {
-			return nodemgtrt(params, eventID)
-		}
-		forgetV2Event(eventID)
-		log.Printf("nodemgt.control received before runtime start")
-		return false
-	case v2.MethodAgentFirewallSnapshot, v2.MethodAgentFirewallApply, v2.MethodAgentFirewallAdopt, v2.MethodAgentFirewallInstall:
-		return processFirewallEvent(conn, method, params)
-	case v2.MethodAgentProtectionPrecheck, v2.MethodAgentProtectionUpgrade, v2.MethodAgentProtectionApplyConfig, v2.MethodAgentProtectionBan, v2.MethodAgentProtectionUnban, v2.MethodAgentProtectionGroupSnapshot, v2.MethodAgentProtectionPreview:
-		return processProtectionEvent(conn, method, params)
 	case v2.MethodAgentMessage, v2.MethodAgentEvent:
 		log.Printf("received v2 %s: %+v", method, params)
 		return true
@@ -578,10 +551,6 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 }
 
 func establishRemoteConnection(token, id, ticket, endpoint string) {
-	establishRemoteConnectionForSource(token, id, ticket, endpoint, "")
-}
-
-func establishRemoteConnectionForSource(token, id, ticket, endpoint, source string) {
 	endpoint = strings.TrimSuffix(endpoint, "/") + "/api/clients/remote"
 	endpoint = "ws" + strings.TrimPrefix(endpoint, "http")
 	if convertedEndpoint, err := utils.ConvertIDNToASCII(endpoint); err == nil {
@@ -596,7 +565,7 @@ func establishRemoteConnectionForSource(token, id, ticket, endpoint, source stri
 		return
 	}
 	conn.SetReadLimit(remoteWebSocketReadLimit)
-	terminal.StartRemoteSessionForSource(conn, source == "mcp")
+	terminal.StartRemoteSession(conn)
 	_ = conn.Close()
 }
 

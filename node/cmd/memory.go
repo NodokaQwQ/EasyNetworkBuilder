@@ -35,8 +35,6 @@ var (
 	envMemoryLimit    bool
 	autoMemoryLimited bool
 	autoMemoryLimit   int64
-	proxyMemoryLimit  int64
-	proxyMemoryLifted bool
 )
 
 func configureRuntimeMemory() {
@@ -51,8 +49,6 @@ func configureRuntimeMemory() {
 	envMemoryLimit = os.Getenv("GOMEMLIMIT") != ""
 	autoMemoryLimited = false
 	autoMemoryLimit = 0
-	proxyMemoryLimit = 0
-	proxyMemoryLifted = false
 	if !envMemoryLimit {
 		total, limited := memoryBudget()
 		kind := "host"
@@ -64,7 +60,6 @@ func configureRuntimeMemory() {
 			debug.SetMemoryLimit(limit)
 			autoMemoryLimited = true
 			autoMemoryLimit = limit
-			proxyMemoryLimit = pickProxyMemoryLimit(total, cpus, limited)
 			log.Printf("runtime memory limit %dMiB (%s %dMiB, %d cpu)", limit>>20, kind, total>>20, cpus)
 		} else {
 			log.Printf("runtime memory limit skipped (%s %dMiB, %d cpu; GOGC and periodic release only)", kind, total>>20, cpus)
@@ -77,58 +72,8 @@ func configureRuntimeMemory() {
 	startMemoryRelease(memoryReleaseInterval())
 }
 
-// setProxyMemoryMode lifts the auto GOMEMLIMIT while node inbounds are live.
-// A 128MiB cap on a 512MiB box is right for monitoring-only; linked xray
-// sessions need more than that and will GC-thrash if the cap stays.
-func setProxyMemoryMode(live bool) {
-	memoryMu.Lock()
-	defer memoryMu.Unlock()
-	if envMemoryLimit || !autoMemoryLimited {
-		return
-	}
-	if live {
-		if proxyMemoryLifted {
-			return
-		}
-		limit := proxyMemoryLimit
-		if limit <= 0 {
-			limit = autoMemoryLimit
-		}
-		debug.SetMemoryLimit(limit)
-		proxyMemoryLifted = true
-		log.Printf("runtime memory limit %dMiB (live node inbounds)", limit>>20)
-		return
-	}
-	if !proxyMemoryLifted {
-		return
-	}
-	debug.SetMemoryLimit(autoMemoryLimit)
-	proxyMemoryLifted = false
-	log.Printf("runtime memory limit restored %dMiB (no live node inbounds)", autoMemoryLimit>>20)
-}
-
 func shouldSetAutoMemoryLimit(total int64) bool {
 	return total > 0 && total <= autoMemoryLimitMax
-}
-
-func pickProxyMemoryLimit(total int64, cpus int, limited bool) int64 {
-	monitor := pickAgentMemoryLimit(total, cpus, limited)
-	if total <= 0 {
-		return monitor
-	}
-	reserve := int64(hostReserveDefault)
-	if total <= 256<<20 {
-		reserve = hostReserveSmall
-	}
-	lifted := total - reserve
-	if lifted < monitor {
-		lifted = monitor
-	}
-	capAt := total * 9 / 10
-	if capAt > 0 && lifted > capAt {
-		lifted = capAt
-	}
-	return lifted
 }
 
 func pickAgentMemoryLimit(total int64, cpus int, limited bool) int64 {

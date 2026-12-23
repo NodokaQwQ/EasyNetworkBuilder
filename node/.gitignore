@@ -1,6 +1,4 @@
 __debug*
-/node
-/node.exe
 agent.json
 .vscode/
 lite-agent.exe
@@ -19,6 +17,3 @@ config.json
 
 # Cursor editor rules stay on this machine.
 .cursor/
-
-__pycache__/
-*.pyc

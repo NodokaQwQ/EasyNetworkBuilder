@@ -10,7 +10,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 [文档站](https://enb.oproxy.world) · [项目特点](#项目特点) · [快速开始](#快速开始) · [功能概览](#功能概览) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [界面预览](#界面预览) · [开发](#开发) · [上游与许可证](#上游与许可证)
 
-**分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Head 前端 MIT](head/frontend/LICENSE) · [Node GPLv3](node/LICENSE) · [ENB 自有文档/工具 MITNC-1.0](LICENSES/MITNC.txt)**。完整范围见 [LICENSE](LICENSE)。
+**分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Head 前端 MIT](head/frontend/LICENSE) · [Node MIT baseline](node/LICENSE) · [ENB 自有文档/工具 MITNC-1.0](LICENSES/MITNC.txt)**。历史 Lite-based Node 版本保持原许可证。完整范围见 [LICENSE](LICENSE)。
 
 > [!IMPORTANT]
 > 当前稳定版：**Head 0.2.24 · Node 0.2.21**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
@@ -322,7 +322,7 @@ npm run build
 | 组件 | 目录 | 许可 |
 | --- | --- | --- |
 | Head 后端 | `head/backend/` | [MIT](head/backend/LICENSE) |
-| Node / Agent（含内嵌内核集成） | `node/` | [GPLv3](node/LICENSE) |
+| Node / Agent（MIT baseline） | `node/` | [MIT](node/LICENSE) |
 | Head 管理前端 | `head/frontend/` | [MIT](head/frontend/LICENSE) |
 | ENB 自有主题、文档和工具 | `enb-theme/`、`docs/`、`scripts/`、`deploy/` | [MITNC-1.0](LICENSES/MITNC.txt)，第三方内容除外 |
 
