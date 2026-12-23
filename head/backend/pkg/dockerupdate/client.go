@@ -52,6 +52,15 @@ func Call(ctx context.Context, method, path string, body any, result any) error 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		data, readErr := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
+		if readErr == nil {
+			var response struct {
+				Error string `json:"error"`
+			}
+			if json.Unmarshal(data, &response) == nil && response.Error != "" {
+				return errors.New(response.Error)
+			}
+		}
 		return errors.New("ENB updater rejected request; check approved release, active task and host recovery status")
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
