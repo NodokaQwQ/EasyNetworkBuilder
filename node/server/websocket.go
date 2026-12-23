@@ -577,16 +577,26 @@ func processSidecarEvent(conn *ws.SafeConn, method string, params interface{}, e
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	response, err := sidecar.Call(ctx, flags.SidecarSocket, eventID, method, params)
+	var asyncErr error
+	response, err := sidecar.CallWithHandler(ctx, flags.SidecarSocket, eventID, method, params, func(message sidecar.AsyncMessage) {
+		if asyncErr == nil {
+			asyncErr = forwardSidecarMessage(conn, message)
+		}
+	})
 	if err != nil {
 		log.Printf("sidecar %s: %v", method, err)
+		forgetV2Event(eventID)
+		return false
+	}
+	if asyncErr != nil {
+		log.Printf("sidecar async message %s: %v", method, asyncErr)
 		forgetV2Event(eventID)
 		return false
 	}
 	if response.Method == "" {
 		response.Method = method + "Result"
 	}
-	payload := v2.Request{JSONRPC: v2.Version, ID: eventID, Method: response.Method, Params: json.RawMessage(response.Params)}
+	payload := sidecarResponsePayload(eventID, response.Method, response.Params)
 	if conn != nil {
 		if err := conn.WriteJSON(payload); err != nil {
 			log.Printf("sidecar result %s: %v", method, err)
@@ -599,6 +609,22 @@ func processSidecarEvent(conn *ws.SafeConn, method string, params interface{}, e
 		return false
 	}
 	return true
+}
+
+func forwardSidecarMessage(conn *ws.SafeConn, message sidecar.AsyncMessage) error {
+	payload := sidecarResponsePayload(message.ID, message.Method, message.Params)
+	if conn != nil {
+		return conn.WriteJSON(payload)
+	}
+	return postV2RPC(payload)
+}
+
+func sidecarResponsePayload(id, method string, params json.RawMessage) v2.Request {
+	var payloadID interface{}
+	if id != "" {
+		payloadID = id
+	}
+	return v2.Request{JSONRPC: v2.Version, ID: payloadID, Method: method, Params: params}
 }
 
 func establishRemoteConnection(token, id, ticket, endpoint string) {
