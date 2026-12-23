@@ -3,8 +3,23 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.0",
+      "hash": "d09cbfd",
+      "image": "docker.io/nodokaqwq/enb@sha256:73a2d09556899634b434894e330f2d515304876e60e56909abc42cb30ac55e87",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.3.1",
+        "0.3.0",
+        "0.2.24"
+      ],
+      "published_at": "2026-12-23T19:05:00Z",
+      "notes": "# ENB Head 0.4.0 · standalone GPL Node\n\nHead 不再携带 Node 或 sidecar 源码。受管 Node 安装和升级默认读取独立仓库 `EasyNetworkBuilder-Node` 的 Node catalog，使用完整 GPLv3 Node 镜像；Head 与 Node 通过既有 v2 HTTP/WebSocket 协议通信。\n\n- Head 镜像：`docker.io/nodokaqwq/enb:head-v0.4.0`。\n- OCI digest：`sha256:73a2d09556899634b434894e330f2d515304876e60e56909abc42cb30ac55e87`。\n- Node 仓库：[EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node)。\n- ENB 自有集成、文档和部署材料按 MITNC 边界维护；上游 Head MIT 文件及 Node GPLv3 文件保留原许可证。\n"
+    },
+    {
       "version": "0.3.1",
-      "hash": "24b9ea98f8ae895d163ab6fb68ad6bf7ccf79a6c",
+      "hash": "24b9ea9",
       "image": "docker.io/nodokaqwq/enb@sha256:a814755ec39da135836beafe0aa899079f44367b5d8aaa1ca6b3d500bcf0a290",
       "platform": "linux/amd64",
       "channel": "stable",
