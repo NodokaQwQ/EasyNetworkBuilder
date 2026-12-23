@@ -9,29 +9,26 @@ import (
 )
 
 func TestLooksLikeExistingInstallDetectsManagedLayouts(t *testing.T) {
-	if !looksLikeExistingInstall("linux", "/opt/lite-plus-agent/Lite-Plus-agent", "", "", func(string) error { return os.ErrNotExist }) {
-		t.Fatal("plus linux layout should look like an existing install")
-	}
-	if !looksLikeExistingInstall("linux", "/opt/lite-agent/Lite-agent", "", "", func(string) error { return os.ErrNotExist }) {
-		t.Fatal("lite linux layout should look like an existing install")
+	if !looksLikeExistingInstall("linux", "/opt/enb-node/node", "", "", func(string) error { return os.ErrNotExist }) {
+		t.Fatal("modern linux layout should look like an existing install")
 	}
 	if !looksLikeExistingInstall("linux", "/opt/komari/agent", "", "", func(string) error { return os.ErrNotExist }) {
 		t.Fatal("legacy linux layout should look like an existing install")
 	}
-	if looksLikeExistingInstall("linux", "/tmp/custom/Lite-Plus-agent", "", "", func(string) error { return os.ErrNotExist }) {
+	if looksLikeExistingInstall("linux", "/tmp/custom/node", "", "", func(string) error { return os.ErrNotExist }) {
 		t.Fatal("custom path without sidecars should look like a new install")
 	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "node.json"), []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !looksLikeExistingInstall("linux", filepath.Join(dir, "Lite-Plus-agent"), "", "", statPath) {
+	if !looksLikeExistingInstall("linux", filepath.Join(dir, "node"), "", "", statPath) {
 		t.Fatal("sidecar node.json should look like an existing install")
 	}
-	if !looksLikePriorHostInstall("linux", filepath.Join(dir, "Lite-Plus-agent"), "", "", statPath) {
+	if !looksLikePriorHostInstall("linux", filepath.Join(dir, "node"), "", "", statPath) {
 		t.Fatal("sidecar node.json should count as a host upgrade")
 	}
-	if !looksLikeExistingInstall("linux", "/tmp/x/Lite-Plus-agent", "", "", func(path string) error {
+	if !looksLikeExistingInstall("linux", "/tmp/x/node", "", "", func(path string) error {
 		if path == "/.komari-agent-container" {
 			return nil
 		}
@@ -39,105 +36,70 @@ func TestLooksLikeExistingInstallDetectsManagedLayouts(t *testing.T) {
 	}) {
 		t.Fatal("container marker should look like an existing install")
 	}
-	if looksLikePriorHostInstall("linux", "/opt/lite-plus-agent/Lite-Plus-agent", "", "", func(path string) error {
-		if path == "/.lite-plus-agent-container" || path == "/.lite-agent-container" || path == "/.komari-agent-container" {
+	if looksLikePriorHostInstall("linux", "/opt/enb-node/node", "", "", func(path string) error {
+		if path == "/.enb-node-container" || path == "/.komari-agent-container" {
 			return nil
 		}
 		return os.ErrNotExist
 	}) {
 		t.Fatal("container marker must not count as a host upgrade")
 	}
-	if looksLikePriorHostInstall("linux", "/opt/lite-plus-agent/Lite-Plus-agent", "", "", func(string) error { return os.ErrNotExist }) {
-		t.Fatal("empty plus linux layout must not count as a host upgrade")
+	if looksLikePriorHostInstall("linux", "/opt/enb-node/node", "", "", func(string) error { return os.ErrNotExist }) {
+		t.Fatal("empty modern linux layout must not count as a host upgrade")
 	}
 	if !looksLikePriorHostInstall("linux", "/opt/komari/agent", "", "", func(string) error { return os.ErrNotExist }) {
 		t.Fatal("legacy linux layout should count as a host upgrade")
 	}
-	if !looksLikePriorHostInstall("linux", "/opt/lite-agent/Lite-agent", "", "", func(string) error { return os.ErrNotExist }) {
-		t.Fatal("lite linux layout should count as a host upgrade")
-	}
-	if !looksLikePriorHostInstall("linux", "/opt/lite-plus-agent/Lite-Plus-agent", "", "", func(path string) error {
+	if !looksLikePriorHostInstall("linux", "/opt/enb-node/node", "", "", func(path string) error {
 		if filepath.Base(path) == "auto-discovery.json" {
 			return nil
 		}
 		return os.ErrNotExist
 	}) {
-		t.Fatal("plus layout with auto-discovery.json should count as a host upgrade")
+		t.Fatal("modern layout with auto-discovery.json should count as a host upgrade")
 	}
 }
 
-func TestDetectPlanUsesPlusAgentProcessName(t *testing.T) {
+func TestDetectPlanUsesLiteAgentProcessName(t *testing.T) {
 	plan, ok := detectPlan("linux", "/opt/komari/agent", "", "")
 	if !ok {
-		t.Fatal("default linux komari layout should relocate")
+		t.Fatal("default linux layout should relocate")
 	}
-	if plan.To.BinaryName != "Lite-Plus-agent" {
-		t.Fatalf("linux process name = %q, want Lite-Plus-agent", plan.To.BinaryName)
+	if plan.To.BinaryName != "node" {
+		t.Fatalf("linux process name = %q, want node", plan.To.BinaryName)
 	}
-	if plan.To.Dir != "/opt/lite-plus-agent" || plan.To.Service != "lite-plus-agent" {
+	if plan.To.Dir != "/opt/enb-node" || plan.To.Service != "enb-node" {
 		t.Fatalf("linux destination = %+v", plan.To)
-	}
-
-	plan, ok = detectPlan("linux", "/opt/lite-agent/Lite-agent", "", "")
-	if !ok {
-		t.Fatal("default linux lite layout should relocate to plus")
-	}
-	if plan.From.Service != "lite-agent" || plan.To.Service != "lite-plus-agent" {
-		t.Fatalf("lite to plus = from %+v to %+v", plan.From, plan.To)
 	}
 
 	plan, ok = detectPlan("darwin", "/usr/local/komari/agent", "/Users/joey", "")
 	if !ok {
 		t.Fatal("default darwin layout should relocate")
 	}
-	if plan.To.BinaryName != "Lite-Plus-agent" {
-		t.Fatalf("darwin process name = %q, want Lite-Plus-agent", plan.To.BinaryName)
-	}
-	if plan.To.Dir != "/usr/local/lite-plus-agent" {
-		t.Fatalf("darwin destination dir = %q", plan.To.Dir)
-	}
-
-	plan, ok = detectPlan("darwin", "/Users/joey/.lite-agent/Lite-agent", "/Users/joey", "")
-	if !ok {
-		t.Fatal("darwin user lite layout should relocate")
-	}
-	wantUserDir := filepath.Join("/Users/joey", ".lite-plus-agent")
-	if plan.To.Dir != wantUserDir {
-		t.Fatalf("darwin user destination dir = %q, want %q", plan.To.Dir, wantUserDir)
-	}
-
-	if runtime.GOOS != "windows" {
-		return
+	if plan.To.BinaryName != "node" {
+		t.Fatalf("darwin process name = %q, want node", plan.To.BinaryName)
 	}
 
 	plan, ok = detectPlan("windows", `C:\Program Files\Komari\komari-agent.exe`, "", `C:\Program Files`)
 	if !ok {
-		t.Fatal("default windows komari layout should relocate")
+		t.Fatal("default windows layout should relocate")
 	}
-	if plan.To.BinaryName != "Lite-Plus-agent.exe" {
-		t.Fatalf("windows process name = %q, want Lite-Plus-agent.exe", plan.To.BinaryName)
+	if plan.To.BinaryName != "node.exe" {
+		t.Fatalf("windows process name = %q, want node.exe", plan.To.BinaryName)
 	}
-	if plan.To.Dir != filepath.Join(`C:\Program Files`, "Lite-Plus") {
+	if plan.To.Dir != `C:/Program Files/ENB` {
 		t.Fatalf("windows destination dir = %q", plan.To.Dir)
-	}
-
-	plan, ok = detectPlan("windows", `C:\Program Files\Lite\Lite-agent.exe`, "", `C:\Program Files`)
-	if !ok {
-		t.Fatal("windows lite layout should relocate to plus")
-	}
-	if plan.To.Dir != filepath.Join(`C:\Program Files`, "Lite-Plus") {
-		t.Fatalf("windows lite destination dir = %q", plan.To.Dir)
 	}
 }
 
-func TestDetectPlanSkipsCustomAndPlusPaths(t *testing.T) {
+func TestDetectPlanSkipsCustomAndModernPaths(t *testing.T) {
 	if _, ok := detectPlan("linux", "/opt/custom/agent", "", ""); ok {
 		t.Fatal("custom install dir must not relocate")
 	}
-	if _, ok := detectPlan("linux", "/opt/lite-plus-agent/Lite-Plus-agent", "", ""); ok {
-		t.Fatal("already-plus path must not relocate again")
+	if _, ok := detectPlan("linux", "/opt/enb-node/node", "", ""); ok {
+		t.Fatal("already-modern path must not relocate again")
 	}
-	if _, ok := detectPlan("windows", `D:\Apps\Lite-Plus-agent.exe`, "", `C:\Program Files`); ok {
+	if _, ok := detectPlan("windows", `D:\Apps\node.exe`, "", `C:\Program Files`); ok {
 		t.Fatal("custom windows dir must not relocate")
 	}
 }
@@ -146,15 +108,15 @@ func TestRewriteLaunchArgsRewritesConfigInOldDir(t *testing.T) {
 	got := rewriteLaunchArgs(
 		[]string{"/opt/komari/agent", "-e", "example.com", "--config", "/opt/komari/node.json"},
 		"/opt/komari",
-		"/opt/lite-plus-agent",
-		"/opt/lite-plus-agent/Lite-Plus-agent",
+		"/opt/enb-node",
+		"/opt/enb-node/node",
 		"linux",
 	)
-	if got[0] != "/opt/lite-plus-agent/Lite-Plus-agent" && filepath.Base(got[0]) != "Lite-Plus-agent" {
+	if got[0] != "/opt/enb-node/node" && filepath.Base(got[0]) != "node" {
 		t.Fatalf("argv0 = %q, want new process path", got[0])
 	}
-	wantConfig := filepath.Join("/opt/lite-plus-agent", "node.json")
-	if got[len(got)-1] != wantConfig && filepath.ToSlash(got[len(got)-1]) != "/opt/lite-plus-agent/node.json" {
+	wantConfig := filepath.Join("/opt/enb-node", "node.json")
+	if got[len(got)-1] != wantConfig && filepath.ToSlash(got[len(got)-1]) != "/opt/enb-node/node.json" {
 		t.Fatalf("config path = %q", got[len(got)-1])
 	}
 }
@@ -182,27 +144,11 @@ func TestCopySidecarsAndConfig(t *testing.T) {
 }
 
 func TestIsContainerAndCgroup(t *testing.T) {
-	if !isContainer(func(path string) error {
-		if path == "/.enb-node-container" {
-			return nil
-		}
-		return os.ErrNotExist
-	}) {
-		t.Fatal("ENB Node container marker should skip relocate")
-	}
 	if isContainer(func(string) error { return os.ErrNotExist }) {
 		t.Fatal("no marker should not look like a container")
 	}
 	if !isContainer(func(path string) error {
-		if path == "/.lite-plus-agent-container" {
-			return nil
-		}
-		return os.ErrNotExist
-	}) {
-		t.Fatal("plus container marker should skip relocate")
-	}
-	if !isContainer(func(path string) error {
-		if path == "/.lite-agent-container" {
+		if path == "/.enb-node-container" {
 			return nil
 		}
 		return os.ErrNotExist
@@ -226,61 +172,56 @@ func TestIsContainerAndCgroup(t *testing.T) {
 
 func TestOfficialLaunchdServiceUsesInstallDirectoryNotPlistOrder(t *testing.T) {
 	home := "/Users/lite"
-	allExist := func(label string) bool {
-		return label == "com.komari.komari-agent" || label == "com.lite.lite-agent" || label == "com.liteplus.lite-plus-agent"
+	bothExist := func(label string) bool {
+		return label == "com.komari.komari-agent" || label == "com.enb.enb-node"
 	}
 
-	name, ok := officialLaunchdServiceForExecutable("/usr/local/lite-plus-agent/Lite-Plus-agent", home, allExist)
-	if !ok || name != plusServiceName {
-		t.Fatalf("plus system layout = %q ok=%v, want lite-plus-agent so leftover units can be retired", name, ok)
+	name, ok := officialLaunchdServiceForExecutable("/usr/local/enb-node/node", home, bothExist)
+	if !ok || name != newServiceName {
+		t.Fatalf("modern system layout = %q ok=%v, want enb-node so leftover komari-agent can be retired", name, ok)
 	}
 
-	name, ok = officialLaunchdServiceForExecutable(filepath.Join(home, ".lite-plus-agent", "Lite-Plus-agent"), home, allExist)
-	if !ok || name != plusServiceName {
-		t.Fatalf("plus user layout = %q ok=%v, want lite-plus-agent", name, ok)
+	name, ok = officialLaunchdServiceForExecutable(filepath.Join(home, ".enb-node", "node"), home, bothExist)
+	if !ok || name != newServiceName {
+		t.Fatalf("modern user layout = %q ok=%v, want enb-node", name, ok)
 	}
 
-	name, ok = officialLaunchdServiceForExecutable("/usr/local/lite-agent/Lite-agent", home, allExist)
-	if !ok || name != liteServiceName {
-		t.Fatalf("lite system layout = %q ok=%v, want lite-agent so directory relocate still runs", name, ok)
-	}
-
-	name, ok = officialLaunchdServiceForExecutable("/usr/local/komari/agent", home, allExist)
-	if !ok || name != komariServiceName {
+	name, ok = officialLaunchdServiceForExecutable("/usr/local/komari/agent", home, bothExist)
+	if !ok || name != legacyServiceName {
 		t.Fatalf("legacy system layout = %q ok=%v, want komari-agent so directory relocate still runs", name, ok)
 	}
 
-	name, ok = officialLaunchdServiceForExecutable("/opt/custom/Lite-Plus-agent", home, allExist)
+	name, ok = officialLaunchdServiceForExecutable("/opt/custom/node", home, bothExist)
 	if ok {
 		t.Fatalf("custom path must not match just because official plists exist, got %q", name)
 	}
 }
 
-func TestRetireLeftoverLegacyOnPlusMacLayoutWhenNewPlistNotDetected(t *testing.T) {
+func TestRetireLeftoverLegacyOnModernMacLayoutWhenNewPlistNotDetected(t *testing.T) {
 	t.Cleanup(restoreRelocateHooks)
-	lookupExecutable = func() (string, error) { return "/usr/local/lite-plus-agent/Lite-Plus-agent", nil }
+	lookupExecutable = func() (string, error) { return "/usr/local/enb-node/node", nil }
 	lookupStat = func(string) error { return os.ErrNotExist }
-	ctrl := &fakeController{legacyNames: []string{"komari-agent", "lite-agent"}}
+	ctrl := &fakeController{legacy: true}
 	if err := retireLeftoverLegacy("darwin", ctrl); err != nil {
 		t.Fatal(err)
 	}
-	if len(ctrl.removed) != 2 {
-		t.Fatalf("plus agent must retire leftover komari-agent and lite-agent: %v", ctrl.removed)
+	if len(ctrl.removed) != 1 || ctrl.removed[0] != "komari-agent" {
+		t.Fatalf("modern node must still retire leftover komari-agent: %v", ctrl.removed)
 	}
 }
 
-func TestSystemdUnitStartsPlusAgentBinary(t *testing.T) {
+func TestSystemdUnitStartsLiteAgentBinary(t *testing.T) {
 	unit := systemdUnit(spec{
-		Name:    "lite-plus-agent",
-		Binary:  "/opt/lite-plus-agent/Lite-Plus-agent",
+		Name:    "enb-node",
+		Binary:  "/opt/enb-node/node",
 		Args:    []string{"-e", "example.com"},
-		WorkDir: "/opt/lite-plus-agent",
+		WorkDir: "/opt/enb-node",
 	})
-	if !strings.Contains(unit, "ExecStart=/opt/lite-plus-agent/Lite-Plus-agent") {
-		t.Fatalf("unit missing Lite-Plus-agent process path:\n%s", unit)
+	if !strings.Contains(unit, "ExecStart=/opt/enb-node/node") {
+		t.Fatalf("unit missing node process path:\n%s", unit)
 	}
-	if strings.Contains(unit, "/opt/komari/agent") || strings.Contains(unit, "/opt/lite-agent/Lite-agent") {
-		t.Fatal("unit still points at an older agent process name")
+	if strings.Contains(unit, "/opt/komari/agent") {
+		t.Fatal("unit still points at the old agent process name")
 	}
 	if !strings.Contains(unit, "Environment=GODEBUG=disablethp=1") {
 		t.Fatalf("unit missing disablethp:\n%s", unit)

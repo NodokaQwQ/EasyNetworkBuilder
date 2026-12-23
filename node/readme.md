@@ -1,40 +1,21 @@
 # ENB Node
 
-ENB Node 上报服务器指标、执行网络探测、运行代理内核，并处理已授权的远程操作。项目基于 [Lite-Plus-agent](https://github.com/nuomiiiii/Lite-Plus-agent)，使用 [GPLv3](LICENSE)。
+ENB Node 是跨平台服务器监控 Agent，支持安全远程终端、文件管理、远程命令、Cloudflare Access、在线配置下发与配置结果回执。当前 MIT 基线来自 Komari/Lite-agent 的 MIT 源码，ENB 扩展能力按兼容协议逐步接回。
 
-## ENB 部署与升级
+当前开发基线：`0.3.0`
 
-在「虚拟内网」配置目标 SSH、核实指纹并部署 Node，安装目录为 SSH 登录用户的 `~/enb/node`，镜像内程序为 `/app/node`。版本和镜像从 ENB 稳定清单选择。
+使用 MCP 代理功能，Lite需升级至 2.3.3 或更高版本。
 
-权限在「权限与宿主机管理」中分别配置。应用 Node 权限会重建容器；日常宿主机容器操作使用在线 Node，部署维护使用独立 SSH。
+## 安装与升级
 
-- [首次部署](../deploy/easytier/README.md)
-- [权限与宿主机管理](../deploy/easytier/PERMISSIONS.md)
-- [升级 Node](../deploy/updater/NODE.md)
-- [版本与兼容路径](../releases/README.md)
+### Linux 一键安装
 
-受管镜像通过 ENB 升级流程更新。以下安装脚本、迁移命令和版本表保留为 **Lite-Plus-agent 上游兼容参考**，适用于相应上游部署。
-
----
-
-## 上游文档：Lite-Plus-agent
-
-上游 Agent 支持跨平台监控、远程终端、文件与命令、Cloudflare Access、在线配置回执和双内核节点管理。
-
-导入文档记录的上游稳定版本：`0.2.1.1`。
-
-该上游版本使用 MCP 时，Lite 需为 2.3.3 或更高版本；ENB 兼容要求以稳定清单为准。
-
-## 上游安装与迁移参考
-
-### 脚本安装
-
-请优先使用 Lite-Plus 后台“添加节点”生成的一键部署命令，命令会自动带入面板地址、节点 Token 和所选安装配置。
+请优先使用 ENB Head 后台“添加节点”生成的一键部署命令，命令会自动带入面板地址、节点 Token 和所选安装配置。
 
 也可以直接调用安装脚本：
 
 ```bash
-bash <(curl -sL https://raw.githubusercontent.com/nuomiiiii/Lite-Plus-agent/main/install.sh) \
+bash <(curl -sL https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/node/install.sh) \
   --endpoint "https://example.com" \
   --token "your-token" \
   --enable-remote-control=false
@@ -42,60 +23,60 @@ bash <(curl -sL https://raw.githubusercontent.com/nuomiiiii/Lite-Plus-agent/main
 
 安装脚本支持 Linux、macOS 和 FreeBSD，并可通过 `--install-dir`、`--install-service-name`、`--install-ghproxy`、`--install-version` 调整安装过程。需要开启远程控制时，把 `--enable-remote-control=false` 换成 `--enable-remote-control`。
 
-### 从 komari-agent 迁移
+### 历史 Lite-agent 迁移
 
-迁移现有 `komari-agent` 时，在原机器使用迁移脚本，保留原节点 Token。脚本安装 Lite-Plus-agent，确认新服务运行后卸载旧服务。已有 Lite-agent 使用上游部署指令升级时，会迁移到 `lite-plus-agent` 服务名和对应安装目录。
+旧 Lite-based Node 属于 deprecated 历史实现。迁移前保留原 Token 和数据目录，并使用 ENB Head 生成的 Node 部署命令；不要让新 MIT Node 连接旧 Lite 发布渠道。
 
 主控地址没变：
 
 ```bash
-curl -sL https://raw.githubusercontent.com/nuomiiiii/Lite-Plus-agent/main/migrate.sh | sudo bash
+curl -sL https://raw.githubusercontent.com/nuomiiiii/Lite-agent/main/migrate.sh | sudo bash
 ```
 
 主控换了新地址：
 
 ```bash
-curl -sL https://raw.githubusercontent.com/nuomiiiii/Lite-Plus-agent/main/migrate.sh | sudo bash -s -- \
+curl -sL https://raw.githubusercontent.com/nuomiiiii/Lite-agent/main/migrate.sh | sudo bash -s -- \
   --endpoint "https://lite.example.com"
 ```
 
 Windows：
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/nuomiiiii/Lite-Plus-agent/main/migrate.ps1 -UseBasicParsing -OutFile 'migrate.ps1'; & .\migrate.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/nuomiiiii/Lite-agent/main/migrate.ps1 -UseBasicParsing -OutFile 'migrate.ps1'; & .\migrate.ps1"
 ```
 
-主控地址变化时追加 `--endpoint "https://lite.example.com"`，GitHub 访问需要代理时使用 `--install-ghproxy`。迁移保留原 Token、安装目录和服务名，以便识别并替换原服务。
+新地址同样追加 `--endpoint "https://lite.example.com"`。GitHub 访问困难时可加 `--install-ghproxy`。不要给迁移脚本传 `--token`，也不要改安装目录或服务名，否则不会按原节点接手，也不会卸掉上游 Agent。
 
-Docker 请用原来的 `-e` `-t` 重建 Lite-Plus-agent 容器，不要在容器里跑迁移脚本。
+Docker 请用原来的 `-e` `-t` 重建 Lite-agent 容器，不要在容器里跑迁移脚本。
 
 ### Docker
 
 ```bash
-docker pull ghcr.io/nuomiiiii/lite-plus-agent:latest
+docker pull ghcr.io/nuomiiiii/lite-agent:latest
 ```
 
 也可以拉取固定版本：
 
 ```bash
-docker pull ghcr.io/nuomiiiii/lite-plus-agent:0.2.1.1
+docker pull ghcr.io/nuomiiiii/lite-agent:2.4.0.0
 ```
 
-容器的启动参数、宿主机目录挂载和节点 Token 请以 Lite 后台生成的部署命令为准。未禁用自动更新时，容器内的正式版会自行替换程序；也可以拉取新镜像并重建容器。
+容器的启动参数、宿主机目录挂载和节点 Token 请以 Lite 后台生成的部署命令为准。Docker 部署不会在容器内替换 Agent 二进制；升级时需拉取新镜像并重建容器。
 
 ### 二进制运行
 
-从 [Releases](https://github.com/nuomiiiii/Lite-Plus-agent/releases) 下载与系统和架构匹配的文件，赋予执行权限后启动：
+从 [Releases](https://github.com/nuomiiiii/Lite-agent/releases) 下载与系统和架构匹配的文件，赋予执行权限后启动：
 
 ```bash
-chmod +x ./Lite-Plus-agent-linux-amd64
-./Lite-Plus-agent-linux-amd64 \
+chmod +x ./Lite-agent-linux-amd64
+./Lite-agent-linux-amd64 \
   --endpoint "https://example.com" \
   --token "your-token" \
   --enable-remote-control=false
 ```
 
-启用自动更新的二进制安装会检查稳定版，也可从上游面板发起更新。更新替换程序文件，沿用原启动参数和 Token。
+未禁用自动更新的二进制安装会自动检查稳定版本，也可以通过 Lite 面板发起 Agent 更新。自动更新只替换程序文件，不会修改服务启动参数、容器参数或节点 Token。
 
 ## 主要能力
 
@@ -125,13 +106,13 @@ Agent 参数可以通过 JSON 配置文件、环境变量或命令行参数传�
 ```bash
 export AGENT_ENDPOINT="https://example.com"
 export AGENT_TOKEN="your-token"
-./Lite-Plus-agent
+./Lite-agent
 ```
 
 使用 JSON 配置文件：
 
 ```bash
-./Lite-Plus-agent --config ./config.json
+./Lite-agent --config ./config.json
 ```
 
 `config.json` 示例：
@@ -147,7 +128,7 @@ export AGENT_TOKEN="your-token"
 }
 ```
 
-配置优先级从低到高为：**默认值 < JSON 配置文件 < 环境变量 < 明确传入的命令行参数**。
+配置优先级从低到高为：**默认值 < JSON 配置文件 < 环境变量 < 明确传入的命令行参数**。没有在命令行中显式指定的参数不会用命令行默认值覆盖配置文件或环境变量。
 
 常用配置项：
 
@@ -172,7 +153,7 @@ export AGENT_TOKEN="your-token"
 | `custom_ipv4` | `AGENT_CUSTOM_IPV4` | `--custom-ipv4` | 自定义上报 IPv4 地址 |
 | `custom_ipv6` | `AGENT_CUSTOM_IPV6` | `--custom-ipv6` | 自定义上报 IPv6 地址 |
 | `get_ip_addr_from_nic` | `AGENT_GET_IP_ADDR_FROM_NIC` | `--get-ip-addr-from-nic` | 从网卡获取上报 IP 地址 |
-| `auto_discovery_key` | `AGENT_AUTO_DISCOVERY_KEY` | `--auto-discovery` | 旧自动发现兼容字段；已有节点可继续上报，离线时重新配置部署。 |
+| `auto_discovery_key` | `AGENT_AUTO_DISCOVERY_KEY` | `--auto-discovery` | 已下线。原先自动发现带上来的机器升级后仍能上报；若离线请重新安装 Agent。 |
 | `cf_access_client_id` | `AGENT_CF_ACCESS_CLIENT_ID` | `--cf-access-client-id` | Cloudflare Access Service Token Client ID |
 | `cf_access_client_secret` | `AGENT_CF_ACCESS_CLIENT_SECRET` | `--cf-access-client-secret` | Cloudflare Access Service Token Client Secret，必须与 Client ID 同时配置 |
 | `custom_dns` | `AGENT_CUSTOM_DNS` | `--custom-dns` | 自定义 DNS 服务器 |
@@ -183,12 +164,12 @@ export AGENT_TOKEN="your-token"
 完整参数可运行：
 
 ```bash
-./Lite-Plus-agent --help
+./Lite-agent --help
 ```
 
 ## 在线配置下发
 
-在兼容的 Head 中，可在线修改以下采集配置：
+自 `2.2.0.0` 起，配合兼容版本的 Lite Server，可以在线修改以下配置，无需重启 Agent：
 
 - 数据采集间隔 `interval`
 - 流量重置日 `month_rotate`
@@ -198,11 +179,11 @@ export AGENT_TOKEN="your-token"
 - 内存缓存统计口径 `memory_include_cache`
 - 详细 GPU 监控 `enable_gpu`
 
-Node 上报当前生效配置和应用结果：成功为 `applied`，失败为 `failed`，并附配置版本和原因。状态按最新版本合并；离线期间有多次修改时，回连后应用最新配置。
+Agent 会向 Lite 回报当前实际生效的配置。保存配置后，状态会按实际进度更新；Agent 应用成功回报 `applied`，应用失败回报 `failed`，并携带对应配置版本和失败原因。结果合并遵循最新版本优先，旧结果不会覆盖较新的配置状态；节点离线期间多次修改时，恢复连接后只接收并应用最新配置。
 
 在线配置会校验取值，其中采集间隔为 `1` 至 `3600` 秒；流量重置日为 `0` 或 `1` 至 `31`。文本配置会拒绝控制字符和超长内容。
 
-以下选项用于安装配置，修改后需更新本地启动设置并重启：
+以下七项属于安装或安全边界，可以由 Lite 保留以便以后重新安装，但**不能远程下发修改**：
 
 1. 启用远程控制 `remote_control_enabled`
 2. 忽略不安全证书 `ignore_unsafe_cert`
@@ -214,9 +195,9 @@ Node 上报当前生效配置和应用结果：成功为 `applied`，失败为 `
 
 在线配置与状态同步：Lite 需升级至 Lite 2.3.1 或更高版本。
 
-## 上游二进制自动更新
+## 自动更新
 
-兼容二进制的源码默认更新源为 `nuomiiiii/Lite-Plus-agent`，下载与系统和架构匹配的 `Lite-Plus-agent-*` 文件。ENB 受管镜像禁用此路径，使用 ENB 稳定清单更新容器。
+本仓库构建的 Agent 默认从 `nuomiiiii/Lite-agent` 的 GitHub Releases 检查稳定版本，并只下载与当前系统和架构匹配的 `Lite-agent-*` 文件。已安装的 Lite-agent 不会再去 komari-agent 仓查找更新。
 
 以下任一方式可禁用自动更新：
 
@@ -224,39 +205,53 @@ Node 上报当前生效配置和应用结果：成功为 `applied`，失败为 `
 - 环境变量：`AGENT_DISABLE_AUTO_UPDATE=true`
 - JSON 配置：`"disable_auto_update": true`
 
-上游 `2.2.0.1` 修复了自动更新开关的配置优先级，明确设置的 `true` / `false` 按配置生效。
+`2.2.0.1` 修复了禁用自动更新配置可能被配置文件覆盖的问题：明确设置为 `true` 的节点不会再意外更新；未禁用的节点仍正常检查和升级；显式设置为 `false` 时也不会被误判为禁用。
 
 ## Cloudflare Access
 
 Client ID 与 Client Secret 必须成对配置，可以选择命令行参数、环境变量或 JSON 配置文件。凭据只保存在 Agent 所在节点，Lite Server 与 Lite Web 不保存 Cloudflare Access Service Token。
 
 ```bash
-./Lite-Plus-agent \
+./Lite-agent \
   --endpoint "https://example.com" \
   --token "your-token" \
   --cf-access-client-id "your-client-id" \
   --cf-access-client-secret "your-client-secret"
 ```
 
-## 上游历史版本
+## 关键版本
 
 | 版本 | 主要内容 |
 | --- | --- |
-| `0.2.1.1` | 优先热更新用户配置。修复 sing-box Hysteria2 / TUIC 出站 TLS 指纹兼容、入站顺序、未确认用量保存、到期与额度状态恢复、在线 IP 清理、服务防护日志跟随和证书路径校验。 |
-| `0.2.1.0` | 优先热更新用户配置。修复入站顺序、未确认用量保存、到期与额度状态恢复、在线 IP 清理、服务防护日志跟随和证书路径校验。 |
-| `0.2.0.0` | 新增服务防护；修复小内存空载开销、配置重载失败后的额度处理、空主控地址下的防火墙维护、Shadowsocks TCP 连接清理、双栈监听，以及防护规则初始化和重启重复问题。 |
-| `0.0.3.2` | 支持主控下发线路到落地的转发，可选主备、负载和直连回退；修复 sing-box Hysteria2 / TUIC / Shadowsocks 与公网 TLS Trojan / VMess 用量统计。 |
-| `0.0.3.1` | 降低防火墙守护负载，修正 IPv4 放行规则下的 IPv6 链检查；修复 sing-box 配额与吊销生效，以及 HTTP 入站登录名更新。 |
-| `0.0.3.0` | 汇总 0.0.2 的 Linux 入站接管与后续修复。挂到本机入站时放行只写在 Plus 自己的链里，不再在主机入站上重复一份。 |
-| `0.0.2.9` | 修复入站放行规则反复写入导致系统负载升高。 |
-| `0.0.2.8` | 修复入站规则写入及仅有回环／链路本地地址时的双栈处理，减小安装包和空载开销。 |
-| `0.0.2.7` | 修复在线 IP 限制下的出站地址族选择及 UDP IPv4 / IPv6 出站。 |
-| `0.0.2.6` | 修复在线 IP 限制下的 UDP 出站。 |
-| `0.0.2.5` | 支持后台安装 nftables，修复默认拒绝与新放行规则的顺序；Shadowsocks 出站可选择 TCP、UDP 或两者。 |
-| `0.0.2.4` | 支持后台安装 nftables，修复默认拒绝与新放行规则的顺序；Shadowsocks 出站可选择 TCP、UDP 或两者。 |
-| `0.0.2.3` | 支持后台安装 nftables，修复默认拒绝与新放行规则的顺序；Shadowsocks 出站可选择 TCP、UDP 或两者。 |
-| `0.0.2.2` | Shadowsocks 入站可选择 TCP、UDP 或 TCP, UDP。sing-box 的 UDP 入站可打开 UDP 分片，默认关闭。 |
-| `0.0.2.1` | 修复「同时放行该端口」重复写入防火墙规则。 |
-| `0.0.2.0` | Linux 入站由 Plus 接管：已有 iptables-nft 入站时进同一张表，只有 nft inet filter 时接到同一条 input 链，干净机器走 nft；ufw / firewalld 走各自后端。 |
+| `2.1.0` | 支持由 Lite 下发流量重置日；完善参数校验、事件去重和网络统计稳定性。 |
+| `2.1.5` | 新增安全远程终端与文件管理协议，支持独立会话、目录浏览和文件传输。 |
+| `2.1.6` | Agent Token 改用 `Authorization: Bearer` 请求头；旧节点需轮换 Token 并重新部署。 |
+| `2.1.61` | 修复稳定版自动更新和版本比较，新增远程文件与目录复制。 |
+| `2.1.62` | 恢复 Cloudflare Access Service Token，并覆盖连接、上报、任务与远程管理请求。 |
+| `2.1.11.1` | 首个四段小版本；修复 Lite Server 与 Agent 同机部署时远程管理被误拦截的问题，`2.1.11` 可识别并自动升级到本版本。 |
+| `2.2.0.0` | 新增七项在线热更新配置、当前配置同步及明确的七项禁止下发边界。 |
+| `2.2.0.1` | 修复禁用自动更新失效问题，新增配置应用结果回执与最新版本优先合并。 |
+| `2.2.0.2` | 修复 WebSocket 断开后进程仍在、面板显示离线的问题；写超时后立即重连，在线状态不再依赖采集间隔或探测任务。 |
+| `2.3.0.0` | 独立仓 `nuomiiiii/Lite-agent` 发版；自动更新只认本仓 `Lite-agent-*` 产物。默认节点会迁到 Lite 安装目录，进程名为 `Lite-agent`。WebSocket 增加读超时与心跳保活，握手后检查连接是否还活着，断开后短延迟重连；假死连接大约 1 分钟内会重连。 |
+| `2.3.0.1` | 回程探测会附带是否到达目标。目标是域名时，面板也能判断探测是否走到解析后的 IP。 |
+| `2.3.0.2` | 回程探测只认本次探测的 ICMP 回包，避免把无关或上一跳晚到的包当成路径跳点。 |
+| `2.3.1.0` | 远程控制改为正向开关。已装节点没写过禁止远程的，升级后仍开启；旧的 `disable_web_ssh` 会迁到新配置。新装由 Lite 一键命令明确写入开启或关闭。从默认 komari-agent 路径升级时，仍会带走节点身份、流量统计和配置文件。文件管理增加队列、并发上限和列表分页。远程命令会记下执行状态；同一条命令不会因重试再跑一遍，进程中断后会补报执行状态未知。Windows 命令输出会尽量转成可读文本。是否允许远程由站点开关和节点本地开关共同决定。Lite 需升级至 Lite 2.3.1 或更高版本。 |
+| `2.3.1.1` | 已下线自动发现功能，不再注册新节点。原先自动发现带上来的机器，升级后仍能正常上报，若遇到离线，请重新安装 Agent。 |
+| `2.3.3.0` | 新增 MCP 代理功能：远程控制开启后，AI客户端可通过 MCP 代理远程执行命令和操作文件。文件管理增加读写和分块下载。网页里原来的列表、上传、下载用法不变。现有上报、远程终端和文件管理可继续在 Lite 2.3.2 使用。使用 MCP 代理功能，Lite需升级至 2.3.3 或更高版本。 |
+| `2.3.3.1` | Linux 上部分 AMD 显卡在 rocm-smi 无法使用时，改为读取系统接口上报 GPU 占用、显存和温度。 |
+| `2.3.3.2` | 新增从上游 komari-agent 迁到 Lite-agent 的迁移脚本；个别线路拦压缩基础上报时自动 HTTP 压缩回退。 |
+| `2.3.3.3` | 含 2.3.3.2 的迁移脚本和 HTTP 压缩回退，并优化 Agent 运行时内存占用。 |
+| `2.3.3.4` | 流量重置改为按时区、日期、时分秒计算。已有节点升级后，原来只填了重置日的，会按北京时间当天 00:00:00 继续重置。 |
+| `2.3.3.5` | 优化流量统计跨过重置时刻统计逻辑，会按重置前后分开记录，重置前的流量不会算进新周期。 |
+| `2.3.3.6` | 修复Linux/Windows客户端在远程终端时，部分情况下命令无法tab补全的bug |
+| `2.3.3.7` | Windows 开启远程控制后不再弹出桌面提示；修复 Windows 安装脚本误报服务未运行和误提 komari-agent |
+| `2.3.6.0` | 远程文件上传和下载更快；管理后台一起更新后走二进制并并行上传，只升级 Agent 时原方式仍可用 |
+| `2.3.6.1` | btrfs 容器（如 LXC/LXD）设置了磁盘配额时，面板上的磁盘总量和已用量改为容器自己的配额，不再显示整个存储池。没有设置配额、不是 btrfs，或配额读不到时，磁盘显示与以前相同。感谢 IShinji 的 [PR #2](https://github.com/nuomiiiii/Lite-agent/pull/2)。 |
+| `2.3.6.2` | ICMP、TCP、HTTP 探测延迟保留毫秒小数。Lite 2.3.7 同版本第二次更新开始用 value_ms 保存到 0.01 ms；旧 Lite 使用兼容整数 value，探测结果仍可正常接收。极小延迟按保存精度可能显示为 0.00 ms。失败时仍记为失败。 |
+| `2.3.6.3` | LXC/LXD 容器的运行时间改为容器自己的开机时长，不再显示宿主机的开机时长。读不到容器自己的时长时，仍按原来的方式显示。感谢 IShinji 的 [PR #3](https://github.com/nuomiiiii/Lite-agent/pull/3)。 |
+| `2.3.6.4` | HTTP 探测改为带上常见浏览器请求头。原先部分站点会拒绝默认请求并返回 403，延迟被记成失败。未返回成功状态时，探测结果仍记为失败。 |
+| `2.3.10.0` | 修复 CVE-2026-111943。当前 Agent 不受该问题影响，此次一并跟进。 |
+| `2.3.10.1` | 修复远程终端执行输出很多、耗时较长的命令后，过几分钟无法输入的 bug。请配套 Lite 2.3.10 同版本第一次更新。 |
+| `2.4.0.0` | 修复大于 512MiB 的机器仍被加上过紧内存上限、空载被 GC 打高的 bug。ping / 路由探测在连接闪断后仍会把结果传回面板。纯 IPv4 机器不再反复探测 IPv6 公网地址。 |
 
-完整发布记录和升级说明请查看 [GitHub Releases](https://github.com/nuomiiiii/Lite-Plus-agent/releases)。
+完整发布记录和升级说明请查看 [GitHub Releases](https://github.com/nuomiiiii/Lite-agent/releases)。

@@ -70,33 +70,6 @@ func TestValidateRuntimeConfig(t *testing.T) {
 	}
 }
 
-func TestRootCmdEnablesAutoUpdateByDefault(t *testing.T) {
-	flag := RootCmd.PersistentFlags().Lookup("disable-auto-update")
-	if flag == nil {
-		t.Fatal("disable-auto-update flag is missing")
-	}
-	if flag.DefValue != "false" {
-		t.Fatalf("disable-auto-update default = %q, want false", flag.DefValue)
-	}
-}
-
-func TestRootRestoresFirewallBeforeAutoUpdate(t *testing.T) {
-	raw, err := os.ReadFile("root.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(raw)
-	restore := strings.Index(text, "server.RestorePersistedFirewall()")
-	watch := strings.Index(text, "go server.WatchPersistedFirewall()")
-	update := strings.Index(text, "update.CheckAndUpdate()")
-	if restore < 0 || watch < 0 || update < 0 {
-		t.Fatal("startup must restore firewall and watch owned rules")
-	}
-	if restore > update || watch > update {
-		t.Fatal("firewall must be restored before CheckAndUpdate so reboot is not a wait-then-deny window")
-	}
-}
-
 func TestLoadEffectiveConfigPrecedence(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -165,7 +138,6 @@ func remoteControlTestCommand(config *pkg_flags.Config) *cobra.Command {
 	command := &cobra.Command{Use: "test"}
 	command.Flags().BoolVar(&config.RemoteControlEnabled, "enable-remote-control", false, "")
 	command.Flags().BoolVar(&config.DisableWebSsh, "disable-web-ssh", false, "")
-	command.Flags().StringVar(&config.RemotePermissions, "remote-permissions", "", "")
 	command.Flags().StringVar(&config.ConfigFile, "config", config.ConfigFile, "")
 	return command
 }

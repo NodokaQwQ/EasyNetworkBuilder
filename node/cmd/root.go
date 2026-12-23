@@ -19,7 +19,6 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/dnsresolver"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/monitoring/netstatic"
 	monitoring "github.com/NodokaQwQ/EasyNetworkBuilder/node/monitoring/unit"
-	nodemgtruntime "github.com/NodokaQwQ/EasyNetworkBuilder/node/nodemgt/runtime"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/relocate"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/remotecontrol"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/runtimeconfig"
@@ -75,6 +74,9 @@ var RootCmd = &cobra.Command{
 			MemoryIncludeCache:  flags.MemoryIncludeCache,
 			EnableGPU:           flags.EnableGPU,
 		})
+		// Keep host traffic history beside the managed Node state instead of the
+		// container writable layer.
+		netstatic.SaveFilePath = filepath.Join(filepath.Dir(flags.ConfigFile), "nodemgt", "net_static.json")
 		// 捕获中止信号，优雅退出
 		stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -107,8 +109,6 @@ var RootCmd = &cobra.Command{
 
 		log.Println("ENB Node", update.CurrentVersion)
 		log.Println("Github Repo:", update.Repo)
-		server.RestorePersistedFirewall()
-		go server.WatchPersistedFirewall()
 
 		// 设置 DNS 解析行为
 		if flags.CustomDNS != "" {
@@ -120,8 +120,6 @@ var RootCmd = &cobra.Command{
 		}
 
 		server.StartTaskRecovery(recoverCtx)
-		nodemgtruntime.SetLiveInboundsHook(setProxyMemoryMode)
-		server.StartNodemgtRuntime(flags.ConfigFile)
 		diskList, err := monitoring.DiskList()
 		if err != nil {
 			log.Println("Failed to get disk list:", err)
@@ -306,9 +304,6 @@ func applyRemoteControlConfig(cmd *cobra.Command, config *pkg_flags.Config, file
 }
 
 func validateRuntimeConfig(config *pkg_flags.Config) error {
-	if err := pkg_flags.ValidateRemotePermissions(config.RemotePermissions); err != nil {
-		return err
-	}
 	if config.Interval <= 0 {
 		return fmt.Errorf("invalid reporting interval %v: expected a value greater than 0", config.Interval)
 	}
@@ -335,7 +330,7 @@ func validateRuntimeConfig(config *pkg_flags.Config) error {
 		}
 	}
 	if config.ProtocolVersion != 0 && config.ProtocolVersion != 2 {
-		return fmt.Errorf("invalid protocol version %d: ENB Node only supports protocol 2", config.ProtocolVersion)
+		return fmt.Errorf("invalid protocol version %d: Lite agent only supports protocol 2", config.ProtocolVersion)
 	}
 	if config.PreferIPVersion != "" && config.PreferIPVersion != "4" && config.PreferIPVersion != "6" {
 		return fmt.Errorf("invalid preferred IP version %q: expected 4 or 6", config.PreferIPVersion)
@@ -377,8 +372,6 @@ func init() {
 	_ = RootCmd.PersistentFlags().MarkDeprecated("auto-discovery", "registration is no longer available; existing installs read auto-discovery.json")
 	RootCmd.PersistentFlags().BoolVar(&flags.DisableAutoUpdate, "disable-auto-update", false, "Disable automatic updates")
 	RootCmd.PersistentFlags().BoolVar(&flags.RemoteControlEnabled, "enable-remote-control", false, "Enable remote control (terminal, files, exec, and MCP)")
-	RootCmd.PersistentFlags().StringVar(&flags.RemotePermissions, "remote-permissions", "", "Remote feature allowlist: terminal,files,exec,mcp,firewall,protection,containers; none denies all")
-	RootCmd.PersistentFlags().Bool("host-containers-supported", false, "Capability marker: typed host Docker and Compose management (explicit containers permission required)")
 	RootCmd.PersistentFlags().BoolVar(&flags.DisableWebSsh, "disable-web-ssh", false, "Deprecated; use --enable-remote-control")
 	_ = RootCmd.PersistentFlags().MarkHidden("disable-web-ssh")
 	_ = RootCmd.PersistentFlags().MarkDeprecated("disable-web-ssh", "use --enable-remote-control instead")

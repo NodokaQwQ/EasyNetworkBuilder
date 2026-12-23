@@ -14,37 +14,8 @@ import (
 )
 
 func TestDefaultUpdateRepo(t *testing.T) {
-	if CurrentVersion != "0.2.21" {
-		t.Fatalf("CurrentVersion = %q, want 0.2.21", CurrentVersion)
-	}
-	if Repo != "nuomiiiii/Lite-Plus-agent" {
-		t.Fatalf("Repo = %q, want nuomiiiii/Lite-Plus-agent", Repo)
-	}
-}
-
-func TestUpdateChannelRejectsLiteRepos(t *testing.T) {
-	previous := Repo
-	t.Cleanup(func() { Repo = previous })
-	Repo = ""
-	if updateChannelConfigured() {
-		t.Fatal("empty Repo must not count as a Plus channel")
-	}
-	Repo = "nuomiiiii/Lite-agent"
-	if updateChannelConfigured() {
-		t.Fatal("Lite-agent must not count as a Plus channel")
-	}
-	Repo = "acme/lite-plus-agent"
-	if !updateChannelConfigured() {
-		t.Fatal("an independent Plus repo should be accepted")
-	}
-}
-
-func TestCheckAndUpdateSkipsUnconfiguredChannel(t *testing.T) {
-	previous := Repo
-	t.Cleanup(func() { Repo = previous })
-	Repo = ""
-	if err := CheckAndUpdate(); err != nil {
-		t.Fatalf("CheckAndUpdate() error = %v", err)
+	if Repo != "NodokaQwQ/EasyNetworkBuilder" {
+		t.Fatalf("Repo = %q, want %q", Repo, "NodokaQwQ/EasyNetworkBuilder")
 	}
 }
 
@@ -80,26 +51,6 @@ func TestParseVersion(t *testing.T) {
 				t.Errorf("parseVersion(%q) = %q, want %q", tt.input, got.String(), tt.want)
 			}
 		}
-	}
-}
-
-func TestBumpPatch(t *testing.T) {
-	got, err := BumpPatch("0.0.0.1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != "0.0.0.2" {
-		t.Fatalf("BumpPatch(0.0.0.1) = %q, want 0.0.0.2", got)
-	}
-	got, err = BumpPatch("0.0.0.1+abc1234")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != "0.0.0.2" {
-		t.Fatalf("BumpPatch(0.0.0.1+abc1234) = %q, want 0.0.0.2", got)
-	}
-	if _, err := BumpPatch("1.2.3"); err == nil {
-		t.Fatal("BumpPatch(1.2.3) expected error for three-part version")
 	}
 }
 
@@ -176,112 +127,10 @@ func TestNeedUpdate(t *testing.T) {
 		{"2.3.6.4+abc1234", "2.3.6.4", false},
 		{"2.3.6.4", "2.3.10.0", true},
 		{"2.3.10.0+abc1234", "2.3.10.0", false},
-		{"0.0.0.1", "0.0.0.2", true},
-		{"0.0.0.1+abc1234", "0.0.0.2", true},
-		{"0.0.0.1+abc1234", "0.0.0.1", false},
-		{"0.0.0.2", "0.0.0.3", true},
-		{"0.0.0.2+abc1234", "0.0.0.3", true},
-		{"0.0.0.2+abc1234", "0.0.0.2", false},
-		{"0.0.0.3", "0.0.0.4", true},
-		{"0.0.0.3+abc1234", "0.0.0.4", true},
-		{"0.0.0.3+abc1234", "0.0.0.3", false},
-		{"0.0.0.4", "0.0.0.5", true},
-		{"0.0.0.4+abc1234", "0.0.0.5", true},
-		{"0.0.0.4+abc1234", "0.0.0.4", false},
-		{"0.0.0.5", "0.0.0.6", true},
-		{"0.0.0.5+abc1234", "0.0.0.6", true},
-		{"0.0.0.5+abc1234", "0.0.0.5", false},
-		{"0.0.0.6+abc1234", "0.0.0.6", false},
 		{"2.3.10.0", "2.3.10.1", true},
 		{"2.3.10.1+abc1234", "2.3.10.1", false},
-		{"0.0.0.6", "0.0.0.7", true},
-		{"0.0.0.6+abc1234", "0.0.0.7", true},
-		{"0.0.0.7+abc1234", "0.0.0.7", false},
-		{"0.0.0.7", "0.0.0.8", true},
-		{"0.0.0.7+abc1234", "0.0.0.8", true},
-		{"0.0.0.8+abc1234", "0.0.0.8", false},
-		{"0.0.0.8", "0.0.0.9", true},
-		{"0.0.0.8+abc1234", "0.0.0.9", true},
-		{"0.0.0.9+abc1234", "0.0.0.9", false},
-		{"0.0.0.9", "0.0.1.0", true},
-		{"0.0.0.9+abc1234", "0.0.1.0", true},
-		{"0.0.1.0+abc1234", "0.0.1.0", false},
-		{"0.0.1.0", "0.0.1.1", true},
-		{"0.0.1.0+abc1234", "0.0.1.1", true},
-		{"0.0.1.1+abc1234", "0.0.1.1", false},
-		{"0.0.1.1", "0.0.1.2", true},
-		{"0.0.1.1+abc1234", "0.0.1.2", true},
-		{"0.0.1.2+abc1234", "0.0.1.2", false},
-		{"0.0.1.2", "0.0.1.3", true},
-		{"0.0.1.2+abc1234", "0.0.1.3", true},
-		{"0.0.1.3+abc1234", "0.0.1.3", false},
-		{"0.0.1.3", "0.0.1.4", true},
-		{"0.0.1.3+abc1234", "0.0.1.4", true},
-		{"0.0.1.4+abc1234", "0.0.1.4", false},
-		{"0.0.1.4", "0.0.1.5", true},
-		{"0.0.1.4+abc1234", "0.0.1.5", true},
-		{"0.0.1.5+abc1234", "0.0.1.5", false},
-		{"0.0.1.5", "0.0.1.6", true},
-		{"0.0.1.5+abc1234", "0.0.1.6", true},
-		{"0.0.1.6+abc1234", "0.0.1.6", false},
-		{"0.0.1.6", "0.0.1.7", true},
-		{"0.0.1.6+abc1234", "0.0.1.7", true},
-		{"0.0.1.7+abc1234", "0.0.1.7", false},
-		{"0.0.1.7", "0.0.1.8", true},
-		{"0.0.1.7+abc1234", "0.0.1.8", true},
-		{"0.0.1.8+abc1234", "0.0.1.8", false},
-		{"0.0.1.8", "0.0.1.9", true},
-		{"0.0.1.8+abc1234", "0.0.1.9", true},
-		{"0.0.1.9+abc1234", "0.0.1.9", false},
-		{"0.0.1.9", "0.0.1.10", true},
-		{"0.0.1.9+abc1234", "0.0.1.10", true},
-		{"0.0.1.10+abc1234", "0.0.1.10", false},
-		{"0.0.1.10", "0.0.1.11", true},
-		{"0.0.1.10+abc1234", "0.0.1.11", true},
-		{"0.0.1.11+abc1234", "0.0.1.11", false},
-		{"0.0.1.11", "0.0.1.12", true},
-		{"0.0.1.11+abc1234", "0.0.1.12", true},
-		{"0.0.1.12+abc1234", "0.0.1.12", false},
-		{"0.0.1.12", "0.0.1.13", true},
-		{"0.0.1.12+abc1234", "0.0.1.13", true},
-		{"0.0.1.13+abc1234", "0.0.1.13", false},
-		{"0.0.1.13", "0.0.1.14", true},
-		{"0.0.1.13+abc1234", "0.0.1.14", true},
-		{"0.0.1.14+abc1234", "0.0.1.14", false},
-		{"0.0.1.13", "0.0.2.0", true},
-		{"0.0.1.14", "0.0.2.0", true},
-		{"0.0.1.14+abc1234", "0.0.2.0", true},
-		{"0.0.2.0+abc1234", "0.0.2.0", false},
-		{"0.0.2.0", "0.0.2.1", true},
-		{"0.0.2.0+abc1234", "0.0.2.1", true},
-		{"0.0.2.1+abc1234", "0.0.2.1", false},
-		{"0.0.2.1", "0.0.2.2", true},
-		{"0.0.2.1+abc1234", "0.0.2.2", true},
-		{"0.0.2.2+abc1234", "0.0.2.2", false},
-		{"0.0.2.2", "0.0.2.3", true},
-		{"0.0.2.2+abc1234", "0.0.2.3", true},
-		{"0.0.2.3+abc1234", "0.0.2.3", false},
-		{"0.0.2.3", "0.0.2.4", true},
-		{"0.0.2.3+abc1234", "0.0.2.4", true},
-		{"0.0.2.4+abc1234", "0.0.2.4", false},
-		{"0.0.2.4", "0.0.2.5", true},
-		{"0.0.2.4+abc1234", "0.0.2.5", true},
-		{"0.0.2.5+abc1234", "0.0.2.5", false},
-		{"0.0.2.5", "0.0.2.6", true},
-		{"0.0.2.5+abc1234", "0.0.2.6", true},
-		{"0.0.2.6+abc1234", "0.0.2.6", false},
-		{"0.0.2.6", "0.0.2.7", true},
-		{"0.0.2.6+abc1234", "0.0.2.7", true},
-		{"0.0.2.7+abc1234", "0.0.2.7", false},
-		{"0.0.2.7", "0.0.2.8", true},
-		{"0.0.2.7+abc1234", "0.0.2.8", true},
-		{"0.0.2.8+abc1234", "0.0.2.8", false},
-		{"0.0.2.8", "0.0.2.9", true},
-		{"0.0.2.8+abc1234", "0.0.2.9", true},
-		{"0.0.2.9+abc1234", "0.0.2.9", false},
-		{"0.0.2.9", "0.0.3.0", true},
-		{"0.0.2.9+abc1234", "0.0.3.0", true},
-		{"0.0.3.0+abc1234", "0.0.3.0", false},
+		{"2.3.10.1", "2.4.0.0", true},
+		{"2.4.0.0+abc1234", "2.4.0.0", false},
 	}
 
 	for _, tt := range tests {
@@ -330,9 +179,9 @@ func TestExpectedAssetName(t *testing.T) {
 		goarch string
 		want   string
 	}{
-		{"linux", "amd64", "Lite-Plus-agent-linux-amd64"},
-		{"darwin", "arm64", "Lite-Plus-agent-darwin-arm64"},
-		{"windows", "amd64", "Lite-Plus-agent-windows-amd64.exe"},
+		{"linux", "amd64", "node-linux-amd64"},
+		{"darwin", "arm64", "node-darwin-arm64"},
+		{"windows", "amd64", "node-windows-amd64.exe"},
 	}
 
 	for _, tt := range tests {
@@ -344,13 +193,13 @@ func TestExpectedAssetName(t *testing.T) {
 }
 
 func TestFindReleaseAssetUsesLiteAgentName(t *testing.T) {
-	release := testRelease("2.3.0.0", false, false, time.Now(), "Lite-Plus-agent-linux-amd64")
+	release := testRelease("2.3.0.0", false, false, time.Now(), "node-linux-amd64")
 	asset, ok := findReleaseAsset(release, expectedAssetNames("linux", "amd64")...)
 	if !ok {
 		t.Fatal("findReleaseAsset() found no candidate")
 	}
-	if asset.Name != "Lite-Plus-agent-linux-amd64" {
-		t.Fatalf("findReleaseAsset() = %q, want Lite-Plus-agent-linux-amd64", asset.Name)
+	if asset.Name != "node-linux-amd64" {
+		t.Fatalf("findReleaseAsset() = %q, want node-linux-amd64", asset.Name)
 	}
 }
 
@@ -362,14 +211,14 @@ func TestFindReleaseAssetIgnoresKomariAgentName(t *testing.T) {
 }
 
 func TestSelectLatestSnapshotRelease(t *testing.T) {
-	assetName := "Lite-Plus-agent-linux-amd64"
+	assetName := "node-linux-amd64"
 	base := time.Date(2026, 7, 6, 12, 0, 0, 0, time.UTC)
 
 	releases := []githubRelease{
 		testRelease("v9.9.9", false, false, base.Add(5*time.Hour), assetName),
 		testRelease("Snapshot-2607061400", true, true, base.Add(4*time.Hour), assetName),
 		testRelease("beta-2607061500", true, false, base.Add(6*time.Hour), assetName),
-		testRelease("Snapshot-2607061600", true, false, base.Add(7*time.Hour), "Lite-Plus-agent-linux-arm64"),
+		testRelease("Snapshot-2607061600", true, false, base.Add(7*time.Hour), "node-linux-arm64"),
 		testRelease("Snapshot-2607061200", true, false, base, assetName),
 		testRelease("Snapshot-2607061300", true, false, base.Add(time.Hour), assetName),
 	}
@@ -387,7 +236,7 @@ func TestSelectLatestSnapshotRelease(t *testing.T) {
 }
 
 func TestSelectLatestSnapshotReleaseTieBreaksByTag(t *testing.T) {
-	assetName := "Lite-Plus-agent-linux-amd64"
+	assetName := "node-linux-amd64"
 	publishedAt := time.Date(2026, 7, 6, 12, 0, 0, 0, time.UTC)
 
 	releases := []githubRelease{
@@ -406,18 +255,18 @@ func TestSelectLatestSnapshotReleaseTieBreaksByTag(t *testing.T) {
 
 func TestSelectLatestSnapshotReleaseNoMatch(t *testing.T) {
 	releases := []githubRelease{
-		testRelease("v1.2.3", false, false, time.Now(), "Lite-Plus-agent-linux-amd64"),
-		testRelease("Snapshot-2607061200", true, true, time.Now(), "Lite-Plus-agent-linux-amd64"),
-		testRelease("Snapshot-2607061300", true, false, time.Now(), "Lite-Plus-agent-linux-arm64"),
+		testRelease("v1.2.3", false, false, time.Now(), "node-linux-amd64"),
+		testRelease("Snapshot-2607061200", true, true, time.Now(), "node-linux-amd64"),
+		testRelease("Snapshot-2607061300", true, false, time.Now(), "node-linux-arm64"),
 	}
 
-	if got, ok := selectLatestSnapshotRelease(releases, "Lite-Plus-agent-linux-amd64"); ok {
+	if got, ok := selectLatestSnapshotRelease(releases, "node-linux-amd64"); ok {
 		t.Fatalf("selectLatestSnapshotRelease() = %+v, want no candidate", got)
 	}
 }
 
 func TestSelectLatestStableRelease(t *testing.T) {
-	assetName := "Lite-Plus-agent-linux-amd64"
+	assetName := "node-linux-amd64"
 	base := time.Date(2026, 7, 24, 0, 0, 0, 0, time.UTC)
 	releases := []githubRelease{
 		testRelease("2.1.6", false, false, base, assetName),
@@ -440,11 +289,11 @@ func TestSelectLatestStableRelease(t *testing.T) {
 }
 
 func TestSelectLatestStableReleaseWaitsForNewestAsset(t *testing.T) {
-	assetName := "Lite-Plus-agent-linux-amd64"
+	assetName := "node-linux-amd64"
 	base := time.Date(2026, 7, 24, 0, 0, 0, 0, time.UTC)
 	releases := []githubRelease{
 		testRelease("2.1.6", false, false, base, assetName),
-		testRelease("2.1.61", false, false, base.Add(time.Hour), "Lite-Plus-agent-linux-arm64"),
+		testRelease("2.1.61", false, false, base.Add(time.Hour), "node-linux-arm64"),
 	}
 
 	got, ok := selectLatestStableRelease(releases, assetName)
@@ -457,7 +306,7 @@ func TestSelectLatestStableReleaseWaitsForNewestAsset(t *testing.T) {
 }
 
 func TestSelectLatestStableReleaseUsesRevisionOrder(t *testing.T) {
-	assetName := "Lite-Plus-agent-linux-amd64"
+	assetName := "node-linux-amd64"
 	base := time.Date(2026, 7, 27, 0, 0, 0, 0, time.UTC)
 	releases := []githubRelease{
 		testRelease("2.1.62", false, false, base.Add(3*time.Hour), assetName),
@@ -476,7 +325,7 @@ func TestSelectLatestStableReleaseUsesRevisionOrder(t *testing.T) {
 }
 
 func TestSelectLatestStableReleaseSupportsFourPartVersions(t *testing.T) {
-	assetName := "Lite-Plus-agent-linux-amd64"
+	assetName := "node-linux-amd64"
 	base := time.Date(2026, 7, 29, 0, 0, 0, 0, time.UTC)
 	releases := []githubRelease{
 		testRelease("2.1.11", false, false, base.Add(4*time.Hour), assetName),
@@ -553,7 +402,7 @@ func testRelease(tag string, prerelease, draft bool, publishedAt time.Time, asse
 
 func TestReplaceAgentBinaryPersistsRemoteControlBeforeUpdate(t *testing.T) {
 	dir := t.TempDir()
-	exe := filepath.Join(dir, "Lite-Plus-agent")
+	exe := filepath.Join(dir, "node")
 	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -597,7 +446,7 @@ func TestReplaceAgentBinarySkipsUpdateWhenPersistFails(t *testing.T) {
 		updated = true
 		return nil
 	}
-	if err := replaceAgentBinary(nil, &selfupdate.Release{}, "Lite-Plus-agent"); err == nil {
+	if err := replaceAgentBinary(nil, &selfupdate.Release{}, "node"); err == nil {
 		t.Fatal("expected persist failure")
 	}
 	if updated {
