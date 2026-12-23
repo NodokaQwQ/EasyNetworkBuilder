@@ -1,25 +1,23 @@
 # ENB component licenses / 分组件许可证
 
-ENB is a multi-license repository, not a project offered in its entirety under
-MITNC-1.0, MIT, GPLv3, or a choice between them. The applicable license follows the
-component and the provenance of each file.
+ENB-authored material in this repository is licensed under MITNC-1.0. Upstream
+and third-party components retain the licenses that apply to their source files.
 
 | Component | Directory | License |
 | --- | --- | --- |
 | Head backend | `head/backend/` | MIT; see [head/backend/LICENSE](head/backend/LICENSE) |
-| Node / Agent | `node/` | MIT baseline; see [node/LICENSE](node/LICENSE) |
 | Head management frontend | `head/frontend/` | MIT; see [head/frontend/LICENSE](head/frontend/LICENSE) and [licensing notes](head/frontend/LICENSING.md) |
 | ENB-authored theme, documentation and root tooling | `enb-theme/`, `docs/`, `scripts/`, `deploy/` | MITNC-1.0 for ENB-authored material; see [LICENSES/MITNC.txt](LICENSES/MITNC.txt). Third-party material is excluded. |
 
-ENB 是**分组件授权**项目，而非整个仓库统一 MITNC-1.0、统一 MIT、统一 GPLv3，或任选其一的双重授权：
+ENB 自有材料使用 MITNC-1.0；上游和第三方代码继续使用其原许可证：
 
-- **Head 前后端和当前 Node baseline 使用 MIT**。历史 Lite-based Node 版本仍按其原许可证处理。
+- 完整 GPLv3 Node 已迁移到独立的 `EasyNetworkBuilder-Node` 仓库；本仓库不再携带 Node 源码。
 - Head 管理前端的 MIT 许可见 `head/frontend/LICENSE`，第三方依赖、字体、图标和其他素材遵循各自许可证。
 - ENB 自有且有权授权的主题、文档和工具使用 MITNC-1.0；上游素材、字体、图标、
   依赖、复制或改编的代码仍遵循各自许可及版权声明。
 - EasyTier、sing-box、Xray 及其他第三方组件不因集成、调用、同仓库或同镜像发行
   而被重新授权。EasyTier CLI 适配代码与 EasyTier 二进制的许可范围不同。
-- 分发 Node 二进制或镜像时，须按 GPL 提供对应源码、必要的构建/安装材料和
+- 分发独立 GPL Node 二进制或镜像时，须按 GPL 提供对应源码、必要的构建/安装材料和
   许可证声明；仅声明“开源”或链接到不断变化的默认分支不能代替完整履约。
 - Head 与 Node 是经网络协议通信的独立程序；不得将 GPL 实现复制或链接到
   MIT Head 后仍声明该实现为 MIT。共享协议代码须核实来源和授权。
