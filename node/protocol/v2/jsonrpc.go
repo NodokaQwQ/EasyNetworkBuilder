@@ -8,40 +8,29 @@ import (
 )
 
 const (
-	Version                     = "2.0"
-	MethodAgentReport           = "agent.report"
-	MethodAgentBasicInfo        = "agent.basicInfo"
-	MethodAgentPingResult       = "agent.pingResult"
-	MethodAgentRouteResult      = "agent.routeResult"
-	MethodAgentTaskResult       = "agent.taskResult"
-	MethodAgentExec             = "agent.exec"
-	MethodAgentMCPExec          = "agent.mcp.exec"
-	MethodAgentMCPCancel        = "agent.mcp.cancel"
-	MethodAgentMCPRenew         = "agent.mcp.renew"
-	MethodAgentMCPRevoke        = "agent.mcp.revoke"
-	MethodAgentMCPFile          = "agent.mcp.file"
-	MethodAgentPing             = "agent.ping"
-	MethodAgentRoute            = "agent.route"
-	MethodAgentMessage          = "agent.message"
-	MethodAgentEvent            = "agent.event"
-	MethodAgentRemote           = "agent.remote.request"
-	MethodAgentConfig           = "agent.config"
-	MethodAgentConfigResult     = "agent.configResult"
-	MethodAgentPull             = "agent.pull"
-	MethodNodemgtControl        = "nodemgt.control"
-	MethodNodemgtControlResult  = "nodemgt.controlResult"
-	MethodNodemgtUsage          = "nodemgt.usage"
-	MethodNodemgtPresence       = "nodemgt.presence"
-	MethodAgentFirewallSnapshot = "agent.firewall.snapshot"
-	MethodAgentFirewallApply    = "agent.firewall.apply"
-	MethodAgentFirewallAdopt    = "agent.firewall.adopt"
-	MethodAgentFirewallInstall  = "agent.firewall.install"
-	MethodAgentFirewallResult   = "agent.firewall.result"
+	Version                 = "2.0"
+	MethodAgentReport       = "agent.report"
+	MethodAgentBasicInfo    = "agent.basicInfo"
+	MethodAgentPingResult   = "agent.pingResult"
+	MethodAgentRouteResult  = "agent.routeResult"
+	MethodAgentTaskResult   = "agent.taskResult"
+	MethodAgentExec         = "agent.exec"
+	MethodAgentMCPExec      = "agent.mcp.exec"
+	MethodAgentMCPCancel    = "agent.mcp.cancel"
+	MethodAgentMCPRenew     = "agent.mcp.renew"
+	MethodAgentMCPRevoke    = "agent.mcp.revoke"
+	MethodAgentMCPFile      = "agent.mcp.file"
+	MethodAgentPing         = "agent.ping"
+	MethodAgentRoute        = "agent.route"
+	MethodAgentMessage      = "agent.message"
+	MethodAgentEvent        = "agent.event"
+	MethodAgentRemote       = "agent.remote.request"
+	MethodAgentConfig       = "agent.config"
+	MethodAgentConfigResult = "agent.configResult"
+	MethodAgentPull         = "agent.pull"
 
-	CapabilityMCPFull  = "mcp_full"
-	MCPFullVersion     = 1
-	CapabilityFirewall = "firewall"
-	FirewallVersion    = 1
+	CapabilityMCPFull = "mcp_full"
+	MCPFullVersion    = 1
 
 	TaskResultStatusFinished    = "finished"
 	TaskResultStatusInterrupted = "interrupted"
@@ -123,7 +112,6 @@ type RouteParams struct {
 }
 
 type RemoteRequestParams struct {
-	Source    string `json:"source,omitempty"`
 	RequestID string `json:"request_id"`
 	Ticket    string `json:"ticket"`
 }

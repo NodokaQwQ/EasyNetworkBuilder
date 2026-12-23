@@ -3,7 +3,6 @@ package terminal
 import (
 	"encoding/json"
 	"fmt"
-	pkg_flags "github.com/NodokaQwQ/EasyNetworkBuilder/node/cmd/flags"
 	"sync"
 
 	"github.com/gorilla/websocket"
@@ -31,30 +30,16 @@ func (writer *remoteWriter) writeBinary(data []byte) error {
 }
 
 func StartRemoteSession(conn *websocket.Conn) {
-	StartRemoteSessionForSource(conn, false)
-}
-
-func StartRemoteSessionForSource(conn *websocket.Conn, mcp bool) {
 	writer := &remoteWriter{conn: conn}
 	attachRemotePingHandler(conn)
-	terminalAllowed := pkg_flags.PermissionAllowed("terminal")
-	filesAllowed := pkg_flags.PermissionAllowed("files")
-	// MCP terminals are shell-only. File APIs require their own MCP file lease.
-	if mcp {
-		filesAllowed = false
-	}
-	if !remoteControlEnabled() || (!terminalAllowed && !filesAllowed) || (mcp && (!pkg_flags.PermissionAllowed("mcp") || !terminalAllowed)) {
+	if !remoteControlEnabled() {
 		_ = writer.writeJSON(map[string]any{"type": "remote.error", "message": "Remote control is disabled on this agent"})
 		return
 	}
-	var impl *terminalImpl
-	if terminalAllowed {
-		var err error
-		impl, err = newTerminalImpl()
-		if err != nil {
-			_ = writer.writeJSON(map[string]any{"type": "remote.error", "message": fmt.Sprintf("Failed to start terminal: %v", err)})
-			return
-		}
+	impl, err := newTerminalImpl()
+	if err != nil {
+		_ = writer.writeJSON(map[string]any{"type": "remote.error", "message": fmt.Sprintf("Failed to start terminal: %v", err)})
+		return
 	}
 	manager := newFileManager(writer)
 	done := make(chan struct{})
@@ -63,31 +48,19 @@ func StartRemoteSessionForSource(conn *websocket.Conn, mcp bool) {
 	defer func() {
 		close(done)
 		manager.close()
-		if impl != nil {
-			gracefulShutdown(impl.term)
-			_ = impl.term.Close()
-		}
+		gracefulShutdown(impl.term)
+		_ = impl.term.Close()
 	}()
 
-	var roots []string
-	home := ""
-	if filesAllowed {
-		roots = filesystemRoots()
-		home = userHomeDirectory()
-	}
 	_ = writer.writeJSON(map[string]any{
-		"type":             "remote.ready",
-		"terminal_enabled": terminalAllowed,
-		"files_enabled":    filesAllowed,
-		"roots":            roots,
-		"home":             home,
-		"separator":        pathSeparator(),
-		"file_transfer":    fileTransferVersion,
+		"type":          "remote.ready",
+		"roots":         filesystemRoots(),
+		"home":          userHomeDirectory(),
+		"separator":     pathSeparator(),
+		"file_transfer": fileTransferVersion,
 	})
 
-	if impl != nil {
-		go handleRemoteTerminalOutput(impl.term, output, errCh, done)
-	}
+	go handleRemoteTerminalOutput(impl.term, output, errCh, done)
 	go writeRemoteTerminalOutput(writer, output, errCh, done)
 	go func() {
 		for {
@@ -98,13 +71,7 @@ func StartRemoteSessionForSource(conn *websocket.Conn, mcp bool) {
 			}
 			switch messageType {
 			case websocket.BinaryMessage:
-				if isFileFrame(payload) && !filesAllowed {
-					continue
-				}
 				if manager.enqueueFileFrame(payload) {
-					continue
-				}
-				if impl == nil {
 					continue
 				}
 				if _, err := impl.term.Write(payload); err != nil {
@@ -122,19 +89,13 @@ func StartRemoteSessionForSource(conn *websocket.Conn, mcp bool) {
 				}
 				switch command.Type {
 				case "resize":
-					if impl != nil && command.Cols > 0 && command.Rows > 0 {
+					if command.Cols > 0 && command.Rows > 0 {
 						_ = impl.term.Resize(command.Cols, command.Rows)
 					}
 				case "heartbeat":
 					_ = writer.writeJSON(map[string]any{"type": "heartbeat"})
 				default:
 					if isFileMessage(command.Type) {
-						if !filesAllowed {
-							var request fileRequest
-							_ = json.Unmarshal(payload, &request)
-							manager.respond(request, nil, fmt.Errorf("file permission is disabled"))
-							continue
-						}
 						manager.enqueue(payload)
 					}
 				}

@@ -16,9 +16,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/terminal"
 )
 
-// Align per-stream output cap with the panel's 8 MiB agent RPC decoded wire
-// limit (up to 2 MiB stdout + 2 MiB stderr plus JSON escaping).
-const mcpOutputLimit = 2 << 20
+const mcpOutputLimit = 16 << 20
 
 type mcpRun struct {
 	cancel  context.CancelFunc
@@ -45,7 +43,7 @@ var (
 	mcpCancelled = map[string]time.Time{}
 )
 
-func parseMCPDeadlineStrict(values ...string) (time.Time, error) {
+func parseMCPDeadline(values ...string) time.Time {
 	var earliest time.Time
 	for _, value := range values {
 		value = strings.TrimSpace(value)
@@ -57,17 +55,12 @@ func parseMCPDeadlineStrict(values ...string) (time.Time, error) {
 			parsed, err = time.Parse(time.RFC3339, value)
 		}
 		if err != nil || parsed.IsZero() {
-			return time.Time{}, errors.New("invalid MCP deadline")
+			continue
 		}
 		if earliest.IsZero() || parsed.Before(earliest) {
 			earliest = parsed.UTC()
 		}
 	}
-	return earliest, nil
-}
-
-func parseMCPDeadline(values ...string) time.Time {
-	earliest, _ := parseMCPDeadlineStrict(values...)
 	return earliest
 }
 
@@ -79,15 +72,11 @@ func acceptMCPExec(params v2.MCPExecParams) (run bool, ack bool) {
 	if taskID == "" || strings.TrimSpace(params.Command) == "" {
 		return false, false
 	}
-	if !pkg_flags.PermissionAllowed("mcp") || !pkg_flags.PermissionAllowed("exec") {
+	if !pkg_flags.RemoteControlEnabled() {
 		finishTask(taskID, "remote control is disabled.", -1)
 		return false, true
 	}
-	startBy, err := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline)
-	if err != nil {
-		finishTask(taskID, "MCP execution lease has expired", -1)
-		return false, true
-	}
+	startBy := parseMCPDeadline(params.ExecutionLeaseDeadline)
 	if !startBy.IsZero() && !time.Now().UTC().Before(startBy) {
 		finishTask(taskID, "MCP execution lease has expired", -1)
 		return false, true
@@ -108,7 +97,7 @@ func executeMCPExec(params v2.MCPExecParams) {
 	if taskID == "" {
 		taskID = strings.TrimSpace(params.OperationID)
 	}
-	if !pkg_flags.PermissionAllowed("mcp") || !pkg_flags.PermissionAllowed("exec") {
+	if !pkg_flags.RemoteControlEnabled() {
 		finishTask(taskID, "remote control is disabled.", -1)
 		return
 	}
@@ -119,30 +108,18 @@ func executeMCPExec(params v2.MCPExecParams) {
 	if rejectMCPRun(taskID, params.LeaseID) {
 		return
 	}
-	deadline, deadlineErr := parseMCPDeadlineStrict(params.OperationDeadline, params.ExpiresAt)
-	if deadlineErr != nil {
-		finishTask(taskID, "MCP execution deadline exceeded", -1)
-		return
-	}
-	leaseDeadline, leaseErr := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
-	if leaseErr != nil {
-		finishTask(taskID, "MCP execution lease has expired", -1)
-		return
-	}
-	const maxMCPExecTimeout = 5 * time.Minute
-	timeout := maxMCPExecTimeout
+	deadline := parseMCPDeadline(params.OperationDeadline, params.ExpiresAt)
+	timeout := 5 * time.Minute
 	if !deadline.IsZero() {
 		remain := time.Until(deadline)
 		if remain <= 0 {
 			finishTask(taskID, "MCP execution deadline exceeded", -1)
 			return
 		}
-		if remain < timeout {
-			timeout = remain
-		}
+		timeout = remain
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	registerMCPRun(taskID, params.LeaseID, cancel, leaseDeadline)
+	registerMCPRun(taskID, params.LeaseID, cancel, parseMCPDeadline(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt))
 	defer func() {
 		cancel()
 		unregisterMCPRun(taskID)
@@ -169,15 +146,11 @@ func acceptMCPFile(params v2.MCPFileParams) (run bool, ack bool) {
 	if taskID == "" || len(bytes.TrimSpace(params.Request)) == 0 {
 		return false, false
 	}
-	if !pkg_flags.PermissionAllowed("mcp") || !pkg_flags.PermissionAllowed("files") {
+	if !pkg_flags.RemoteControlEnabled() {
 		finishTask(taskID, "remote control is disabled.", -1)
 		return false, true
 	}
-	startBy, err := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
-	if err != nil {
-		finishTask(taskID, "MCP file deadline exceeded", -1)
-		return false, true
-	}
+	startBy := parseMCPDeadline(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
 	if !startBy.IsZero() && !time.Now().UTC().Before(startBy) {
 		finishTask(taskID, "MCP file deadline exceeded", -1)
 		return false, true
@@ -198,7 +171,7 @@ func executeMCPFile(params v2.MCPFileParams) {
 	if taskID == "" {
 		return
 	}
-	if !pkg_flags.PermissionAllowed("mcp") || !pkg_flags.PermissionAllowed("files") {
+	if !pkg_flags.RemoteControlEnabled() {
 		finishTask(taskID, "remote control is disabled.", -1)
 		return
 	}
@@ -210,30 +183,18 @@ func executeMCPFile(params v2.MCPFileParams) {
 	if rejectMCPRun(taskID, params.LeaseID) {
 		return
 	}
-	deadline, deadlineErr := parseMCPDeadlineStrict(params.OperationDeadline, params.ExpiresAt)
-	if deadlineErr != nil {
-		finishTask(taskID, "MCP file deadline exceeded", -1)
-		return
-	}
-	leaseDeadline, leaseErr := parseMCPDeadlineStrict(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt)
-	if leaseErr != nil {
-		finishTask(taskID, "MCP execution lease has expired", -1)
-		return
-	}
-	const maxMCPFileTimeout = 45 * time.Second
-	timeout := maxMCPFileTimeout
+	deadline := parseMCPDeadline(params.OperationDeadline, params.ExpiresAt)
+	timeout := 45 * time.Second
 	if !deadline.IsZero() {
 		remain := time.Until(deadline)
 		if remain <= 0 {
 			finishTask(taskID, "MCP file deadline exceeded", -1)
 			return
 		}
-		if remain < timeout {
-			timeout = remain
-		}
+		timeout = remain
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	registerMCPRun(taskID, params.LeaseID, cancel, leaseDeadline)
+	registerMCPRun(taskID, params.LeaseID, cancel, parseMCPDeadline(params.ExecutionLeaseDeadline, params.OperationDeadline, params.ExpiresAt))
 	defer func() {
 		cancel()
 		unregisterMCPRun(taskID)
@@ -426,10 +387,7 @@ func expireMCPLease(leaseID string) {
 }
 
 func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
-	if err := ctx.Err(); err != nil {
-		return err.Error(), -1
-	}
-	cmd, cleanup, err := buildTaskCommandContext(ctx, command)
+	cmd, cleanup, err := buildTaskCommand(command)
 	if err != nil {
 		return err.Error(), -1
 	}
@@ -443,9 +401,6 @@ func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
 	stderr := newLimitedWriter(mcpOutputLimit)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	if err := ctx.Err(); err != nil {
-		return err.Error(), -1
-	}
 	if err := cmd.Start(); err != nil {
 		return err.Error(), -1
 	}
@@ -455,11 +410,7 @@ func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
 	select {
 	case <-ctx.Done():
 		killMCPProcess(cmd)
-		select {
-		case waitErr = <-done:
-		case <-time.After(5 * time.Second):
-			waitErr = ctx.Err()
-		}
+		waitErr = <-done
 		if ctx.Err() != nil && waitErr == nil {
 			waitErr = ctx.Err()
 		}
@@ -490,7 +441,6 @@ func runMCPCommand(ctx context.Context, command, cwd string) (string, int) {
 }
 
 type limitedWriter struct {
-	mu        sync.Mutex
 	buf       bytes.Buffer
 	limit     int
 	truncated bool
@@ -501,8 +451,6 @@ func newLimitedWriter(limit int) *limitedWriter {
 }
 
 func (writer *limitedWriter) Write(p []byte) (int, error) {
-	writer.mu.Lock()
-	defer writer.mu.Unlock()
 	if writer.limit <= 0 {
 		return len(p), nil
 	}
@@ -520,21 +468,18 @@ func (writer *limitedWriter) Write(p []byte) (int, error) {
 }
 
 func (writer *limitedWriter) bytes() []byte {
-	writer.mu.Lock()
-	defer writer.mu.Unlock()
-	out := append([]byte(nil), writer.buf.Bytes()...)
+	raw := writer.buf.Bytes()
 	if !writer.truncated {
-		return out
+		return raw
 	}
-	for len(out) > 0 && out[len(out)-1]&0xc0 == 0x80 {
-		out = out[:len(out)-1]
+	trimmed := append([]byte(nil), raw...)
+	for len(trimmed) > 0 && trimmed[len(trimmed)-1]&0xc0 == 0x80 {
+		trimmed = trimmed[:len(trimmed)-1]
 	}
-	return append(out, []byte("\n[truncated]")...)
+	return append(trimmed, []byte("\n[truncated]")...)
 }
 
 func (writer *limitedWriter) len() int {
-	writer.mu.Lock()
-	defer writer.mu.Unlock()
 	return writer.buf.Len()
 }
 

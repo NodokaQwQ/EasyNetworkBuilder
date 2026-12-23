@@ -60,7 +60,7 @@ func launchHasLegacyAutoDiscovery(args, env []string) bool {
 func requireSavedIdentityForLegacyLaunch(args, environ []string, collected spec, fromDir string) error {
 	launchArgs := args
 	if len(collected.Args) > 0 {
-		prefix := "Lite-Plus-agent"
+		prefix := "node"
 		if len(args) > 0 {
 			prefix = args[0]
 		}
@@ -78,7 +78,7 @@ func requireSavedIdentityForLegacyLaunch(args, environ []string, collected spec,
 		return nil
 	}
 	if err := ValidateSavedIdentityFile(filepath.Join(fromDir, savedIdentityFileName)); err != nil {
-		return fmt.Errorf("auto-discovery registration is no longer available; open the original node in ENB and copy a normal -e -t install command (%v)", err)
+		return fmt.Errorf("auto-discovery registration is no longer available; open the original node in Lite and copy a normal -e -t install command (%v)", err)
 	}
 	return nil
 }

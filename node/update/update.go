@@ -22,18 +22,14 @@ import (
 )
 
 var (
-	CurrentVersion string = "0.2.21"
-	// Repo is the Plus agent GitHub release channel. Do not point at Lite-agent.
-	Repo string = "nuomiiiii/Lite-Plus-agent"
+	CurrentVersion string = "0.3.0"
+	Repo           string = "NodokaQwQ/EasyNetworkBuilder"
 )
 
 const (
 	snapshotVersionPrefix     = "Snapshot-"
 	containerMarkerPath       = "/.enb-node-container"
-	plusContainerMarkerPath   = "/.lite-plus-agent-container"
-	liteContainerMarkerPath   = "/.lite-agent-container"
-	legacyContainerMarkerPath = "/.komari-agent-container"
-	releaseAssetPrefix        = "Lite-Plus-agent"
+	legacyContainerMarkerPath = "/.lite-agent-container"
 	githubAPIBaseURL          = "https://api.github.com"
 	regularCheckInterval      = 6 * time.Hour
 	retryCheckInterval        = 15 * time.Minute
@@ -132,21 +128,6 @@ func parseVersion(ver string) (comparableVersion, error) {
 	return comparableVersion{base: base, revision: revision, explicitRevision: true}, nil
 }
 
-// BumpPatch adds one to the fourth Plus-agent segment (0.0.0.1 → 0.0.0.2).
-func BumpPatch(version string) (string, error) {
-	parsed, err := parseVersion(version)
-	if err != nil {
-		return "", err
-	}
-	if !parsed.explicitRevision {
-		return "", fmt.Errorf("plus-agent version %q must have four numeric segments", version)
-	}
-	parsed.revision++
-	parsed.base.Pre = nil
-	parsed.base.Build = nil
-	return parsed.String(), nil
-}
-
 // compareVersions keeps the historical 2.1.x same-release suffix ordering.
 // For example, 2.1.62 is the second refresh of 2.1.6, while 2.1.7 is the
 // next feature release. Other version lines retain standard semver ordering.
@@ -222,7 +203,7 @@ func assetName(prefix, goos, goarch string) string {
 }
 
 func expectedAssetName(goos, goarch string) string {
-	return assetName(releaseAssetPrefix, goos, goarch)
+	return assetName("node", goos, goarch)
 }
 
 func expectedAssetNames(goos, goarch string) []string {
@@ -313,12 +294,14 @@ func snapshotNeedsUpdate(currentVersion string, latest snapshotReleaseCandidate)
 }
 
 func isContainerAgent() bool {
-	for _, marker := range []string{containerMarkerPath, plusContainerMarkerPath, liteContainerMarkerPath, legacyContainerMarkerPath} {
-		if _, err := os.Stat(marker); err == nil {
-			return true
-		}
+	if _, err := os.Stat(containerMarkerPath); err == nil {
+		return true
 	}
-	return false
+	if _, err := os.Stat(legacyContainerMarkerPath); err == nil {
+		return true
+	}
+	_, err := os.Stat("/.komari-agent-container")
+	return err == nil
 }
 
 func listUpdateReleases() (owner, repo string, releases []githubRelease, err error) {
@@ -358,7 +341,7 @@ func listGitHubReleases(owner, repo string) ([]githubRelease, error) {
 		}
 
 		req.Header.Set("Accept", "application/vnd.github+json")
-		req.Header.Set("User-Agent", "Lite-Plus-agent")
+		req.Header.Set("User-Agent", "node")
 		if token := os.Getenv("GITHUB_TOKEN"); token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -548,25 +531,8 @@ func checkAndUpdateSnapshot(updater *selfupdate.Updater) error {
 	return nil
 }
 
-func updateChannelConfigured() bool {
-	repo := strings.TrimSpace(Repo)
-	if repo == "" {
-		return false
-	}
-	switch strings.ToLower(repo) {
-	case "nuomiiiii/lite-agent", "nuomiiiii/komari-agent":
-		return false
-	default:
-		return true
-	}
-}
-
 // CheckAndUpdate checks GitHub for a newer agent and applies it.
 func CheckAndUpdate() error {
-	if !updateChannelConfigured() {
-		log.Println("Automatic updates are disabled: Plus update channel is not configured.")
-		return nil
-	}
 	log.Println("Checking update...")
 
 	http.DefaultClient = dnsresolver.GetHTTPClient(60 * time.Second)
