@@ -202,6 +202,7 @@
       "cpuHistory": "CPU 历史数据",
       "cpuUsage": "CPU 使用率",
       "dailyTraffic": "每日网络流量",
+      "dailyTrafficEstimated": "按网络采样估算，仅统计有连续记录的时段。",
       "diskHistory": "Disk 历史用量",
       "diskTotal": "磁盘",
       "diskUsage": "磁盘使用率",

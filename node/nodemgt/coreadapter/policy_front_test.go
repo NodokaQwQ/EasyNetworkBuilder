@@ -30,6 +30,18 @@ func TestSnapshotAckKeepsBytesAfterCapture(t *testing.T) {
 	}
 }
 
+func TestSeedUnackedUsageClosesQuotaRoomAfterCoreSwitch(t *testing.T) {
+	p := newPolicyEngine()
+	p.sync([]UserSpec{{ID: "u1", QuotaBytes: 100}}, nil)
+	p.seedUnackedUsage(map[string]int64{"u1": 90})
+	if got := p.quota.Room("u1"); got != 10 {
+		t.Fatalf("quota room after carry = %d, want 10", got)
+	}
+	if _, _, ok := p.quota.Add("u1", 11); ok {
+		t.Fatal("carried usage did not constrain the replacement core")
+	}
+}
+
 func TestSnapshotRetryBeforeAck(t *testing.T) {
 	p := newPolicyEngine()
 	p.sync([]UserSpec{{ID: "u1", UUID: "alice", Password: "pw"}}, nil)

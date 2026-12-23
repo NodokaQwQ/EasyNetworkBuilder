@@ -18,19 +18,16 @@ func ApplyNodePermissions(ctx context.Context, p Profile, policy Policy) error {
 }
 
 func nodePermissionsScript(policy Policy) string {
-	image := policy.NodeImage
-	if image == "" {
-		image = NodeImage
-	}
 	// Revalidate even when called outside the RPC layer.
-	if !imageDigest.MatchString(image) {
+	if policy.NodeImage != "" && !imageDigest.MatchString(policy.NodeImage) {
 		return "exit 1"
 	}
-	override := fmt.Sprintf("services:\n  node:\n    image: %s\n    command: [\"--disable-auto-update\", \"--enable-remote-control=%t\", %s]\n", image, policy.NodeAllowlist() != "none", strconv.Quote("--remote-permissions="+policy.NodeAllowlist()))
+	override := fmt.Sprintf("    command: [\"--disable-auto-update\", \"--enable-remote-control=%t\", %s]\n", policy.NodeAllowlist() != "none", strconv.Quote("--remote-permissions="+policy.NodeAllowlist()))
 	check := ""
 	if policy.NodeContainers {
 		override += "    volumes:\n      - type: bind\n        source: /var/run/docker.sock\n        target: /var/run/docker.sock\n        bind:\n          create_host_path: false\n"
-		check = "test -S /var/run/docker.sock\ndocker run --rm --network none --read-only " + quote(image) + " --help | grep -q -- '--host-containers-supported'\n"
+		check = `test -S /var/run/docker.sock
+docker run --rm --pull never --network none --read-only "$enb_image" --help | grep -q -- '--host-containers-supported'`
 	}
 	return `set -eu
 ` + loginDeploymentPaths + `
@@ -49,33 +46,52 @@ test ! -L "$enb_target"
 test -d "$enb_target/nodemgt"
 test ! -L "$enb_target/nodemgt"
 cd "$enb_target"
+` + nodeUpdateCompose + `
 test "$(docker compose -p enb-managed-node -f compose.yaml config --services)" = node
-` + managedBaseImageGuard() + `
-# Only the known deployment command may be replaced. Refuse hand-edited runtime
-# arguments rather than silently removing them from an existing installation.
+test "$(enb_compose config --services)" = node
 umask 077
 enb_config=$(mktemp "$enb_target/.permissions-check.XXXXXXXX")
 trap 'rm -f -- "$enb_config"' EXIT
+# Validate exactly one image in both the base and the effective configuration.
+# Check the complete output before shell substitution can trim blank lines.
+enb_read_image() {
+  "$@" config --images > "$enb_config" || return 1
+  LC_ALL=C awk -F: '
+    NF == 2 && $1 ~ /^((docker[.]io\/)?nodokaqwq\/enb@)?sha256$/ && length($2) == 64 && $2 ~ /^[0-9a-f]+$/ {image=$0}
+    END {if (NR != 1 || image == "") exit 1; print image}
+  ' "$enb_config"
+}
+enb_read_image docker compose -p enb-managed-node -f compose.yaml >/dev/null
+enb_image=$(enb_read_image enb_compose)
+enb_requested=` + quote(policy.NodeImage) + `
+if [ -n "$enb_requested" ]; then enb_image=$enb_requested; fi
+# Only the known deployment command may be replaced. Refuse hand-edited runtime
+# arguments rather than silently removing them from an existing installation.
 docker compose -p enb-managed-node -f compose.yaml config --format json > "$enb_config"
 awk '{config=config $0} END {gsub(/[[:space:]]/, "", config); if (config !~ /"command":\["--disable-auto-update"\]/) exit 1}' "$enb_config"
 rm -f -- "$enb_config"
-docker image inspect ` + quote(image) + ` >/dev/null 2>&1 || docker pull ` + quote(image) + `
+case "$enb_image" in
+  sha256:*)
+    # Relay and rollback IDs are local only, never registry references.
+    enb_id=$(docker image inspect -f '{{.Id}}' "$enb_image")
+    test "$enb_id" = "$enb_image" ;;
+  *) docker image inspect "$enb_image" >/dev/null 2>&1 || docker pull "$enb_image" ;;
+esac
 # Fail closed BEFORE replacing configuration: old Agents ignore no permissions.
-docker run --rm --network none --read-only ` + quote(image) + ` --help | grep -q -- '--remote-permissions'
+docker run --rm --pull never --network none --read-only "$enb_image" --help | grep -q -- '--remote-permissions'
 ` + check + `
-umask 077
 enb_override=$(mktemp "$enb_target/.permissions.XXXXXXXX")
 trap 'rm -f -- "$enb_override"' EXIT
-printf '%s' ` + quote(override) + ` > "$enb_override"
+printf 'services:\n  node:\n    image: %s\n%s' "$enb_image" ` + quote(override) + ` > "$enb_override"
 docker compose -p enb-managed-node -f compose.yaml -f "$enb_override" config --quiet
 test "$(docker compose -p enb-managed-node -f compose.yaml -f "$enb_override" config --services)" = node
 mv -- "$enb_override" permissions.yaml
-if [ -f node-version.yaml ]; then
-  printf 'services:\n  node:\n    image: %s\n' ` + quote(image) + ` > node-version.yaml.tmp
-  mv node-version.yaml.tmp node-version.yaml
+if [ -n "$enb_requested" ] && [ -f node-version.yaml ]; then
+  enb_override=$(mktemp "$enb_target/.node-version.XXXXXXXX")
+  printf 'services:\n  node:\n    image: %s\n' "$enb_image" > "$enb_override"
+  mv -- "$enb_override" node-version.yaml
 fi
-` + nodeUpdateCompose + `
-enb_compose up -d --no-deps --force-recreate node
+enb_compose up -d --no-deps --force-recreate --pull never node
 test -n "$(enb_compose ps --status running -q node)"
 `
 }

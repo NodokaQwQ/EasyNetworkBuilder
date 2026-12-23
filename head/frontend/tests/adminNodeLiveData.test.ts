@@ -225,6 +225,8 @@ test("server details open an overview billing metrics page", () => {
   assert.doesNotMatch(usageSource, /points\[0\]\.time/);
   assert.match(usageSource, /\/api\/records\/load/);
   assert.match(usageSource, /\/api\/admin\/client\/\$\{encodeURIComponent\(node\.uuid\)\}\/traffic-daily/);
+  assert.match(usageSource, /setDailyStatus\(estimatedDaily\.length > 0 \? "estimated" : "unavailable"\)/);
+  assert.match(usageSource, /dailyFromNetworkRecords/);
   assert.match(usageSource, /nodeTrafficType\(node\)/);
   assert.match(usageSource, /trafficUsed\(trafficType/);
   assert.doesNotMatch(usageSource, /Math\.max\(inbound/);

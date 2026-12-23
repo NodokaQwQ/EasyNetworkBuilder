@@ -8,6 +8,15 @@
 | `node/` | https://github.com/nuomiiiii/Lite-Plus-agent | `2e33a53227a15640390a78ef261cfd6b055351c9` |
 | `head/frontend/` | https://github.com/nuomiiiii/Lite-Plus-web | `d34e60a37544ecdfdfba9dbbf4e897c828585ef2` |
 
+## 最终上游
+
+Lite 与 Lite-Plus 的最终上游为 [Komari](https://github.com/komari-monitor/komari)。
+ENB 当前 Head 直接导入的是 Lite-Plus；Komari 是其最终上游来源，当前主分支核验提交为
+`745e6f0f2d41cfabf295f0137812db9031b2015e`。
+
+Lite-Plus-agent 的最终上游为 [Komari Agent](https://github.com/komari-monitor/komari-agent)，
+当前主分支核验提交为 `90ce9ce28c7481ebeaef94fca7fa66030675911d`。
+
 上表用于追溯导入来源，现有源码包含后续 ENB 改动。各目录和依赖保留其许可证与版权声明。
 
 后续同步上游应显式导入并审阅，不在这三个目录中运行面向上游的 `git push`。本地备份与运维状态不属于公开发行内容。
@@ -21,6 +30,14 @@
 - 子目录 `.github/` 是导入的上游自动化历史，不是本仓库生效的工作流。ENB 使用根 `.github/workflows/` 与 `scripts/release.py`；不要通过旧安装/自动发布脚本向上游发版。
 
 完整许可范围见 [LICENSE](LICENSE)。
+
+## Node 许可证边界
+
+Komari Agent 的原始许可证是 MIT，但 Lite-Plus-agent 在其 `0.0.0.1` 发布中将自身
+许可证改为 GPLv3；当前 Node 还包含 Lite-Plus-agent 与 ENB 的后续改动，以及进程内
+集成的 sing-box/Xray。仅替换 Docker 基础镜像、程序名或上游链接，不能把这些派生代码
+重新授权为 MITNC-1.0。若要让 Node 采用 MITNC-1.0，需要取得相关权利人的授权，或以
+Komari Agent 为起点对非 Komari 部分进行独立重写并重新审计依赖；本次没有冒充完成该迁移。
 
 ## 提交历史与发布源码
 

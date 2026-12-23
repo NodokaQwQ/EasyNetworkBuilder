@@ -36,6 +36,9 @@ class ComponentLayoutTests(unittest.TestCase):
         self.assertIn("not a project offered in its entirety", licensing)
         self.assertIn(f"{HEAD_FRONTEND}/LICENSE", licensing)
         self.assertIn("Third-party material is excluded", licensing)
+        mitnc = (ROOT / "LICENSES/MITNC.txt").read_text()
+        self.assertIn("MIT + NO CLAUDE License (MITNC-1.0)", mitnc)
+        self.assertIn("SPDX-License-Identifier: LicenseRef-MITNC-1.0", mitnc)
 
     def test_official_dockerfiles_use_current_inputs(self):
         for name, component, directory in (
@@ -53,6 +56,19 @@ class ComponentLayoutTests(unittest.TestCase):
         text = (ROOT / "deploy/easytier/Dockerfile").read_text()
         self.assertIn(f"COPY {HEAD_FRONTEND}/ ./", text)
         self.assertIn(f"COPY {HEAD_FRONTEND}/package*.json ./", text)
+
+    def test_node_dockerfile_declares_release_identity_labels(self):
+        text = (ROOT / "deploy/easytier/Node.Dockerfile").read_text()
+        version = json.loads((ROOT / "releases/versions.json").read_text())["node"]
+        self.assertEqual(re.findall(r"(?m)^ARG ENB_VERSION=(.*)$", text), [version, version])
+        self.assertIn("node/update.CurrentVersion=${ENB_VERSION}", text)
+        for label in (
+            'org.opencontainers.image.licenses="GPL-3.0"',
+            'io.enb.component="node"',
+            'io.enb.line="lite"',
+            'io.enb.source_tag="node-v$ENB_VERSION"',
+        ):
+            self.assertIn(label, text)
 
     def test_frontend_and_theme_paths(self):
         for filename in ("package.json", "package-lock.json"):

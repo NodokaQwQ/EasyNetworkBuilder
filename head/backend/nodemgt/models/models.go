@@ -206,11 +206,16 @@ func (Assignment) TableName() string { return "nodemgt_assignments" }
 
 type QuotaLedger struct {
 	ID        string    `json:"id" gorm:"type:varchar(36);primaryKey"`
-	UserID    string    `json:"user_id" gorm:"type:varchar(36);index;not null"`
+	UserID    string    `json:"user_id" gorm:"type:varchar(36);index;not null;uniqueIndex:usage_head"`
 	Delta     int64     `json:"delta" gorm:"not null"`
-	Reason    string    `json:"reason" gorm:"type:varchar(32);not null"`
+	Reason    string    `json:"reason" gorm:"type:varchar(32);not null;index:ledger_retention"`
 	OpID      string    `json:"operation_id" gorm:"type:varchar(64);uniqueIndex"`
-	CreatedAt time.Time `json:"created_at"`
+	CreatedAt time.Time `json:"created_at" gorm:"index:ledger_retention"`
+	// Only the latest accepted batch per (user, node) owns this slot. NULL
+	// allows multiple historical rows, including pre-migration opaque hashes.
+	UsageNode       *string `json:"-" gorm:"type:varchar(36);uniqueIndex:usage_head"`
+	UsageBatchID    string  `json:"-" gorm:"type:varchar(255);not null;default:''"`
+	UsageAckOpsJSON string  `json:"-" gorm:"type:longtext;not null;default:''"`
 }
 
 func (QuotaLedger) TableName() string { return "nodemgt_quota_ledger" }

@@ -160,3 +160,115 @@ esac
 		})
 	}
 }
+
+func TestNodePermissionScriptKeepsEffectiveImage(t *testing.T) {
+	base := "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("a", 64)
+	version := "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("b", 64)
+	short := "nodokaqwq/enb@sha256:" + strings.Repeat("d", 64)
+	id := "sha256:" + strings.Repeat("c", 64)
+	for _, test := range []struct {
+		name, base, permissions, version, requested, localID, want string
+	}{
+		{name: "base digest", base: base, want: base},
+		{name: "permissions override", base: base, permissions: short, want: short},
+		{name: "version wins", base: base, permissions: short, version: version, want: version},
+		{name: "explicit digest", base: base, version: version, requested: short, want: short},
+		{name: "relayed config id", base: id, localID: id, want: id},
+		{name: "rollback config id", base: base, version: id, localID: id, want: id},
+		{name: "missing local id", base: id},
+		{name: "wrong local id", base: id, localID: "sha256:" + strings.Repeat("e", 64)},
+		{name: "explicit id", base: base, requested: id, localID: id},
+		{name: "invalid base masked by override", base: "other/enb@" + id, version: version},
+		{name: "mutable tag", base: base, version: "nodokaqwq/enb:latest"},
+		{name: "unknown repository", base: base, permissions: "example.invalid/" + short},
+		{name: "short id", base: base, version: id[:len(id)-1]},
+		{name: "invalid digest", base: base, version: version[:len(version)-1] + "x"},
+		{name: "multiple images", base: base, version: version + "\n" + short},
+		{name: "additional blank line", base: base, version: version + "\n"},
+		{name: "missing image"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			home := t.TempDir()
+			home, _ = filepath.EvalSymlinks(home)
+			target := filepath.Join(home, "enb", "node")
+			if err := os.MkdirAll(filepath.Join(target, "nodemgt"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			files := map[string]string{"compose.yaml": "base", ".env": "env"}
+			if test.permissions != "" {
+				files["permissions.yaml"] = "old"
+			}
+			if test.version != "" {
+				files["node-version.yaml"] = "# keep\nservices:\n  node:\n    image: " + test.version + "\n"
+			}
+			for name, value := range files {
+				if err := os.WriteFile(filepath.Join(target, name), []byte(value), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			bin := filepath.Join(home, "bin")
+			if err := os.Mkdir(bin, 0700); err != nil {
+				t.Fatal(err)
+			}
+			fake := `#!/bin/sh
+case "$*" in
+  *"config --services"*) echo node;;
+  *"config --images"*)
+    image=$BASE
+    for arg do
+      case "$arg" in
+        permissions.yaml) image=$PERMISSIONS;;
+        node-version.yaml) image=$VERSION;;
+      esac
+    done
+    printf '%s\n' "$image";;
+  *"config --format json"*) echo '{"services":{"node":{"command":["--disable-auto-update"]}}}';;
+  "image inspect -f {{.Id}} "*) test -n "$LOCAL_ID" || exit 1; echo "$LOCAL_ID";;
+  "pull "*) echo pull >> "$TEST_LOG"; exit 1;;
+  "run "*) echo "$*" >> "$TEST_LOG"; echo --remote-permissions;;
+  *"up -d"*) echo "$*" >> "$TEST_LOG";;
+  *"ps --status running"*) echo running;;
+esac
+`
+			for name, script := range map[string]string{"docker": fake, "flock": "#!/bin/sh\nexit 0\n"} {
+				if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			script := nodePermissionsScript(Policy{NodeTerminal: true, NodeImage: test.requested})
+			script = strings.ReplaceAll(script, "test ! -e /opt/enb/node\n", "")
+			script = strings.ReplaceAll(script, "test ! -L /opt/enb/node\n", "")
+			cmd := exec.Command("sh", "-c", script, "enb", home)
+			log := filepath.Join(home, "log")
+			cmd.Env = []string{"PATH=" + bin + ":/usr/bin:/bin", "TEST_LOG=" + log, "BASE=" + test.base,
+				"PERMISSIONS=" + test.permissions, "VERSION=" + test.version, "LOCAL_ID=" + test.localID}
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != (test.want != "") {
+				t.Fatalf("unexpected result %v %s", err, out)
+			}
+			events, _ := os.ReadFile(log)
+			if test.want == "" {
+				if len(events) != 0 {
+					t.Fatalf("acted on invalid image: %s", events)
+				}
+			} else {
+				if !strings.Contains(string(events), " "+test.want+" --help\n") || !strings.Contains(string(events), "--force-recreate --pull never node") {
+					t.Fatalf("wrong capability check or recreate: %s", events)
+				}
+				if test.requested != "" && test.version != "" {
+					files["node-version.yaml"] = "services:\n  node:\n    image: " + test.want + "\n"
+				}
+			}
+			for _, name := range []string{"permissions.yaml", "node-version.yaml"} {
+				got, err := os.ReadFile(filepath.Join(target, name))
+				if name == "permissions.yaml" && test.want != "" {
+					if !strings.Contains(string(got), "    image: "+test.want+"\n") {
+						t.Fatalf("wrong permission image: %s", got)
+					}
+				} else if want, exists := files[name]; exists && (err != nil || string(got) != want) || !exists && !os.IsNotExist(err) {
+					t.Fatalf("unexpected %s: %s %v", name, got, err)
+				}
+			}
+		})
+	}
+}

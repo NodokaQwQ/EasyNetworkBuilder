@@ -92,6 +92,10 @@ type Core interface {
 	LiveInbounds() bool
 }
 
+type unackedUsageSeeder interface {
+	SeedUnackedUsage(map[string]int64)
+}
+
 func All() []Core {
 	return []Core{NewXray(), NewSingBox()}
 }

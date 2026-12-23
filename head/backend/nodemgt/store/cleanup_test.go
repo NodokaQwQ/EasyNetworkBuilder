@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -44,6 +45,20 @@ func TestCleanupUsageLedgerDropsUsageKeepsAssignAndTopup(t *testing.T) {
 	require.NoError(t, st.CleanupExpired(now))
 
 	require.ElementsMatch(t, []string{assign, topup}, ledgerIDs(t, st))
+}
+
+func TestCleanupUsageLedgerCompactsDedupHistory(t *testing.T) {
+	st := testDB(t)
+	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
+	dedup := insertLedger(t, st, "user-keep", "usage_dedup", "dedup-old", 10, now.Add(-365*24*time.Hour))
+	dedupOther := insertLedger(t, st, "user-other", "usage_dedup", "dedup-other", 10, now.Add(-365*24*time.Hour))
+
+	require.NoError(t, st.CleanupExpired(now))
+	require.NotContains(t, ledgerIDs(t, st), dedup)
+	require.NotContains(t, ledgerIDs(t, st), dedupOther)
+	var head models.QuotaLedger
+	require.NoError(t, st.DB().Where("user_id = ? AND reason = ? AND usage_node = ?", "user-keep", "usage_dedup", "").First(&head).Error)
+	require.Contains(t, head.UsageAckOpsJSON, "dedup-old")
 }
 
 func TestCleanupFinishedCommandsStripsPayloadAndDropsOld(t *testing.T) {
@@ -140,6 +155,60 @@ func TestApplyUsageBatchIsIdempotent(t *testing.T) {
 	got, err = st.GetUser(user.ID)
 	require.NoError(t, err)
 	require.Equal(t, "u:batch-2", got.LastUsageOp)
+}
+
+func TestUsageDedupUsesNodeHeadsAndDoesNotOrderBatchIDs(t *testing.T) {
+	st := testDB(t)
+	user := &models.NodeUser{NodeUUID: "n1", Username: "bounded-usage"}
+	require.NoError(t, st.UpsertUser(user))
+
+	require.NoError(t, st.AddUserUsage("n1", user.ID, "z-batch", 100))
+	require.NoError(t, st.AddUserUsage("n1", user.ID, "a-batch", 200))
+	require.NoError(t, st.AddUserUsage("n2", user.ID, "a-batch", 300))
+	require.ErrorIs(t, st.AddUserUsage("n1", user.ID, "z-batch", 100), ErrConflict)
+	require.ErrorIs(t, st.AddUserUsage("n2", user.ID, "a-batch", 300), ErrConflict)
+
+	got, err := st.GetUser(user.ID)
+	require.NoError(t, err)
+	require.Equal(t, int64(600), got.UsedBytes)
+	var heads int64
+	require.NoError(t, st.DB().Model(&models.QuotaLedger{}).
+		Where("user_id = ? AND reason = ? AND usage_node IS NOT NULL", user.ID, ledgerReasonUsageDedup).
+		Count(&heads).Error)
+	require.Equal(t, int64(2), heads)
+}
+
+func TestUsageDedupHeadRemainsBoundedAndSurvivesCleanup(t *testing.T) {
+	st := testDB(t)
+	user := &models.NodeUser{NodeUUID: "n1", Username: "bounded-usage-list"}
+	require.NoError(t, st.UpsertUser(user))
+	for i := 0; i < maxUsageDedupAcks+8; i++ {
+		require.NoError(t, st.AddUserUsage("n1", user.ID, uuid.NewString(), 1))
+	}
+	require.NoError(t, st.CleanupExpired(time.Now().UTC().Add(24*time.Hour)))
+
+	var head models.QuotaLedger
+	require.NoError(t, st.DB().Where("user_id = ? AND reason = ? AND usage_node = ?", user.ID, ledgerReasonUsageDedup, "n1").First(&head).Error)
+	var ops []string
+	require.NoError(t, json.Unmarshal([]byte(head.UsageAckOpsJSON), &ops))
+	require.Len(t, ops, maxUsageDedupAcks)
+	var dedupRows int64
+	require.NoError(t, st.DB().Model(&models.QuotaLedger{}).
+		Where("user_id = ? AND reason = ?", user.ID, ledgerReasonUsageDedup).Count(&dedupRows).Error)
+	require.Equal(t, int64(1), dedupRows)
+}
+
+func TestLegacyDedupIsIdempotentAfterCompaction(t *testing.T) {
+	st := testDB(t)
+	user := &models.NodeUser{NodeUUID: "n1", Username: "legacy-usage"}
+	require.NoError(t, st.UpsertUser(user))
+	opID := UsageDedupOpID("n1", "offline-batch", user.ID)
+	insertLedger(t, st, user.ID, ledgerReasonUsageDedup, opID, 100, time.Now().UTC().Add(-48*time.Hour))
+	require.NoError(t, st.CleanupExpired(time.Now().UTC()))
+	require.ErrorIs(t, st.AddUserUsage("n1", user.ID, "offline-batch", 100), ErrConflict)
+	got, err := st.GetUser(user.ID)
+	require.NoError(t, err)
+	require.Zero(t, got.UsedBytes)
 }
 
 func insertLedger(t *testing.T, st *Store, userID, reason, opID string, delta int64, created time.Time) string {

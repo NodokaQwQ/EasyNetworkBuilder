@@ -244,27 +244,9 @@ func (s *Store) NodeSnapshot(nodeUUID string) (map[string]any, error) {
 		}
 	}
 	at := now()
-	var ackedUsageOps []string
-	if len(userIDs) > 0 {
-		cutoff := at.Add(-2 * time.Hour)
-		seenOps := map[string]struct{}{}
-		for _, chunk := range chunkStrings(userIDs, sqliteChunkSize) {
-			var ops []string
-			if err := s.db.Model(&models.QuotaLedger{}).
-				Where("user_id IN ? AND reason = ? AND created_at >= ?", chunk, ledgerReasonUsageDedup, cutoff).
-				Pluck("op_id", &ops).Error; err != nil {
-				return nil, err
-			}
-			for _, op := range ops {
-				if op == "" {
-					continue
-				}
-				if _, ok := seenOps[op]; !ok {
-					seenOps[op] = struct{}{}
-					ackedUsageOps = append(ackedUsageOps, op)
-				}
-			}
-		}
+	ackedUsageOps, err := s.ackedUsageOps(nodeUUID, userIDs)
+	if err != nil {
+		return nil, err
 	}
 	snapUsers := make([]snapshotUser, 0, len(users))
 	for _, u := range users {

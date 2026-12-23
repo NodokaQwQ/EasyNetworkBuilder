@@ -1,6 +1,6 @@
 # ENB Node
 
-ENB Node 上报服务器指标、执行网络探测、运行代理内核，并处理已授权的远程操作。项目基于 [Lite-Plus-agent](https://github.com/nuomiiiii/Lite-Plus-agent)，使用 [GPLv3](LICENSE)。
+ENB Node 上报服务器指标、执行网络探测、运行代理内核，并处理已授权的远程操作。项目基于 [Lite-Plus-agent](https://github.com/nuomiiiii/Lite-Plus-agent)，其最终上游为 [Komari Agent](https://github.com/komari-monitor/komari-agent)，当前组件使用 [GPLv3](LICENSE)。仅更换基础镜像或上游链接不会改变该许可证；要迁移到 MITNC-1.0，需要另行重写或取得权利人授权。
 
 ## ENB 部署与升级
 

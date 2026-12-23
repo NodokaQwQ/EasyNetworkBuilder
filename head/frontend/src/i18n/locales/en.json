@@ -202,6 +202,7 @@
       "cpuHistory": "CPU history",
       "cpuUsage": "CPU usage",
       "dailyTraffic": "Daily network traffic",
+      "dailyTrafficEstimated": "Estimated from network samples. Only periods with continuous readings are included.",
       "diskHistory": "Disk history",
       "diskTotal": "Disk",
       "diskUsage": "Disk usage",

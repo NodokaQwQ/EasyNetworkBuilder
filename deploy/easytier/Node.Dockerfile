@@ -1,7 +1,7 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine3.23 AS build
 ARG TARGETOS
 ARG TARGETARCH
-ARG ENB_VERSION=0.2.21
+ARG ENB_VERSION=0.3.0
 WORKDIR /src
 ENV GODEBUG=http2client=0 CGO_ENABLED=0
 # Let the target build fetch only its dependencies. `go mod download` without
@@ -9,9 +9,13 @@ ENV GODEBUG=http2client=0 CGO_ENABLED=0
 COPY node/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags with_quic,with_utls -trimpath -ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.CurrentVersion=${ENB_VERSION}" -o /out/node .
 FROM alpine:3.23
-ARG ENB_VERSION=0.2.21
+ARG ENB_VERSION=0.3.0
 ARG ENB_REVISION=unknown
-LABEL org.opencontainers.image.version=$ENB_VERSION org.opencontainers.image.revision=$ENB_REVISION org.opencontainers.image.source="https://github.com/NodokaQwQ/EasyNetworkBuilder" org.opencontainers.image.licenses="GPL-3.0" io.enb.component="node"
+LABEL org.opencontainers.image.version=$ENB_VERSION \
+      org.opencontainers.image.revision=$ENB_REVISION \
+      org.opencontainers.image.source="https://github.com/NodokaQwQ/EasyNetworkBuilder" \
+      org.opencontainers.image.licenses="GPL-3.0" \
+      io.enb.component="node" io.enb.line="lite" io.enb.source_tag="node-v$ENB_VERSION"
 RUN apk add --no-cache ca-certificates tzdata docker-cli docker-cli-compose && touch /.enb-node-container
 WORKDIR /app
 ENV GODEBUG=disablethp=1

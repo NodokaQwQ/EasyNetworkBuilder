@@ -39,6 +39,11 @@ import {
   displayOrEmpty,
 } from "@/pages/admin/nodeDetailPreview";
 import { usageMetricCardSx } from "@/pages/admin/nodeDetailCardStyles";
+import {
+  dailyFromLedger,
+  dailyFromNetworkRecords,
+  type DailyTrafficPoint,
+} from "@/utils/nodeDailyTraffic";
 
 function pct(used?: number | null, total?: number | null) {
   if (!total || total <= 0 || used == null) return 0;
@@ -61,57 +66,9 @@ function formatTimeLabel(value: string, hours: HoursRange) {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
-function shortDayLabel(day: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!match) return day;
-  return `${Number(match[2])}/${Number(match[3])}`;
-}
-
-function beijingDayKey(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
-
-function dailyFromNetworkRecords(rows: LoadRecord[]): DailyTrafficPoint[] {
-  const lastByDay = new Map<string, { up: number; down: number }>();
-  for (const row of rows) {
-    const day = beijingDayKey(row.time);
-    if (!day) continue;
-    lastByDay.set(day, {
-      up: Number(row.net_total_up) || 0,
-      down: Number(row.net_total_down) || 0,
-    });
-  }
-  const days = [...lastByDay.entries()].sort(([left], [right]) => left.localeCompare(right));
-  return days.map(([day, point], index) => {
-    const previous = days[index - 1]?.[1];
-    return {
-      day,
-      label: shortDayLabel(day),
-      up: previous ? Math.max(0, point.up - previous.up) : 0,
-      down: previous ? Math.max(0, point.down - previous.down) : 0,
-      billable: 0,
-    };
-  });
-}
-
-type DailyTrafficPoint = {
-  day: string;
-  label: string;
-  up: number;
-  down: number;
-  billable: number;
-};
-
 function dailyTrafficAxisValues(daily: DailyTrafficPoint[]) {
-  const values = daily.flatMap((point) => [point.up, point.down]);
-  const max = values.reduce((highest, value) => Math.max(highest, Number(value) || 0), 0);
+  const values = daily.flatMap((point) => [point.up, point.down]).filter((value) => value != null);
+  const max = values.reduce((highest, value) => Math.max(highest, value), 0);
   if (!(max > 0)) return values;
   // Recharts ticks are interpolated, so "83.82GB" can be wider than any bar label.
   return [...values, 0, max * 0.25, max * 0.5, max * 0.75, max];
@@ -231,12 +188,12 @@ function UsageCard({
   );
 }
 
-function ChartPlaceholder({ height = 180 }: { height?: number }) {
+function ChartPlaceholder({ height = 180, message }: { height?: number; message?: string }) {
   const { t } = useTranslation();
   return (
     <Box sx={{ height, display: "flex", alignItems: "center", justifyContent: "center" }}>
       <Typography variant="body2" color="text.secondary">
-        {t("admin.nodeDetail.noData", "暂无数据")}
+        {message ?? t("admin.nodeDetail.noData", "暂无数据")}
       </Typography>
     </Box>
   );
@@ -295,7 +252,9 @@ export default function NodeUsageStats({
   const [hours, setHours] = useState<HoursRange>(1);
   const [records, setRecords] = useState<LoadRecord[]>([]);
   const [daily, setDaily] = useState<DailyTrafficPoint[]>([]);
-  const [dailyReady, setDailyReady] = useState(true);
+  const [dailyStatus, setDailyStatus] = useState<
+    "loading" | "ready" | "preparing" | "estimated" | "unavailable"
+  >("loading");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -319,6 +278,8 @@ export default function NodeUsageStats({
 
   useEffect(() => {
     const controller = new AbortController();
+    setDaily([]);
+    setDailyStatus("loading");
     const loadLedger = async () => {
       const response = await fetch(
         `/api/admin/client/${encodeURIComponent(node.uuid)}/traffic-daily`,
@@ -327,21 +288,11 @@ export default function NodeUsageStats({
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.message || `HTTP ${response.status}`);
       const data = payload?.data ?? payload;
-      const rows = Array.isArray(data?.daily) ? data.daily : [];
-      if (rows.length === 0) throw new Error("empty daily ledger");
-      setDailyReady(data?.history_ready !== false);
-      setDaily(
-        rows.map((row: { day?: string; up?: number; down?: number; billable?: number }) => {
-          const day = String(row.day || "");
-          return {
-            day,
-            label: shortDayLabel(day),
-            up: Number(row.up) || 0,
-            down: Number(row.down) || 0,
-            billable: Number(row.billable) || 0,
-          };
-        }),
-      );
+      if (controller.signal.aborted) return;
+      const dailyRows = Array.isArray(data?.daily) ? dailyFromLedger(data.daily) : [];
+      if (!dailyRows.length) throw new Error("empty daily ledger");
+      setDailyStatus(data.history_ready === false ? "preparing" : "ready");
+      setDaily(dailyRows);
     };
     const loadRecordsFallback = async () => {
       const response = await fetch(
@@ -351,16 +302,15 @@ export default function NodeUsageStats({
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.message || `HTTP ${response.status}`);
       const rows = payload?.data?.records ?? payload?.records ?? [];
-      setDailyReady(true);
-      setDaily(Array.isArray(rows) ? dailyFromNetworkRecords(rows) : []);
+      if (controller.signal.aborted) return;
+      const estimatedDaily = Array.isArray(rows) ? dailyFromNetworkRecords(rows) : [];
+      setDailyStatus(estimatedDaily.length > 0 ? "estimated" : "unavailable");
+      setDaily(estimatedDaily);
     };
     void loadLedger().catch(() => {
       if (controller.signal.aborted) return;
       void loadRecordsFallback().catch(() => {
-        if (!controller.signal.aborted) {
-          setDaily([]);
-          setDailyReady(true);
-        }
+        if (!controller.signal.aborted) setDailyStatus("unavailable");
       });
     });
     return () => controller.abort();
@@ -854,9 +804,11 @@ export default function NodeUsageStats({
           </Typography>
         }
       >
-        {!dailyReady ? (
+        {dailyStatus === "preparing" || dailyStatus === "estimated" ? (
           <Typography variant="caption" sx={{ mb: 1, display: "block", color: "text.secondary" }}>
-            {t("admin_dashboard.history_preparing", "历史流量正在准备中")}
+            {dailyStatus === "estimated"
+              ? t("admin.nodeDetail.dailyTrafficEstimated", "按网络采样估算，仅统计有连续记录的时段。")
+              : t("admin_dashboard.history_preparing", "历史流量正在准备中")}
           </Typography>
         ) : null}
         {daily.length ? (
@@ -876,6 +828,7 @@ export default function NodeUsageStats({
               tickFormatter={(value) => formatBytes(Number(value)).replace(" ", "")}
             />
             <Tooltip
+              filterNull={false}
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
                   <div className="rounded-xl border border-[var(--border)] bg-[var(--chart-tooltip-bg)] px-3 py-2 font-mono text-xs tabular-nums shadow-sm">
@@ -885,13 +838,15 @@ export default function NodeUsageStats({
                         {item.dataKey === "down"
                           ? t("admin.nodeDetail.inbound", "入站")
                           : t("admin.nodeDetail.outbound", "出站")}{" "}
-                        {formatBytes(Number(item.value) || 0)}
+                        {item.value == null ? t("admin_dashboard.data_unavailable") : formatBytes(Number(item.value))}
                       </div>
                     ))}
-                    <div className="mt-1 font-medium">
-                      {t("admin_dashboard.billable", "计费")}{" "}
-                      {formatBytes(Number(payload[0]?.payload?.billable) || 0)}
-                    </div>
+                    {payload[0]?.payload?.billable != null ? (
+                      <div className="mt-1 font-medium">
+                        {t("admin_dashboard.billable", "计费")}{" "}
+                        {formatBytes(payload[0].payload.billable)}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null
               }
@@ -901,7 +856,10 @@ export default function NodeUsageStats({
           </BarChart>
         </ChartContainer>
         ) : (
-          <ChartPlaceholder height={200} />
+          <ChartPlaceholder
+            height={200}
+            message={dailyStatus === "loading" ? t("common.loading") : t("admin_dashboard.data_unavailable")}
+          />
         )}
       </HistoryCard>
     </Stack>

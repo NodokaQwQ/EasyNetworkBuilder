@@ -51,6 +51,10 @@ func (c *xrayCore) SetDialStack(stack string) {
 	c.policy.setDialStack(c.dialStack)
 }
 
+func (c *xrayCore) SeedUnackedUsage(carry map[string]int64) {
+	c.policy.seedUnackedUsage(carry)
+}
+
 func newXrayCore() *xrayCore {
 	return &xrayCore{denied: map[string]struct{}{}, policy: newPolicyEngineWithRole("xray")}
 }

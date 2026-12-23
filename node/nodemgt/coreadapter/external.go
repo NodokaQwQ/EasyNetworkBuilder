@@ -56,6 +56,16 @@ func (e *External) StageUsers(u []UserSpec) {
 	defer e.mu.Unlock()
 	e.users = append([]UserSpec(nil), u...)
 }
+
+func (e *External) SeedUnackedUsage(carry map[string]int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for id, bytes := range carry {
+		if id != "" && bytes > 0 {
+			e.usage[id] += bytes
+		}
+	}
+}
 func (e *External) ApplyUsers(u []UserSpec) error {
 	e.StageUsers(u)
 	e.mu.Lock()
@@ -84,7 +94,9 @@ func (e *External) Warnings() ([]string, string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	err := e.lastError
-	if err == "" { err = e.statsError }
+	if err == "" {
+		err = e.statsError
+	}
 	if e.cmd != nil && !e.liveLocked() {
 		err = "upstream core exited; proxy stopped"
 	}
@@ -178,7 +190,12 @@ func (e *External) checkLocked(raw []byte) error {
 }
 func (e *External) startLocked() (err error) {
 	// Failed user/config updates must not keep revoked credentials active.
-	defer func(){ if err != nil { e.lastError = err.Error(); e.stopLocked() } }()
+	defer func() {
+		if err != nil {
+			e.lastError = err.Error()
+			e.stopLocked()
+		}
+	}()
 	raw, n, err := e.prepareLocked()
 	if err != nil {
 		return err
@@ -349,7 +366,9 @@ func (e *External) AcknowledgeUsage() {}
 func (e *External) AcknowledgeUsageItem(id string, n int64) int64 {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if n <= 0 { return 0 }
+	if n <= 0 {
+		return 0
+	}
 	if n > e.usage[id] {
 		n = e.usage[id]
 	}

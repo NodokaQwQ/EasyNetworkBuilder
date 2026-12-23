@@ -24,7 +24,7 @@ RUN --mount=type=cache,id=enb-head-modules,target=/go/pkg/mod --mount=type=cache
 FROM scratch AS native-head
 COPY --from=build /out/head /enb-head
 COPY LICENSE UPSTREAM.md /licenses/
-COPY LICENSES/MIT.txt /licenses/LICENSES/
+COPY LICENSES/MITNC.txt /licenses/LICENSES/
 COPY head/backend/LICENSE head/backend/NOTICE /licenses/head/backend/
 COPY head/frontend/LICENSE head/frontend/LICENSING.md /licenses/head/frontend/
 COPY deploy/native/enb-head.service /enb-head.service
