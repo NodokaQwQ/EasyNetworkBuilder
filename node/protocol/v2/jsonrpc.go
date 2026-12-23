@@ -29,8 +29,10 @@ const (
 	MethodAgentConfigResult = "agent.configResult"
 	MethodAgentPull         = "agent.pull"
 
-	CapabilityMCPFull = "mcp_full"
-	MCPFullVersion    = 1
+	CapabilityMCPFull           = "mcp_full"
+	MCPFullVersion              = 1
+	CapabilityFirewall          = "firewall"
+	CapabilityServiceProtection = "service_protection"
 
 	TaskResultStatusFinished    = "finished"
 	TaskResultStatusInterrupted = "interrupted"

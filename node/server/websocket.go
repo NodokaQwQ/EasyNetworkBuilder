@@ -51,7 +51,10 @@ func currentV2PullCapabilities() ([]string, map[string]int) {
 		versions[v2.CapabilityMCPFull] = v2.MCPFullVersion
 	}
 	if sidecar.Enabled(flags.SidecarSocket) {
-		caps = append(caps, "nodemgt", "firewall", "protection", "host-containers")
+		caps = append(caps, "nodemgt", v2.CapabilityFirewall, v2.CapabilityServiceProtection, "host-containers")
+		versions[v2.CapabilityFirewall] = 1
+		versions[v2.CapabilityServiceProtection] = 1
+		versions["host-containers"] = 2
 	}
 	return caps, versions
 }
