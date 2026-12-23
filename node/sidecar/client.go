@@ -55,18 +55,26 @@ func Call(ctx context.Context, path, id, method string, params any) (Response, e
 	if _, err := conn.Write(encoded); err != nil {
 		return Response{}, fmt.Errorf("write sidecar request: %w", err)
 	}
-	line, err := bufio.NewReader(io.LimitReader(conn, maxMessageSize)).ReadBytes('\n')
-	if err != nil {
-		return Response{}, fmt.Errorf("read sidecar response: %w", err)
+	reader := bufio.NewReader(io.LimitReader(conn, maxMessageSize))
+	for {
+		line, err := reader.ReadBytes('\n')
+		if err != nil {
+			return Response{}, fmt.Errorf("read sidecar response: %w", err)
+		}
+		var response Response
+		if err := json.Unmarshal(line, &response); err != nil {
+			return Response{}, fmt.Errorf("decode sidecar response: %w", err)
+		}
+		// Reports such as nodemgt.usage/core_status are asynchronous and do not
+		// belong to this request. A later event channel will forward them to Head.
+		if response.ID != id {
+			continue
+		}
+		if response.Error != "" {
+			return response, errors.New(response.Error)
+		}
+		return response, nil
 	}
-	var response Response
-	if err := json.Unmarshal(line, &response); err != nil {
-		return Response{}, fmt.Errorf("decode sidecar response: %w", err)
-	}
-	if response.Error != "" {
-		return response, errors.New(response.Error)
-	}
-	return response, nil
 }
 
 func EnsureSocket(path string) error {
