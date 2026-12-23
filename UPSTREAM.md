@@ -1,11 +1,10 @@
 # 上游来源
 
-以下普通源码目录由 ENB 根仓库统一管理，导入日期为 2026-11-27。二次开发改动与 ENB 一起提交。
+Head 源码目录由 ENB 根仓库管理，Node 源码从 2026-12-23 起由独立仓库维护。
 
 | 目录 | 原始上游 | 导入基线提交 |
 | --- | --- | --- |
 | `head/backend/` | https://github.com/nuomiiiii/Lite-Plus | `fb4fa1d2a8536630ca91abd94854bd7c61082021` |
-| `node/` | https://github.com/komari-monitor/komari-agent and https://github.com/nuomiiiii/Lite-agent | `5ea143ff01a957c0aa31693c0e8a797ee7db46ce` (MIT) |
 | `head/frontend/` | https://github.com/nuomiiiii/Lite-Plus-web | `d34e60a37544ecdfdfba9dbbf4e897c828585ef2` |
 
 ## 最终上游
@@ -24,7 +23,7 @@ Lite-Plus-agent 的最终上游为 [Komari Agent](https://github.com/komari-moni
 ## ENB 组件命名与授权
 
 - 原 `lite-plus` 目录现为 `head/backend/`，Go 模块为 `github.com/NodokaQwQ/EasyNetworkBuilder/head/backend`，保留上游 MIT 文件和 NOTICE。
-- 原 `lite-plus-agent` 目录现为 `node/`，Go 模块为 `github.com/NodokaQwQ/EasyNetworkBuilder/node`，保留上游 GPLv3 文件。
+- GPL Node 现由 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 独立维护，保留 Lite-Plus-agent、sing-box、Xray 和其他依赖的原许可证。
 - 原 `lite-plus-web` 目录现为 `head/frontend/`，使用 [MIT 许可证](head/frontend/LICENSE)。上游与第三方声明见 [head/frontend/LICENSING.md](head/frontend/LICENSING.md)。
 - 旧环境变量、数据库文件名、协议字段、主题格式和迁移检测沿用必要的 Lite/Komari 兼容标识。产品展示使用 ENB，历史发行身份与上游归属保持原样。
 - 子目录 `.github/` 是导入的上游自动化历史，不是本仓库生效的工作流。ENB 使用根 `.github/workflows/` 与 `scripts/release.py`；不要通过旧安装/自动发布脚本向上游发版。
@@ -36,8 +35,7 @@ Lite-Plus-agent 的最终上游为 [Komari Agent](https://github.com/komari-moni
 Komari Agent 的原始许可证是 MIT，但 Lite-Plus-agent 在其 `0.0.0.1` 发布中将自身
 许可证改为 GPLv3；当前 Node 还包含 Lite-Plus-agent 与 ENB 的后续改动，以及进程内
 集成的 sing-box/Xray。仅替换 Docker 基础镜像、程序名或上游链接，不能把这些派生代码
-重新授权为 MITNC-1.0。若要让 Node 采用 MITNC-1.0，需要取得相关权利人的授权，或以
-Komari Agent 为起点对非 Komari 部分进行独立重写并重新审计依赖；本次没有冒充完成该迁移。
+重新授权为 MITNC-1.0。GPL Node 已迁移到独立仓库，不属于本仓库的 MITNC 发行边界。
 
 ## 提交历史与发布源码
 

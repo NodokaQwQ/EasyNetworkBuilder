@@ -297,7 +297,7 @@ func managedBaseImageGuard() string {
 	return `enb_base_image=$(docker compose -p enb-managed-node -f compose.yaml config --images)
 test -n "$enb_base_image"
 printf '%s\n' "$enb_base_image" | awk '
-  NF != 1 || $0 !~ /^((docker[.]io\/)?nodokaqwq\/enb@)?sha256:[0-9a-f]{64}$/ { exit 1 }
+  NF != 1 || $0 !~ /^((docker[.]io\/)?nodokaqwq\/(enb|enb-node)@)?sha256:[0-9a-f]{64}$/ { exit 1 }
 '
 `
 }

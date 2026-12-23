@@ -1,6 +1,6 @@
 package utils
 
 var (
-	CurrentVersion = "0.3.1"
+	CurrentVersion = "0.4.0"
 	VersionHash    = "unknown"
 )

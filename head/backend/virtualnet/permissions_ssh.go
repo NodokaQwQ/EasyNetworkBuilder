@@ -60,7 +60,7 @@ trap 'rm -f -- "$enb_config"' EXIT
 enb_read_image() {
   "$@" config --images > "$enb_config" || return 1
   LC_ALL=C awk -v allow_sidecar="$enb_sidecar_service" -F: '
-    NF == 2 && $1 ~ /^((docker[.]io\/)?nodokaqwq\/enb@)?sha256$/ && length($2) == 64 && $2 ~ /^[0-9a-f]+$/ {if (image == "") image=$0; count++; next}
+    NF == 2 && $1 ~ /^((docker[.]io\/)?nodokaqwq\/(enb|enb-node)@)?sha256$/ && length($2) == 64 && $2 ~ /^[0-9a-f]+$/ {if (image == "") image=$0; count++; next}
     {invalid=1}
     END {if (NR < 1 || image == "" || invalid || (count > 1 && allow_sidecar != "yes")) exit 1; print image}
   ' "$enb_config"

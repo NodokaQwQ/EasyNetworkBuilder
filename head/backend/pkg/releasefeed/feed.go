@@ -20,10 +20,11 @@ import (
 )
 
 const BaseURL = "https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/"
+const NodeBaseURL = "https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder-Node/master/releases/"
 const TTL = 30 * time.Minute
 
 var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-var imagePattern = regexp.MustCompile(`^docker\.io/nodokaqwq/enb@sha256:[0-9a-f]{64}$`)
+var imagePattern = regexp.MustCompile(`^docker\.io/nodokaqwq/(enb|enb-node)@sha256:[0-9a-f]{64}$`)
 var hashPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]{7,100}$`)
 
 type Release struct {
@@ -84,7 +85,7 @@ func (r Release) Validate(component string) error {
 		(component != "head" && component != "node") {
 		return errors.New("invalid ENB release metadata")
 	}
-	if r.Line != "" && r.Line != "mit" && r.Line != "lite" {
+	if r.Line != "" && r.Line != "mit" && r.Line != "lite" && r.Line != "gpl" {
 		return errors.New("invalid ENB release line")
 	}
 	if r.License != "" && r.License != "MIT" && r.License != "GPL-3.0" {
@@ -208,7 +209,11 @@ func Fetch(ctx context.Context, component string, force bool) ([]Release, time.T
 	}
 	address := os.Getenv("ENB_" + strings.ToUpper(component) + "_RELEASE_URL")
 	if address == "" {
-		address = BaseURL + component + "-stable.json"
+		base := BaseURL
+		if component == "node" {
+			base = NodeBaseURL
+		}
+		address = base + component + "-stable.json"
 	}
 	u, err := url.Parse(address)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
