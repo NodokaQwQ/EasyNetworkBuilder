@@ -83,3 +83,16 @@ Lite-Plus 扩展协议，不是 Komari Agent 当前的完整协议。
 工程上可行，预计是大规模重写而不是一次性移植。最难且不能省略的是 `nodemgt` 的
 内核适配/额度/IP 限制和当前 Node 与 Head 的扩展协议；若要求保留“进程内 sing-box
 完整能力”这一实现约束，则不能同时达到“Node 整体 MIT”。
+
+## Sidecar 第一阶段
+
+MIT Node 已加入可选 `ENB_NODE_SIDECAR_SOCKET` / `--sidecar-socket` Unix socket
+边界。配置后才声明 `nodemgt`、`firewall`、`protection` 和 `host-containers`
+能力；未配置 helper 时不伪装支持。
+
+旧 GPL Node runtime 已提供独立 sidecar 入口并发布为
+`docker.io/nodokaqwq/enb:node-sidecar-v0.3.0`，源码标签为
+`node-sidecar-v0.3.0`。第一阶段真实验证了 `nodemgt.control/coreCheck`：sidecar
+启动旧核心、先发异步 `core_status`，再按请求 ID 返回 `nodemgt.controlResult`。
+MIT 客户端会跳过异步报告，避免把它误当同步回执。后续要继续接入 usage/presence、
+firewall 和 containers，并完成共享 socket + `/app/nodemgt` 的容器链路验收。
