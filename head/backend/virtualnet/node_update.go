@@ -47,7 +47,7 @@ func nodeUpdateScript(release NodeRelease, id, action string) (string, error) {
 	if err := release.Validate("node"); err != nil {
 		return "", err
 	}
-	script := "set -eu\numask 077\nenb_update_transaction=yes\n" + loginDeploymentPaths + managedProjectGuard + managedServicesGuard + `
+	script := "set -eu\numask 077\nenb_update_transaction=yes\n" + loginDeploymentPaths + managedProjectGuard + `
 test -d "$enb_target/nodemgt"
 for enb_file in compose.yaml .env permissions.yaml node-version.yaml node-version.yaml.tmp nodemgt; do test ! -L "$enb_target/$enb_file"; done
 command -v flock >/dev/null
@@ -64,7 +64,7 @@ test ! -L "$enb_backup"
 	case "prepare":
 		script += `test ! -e "$enb_marker"
 test ! -e "$enb_backup"
-test "$(enb_check_services enb_compose)" = ok
+test "$(enb_compose config --services)" = node
 ` + managedBaseImageGuard() + `
 test "$(uname -m)" = x86_64
 test -z "$(find nodemgt -type l -print -quit)"
@@ -74,22 +74,14 @@ test -n "$enb_id"
 enb_mounts=$(docker inspect -f '{{range .Mounts}}{{if .RW}}{{.Type}} {{.Source}} {{.Destination}}{{println}}{{end}}{{end}}' "$enb_id")
 enb_expected="bind $enb_target/nodemgt /app/nodemgt"
 enb_socket="bind /var/run/docker.sock /var/run/docker.sock"
-test -n "$(printf '%s\n' "$enb_mounts" | grep -xF "$enb_expected")"
-test -z "$(printf '%s\n' "$enb_mounts" | awk '$3 != "/app/nodemgt" && $3 != "/run/enb" && $3 != "/var/run/docker.sock"')"
+if printf '%s\n' "$enb_mounts" | grep -qxF "$enb_socket"; then
+  test "$(printf '%s\n' "$enb_mounts" | grep -vxF "$enb_socket")" = "$enb_expected"
+else
+  test "$enb_mounts" = "$enb_expected"
+fi
 enb_old=$(docker inspect -f '{{.Image}}' "$enb_id")
 case "$enb_old" in sha256:*) ;; *) exit 1;; esac
-enb_has_sidecar=$(enb_compose config --services | awk '$0 == "node-sidecar" { print "yes"; exit }')
-enb_old_sidecar=""
-if [ "$enb_has_sidecar" = yes ]; then
-  enb_sidecar_id=$(enb_compose ps -q node-sidecar)
-  test -n "$enb_sidecar_id"
-  enb_old_sidecar=$(docker inspect -f '{{.Image}}' "$enb_sidecar_id")
-  case "$enb_old_sidecar" in sha256:*) ;; *) exit 1;; esac
-fi
 docker pull ` + quote(release.Image) + `
-if [ -n ` + quote(release.SidecarImage) + ` ]; then
-  docker pull ` + quote(release.SidecarImage) + `
-fi
 if printf '%s\n' "$enb_mounts" | grep -qxF "$enb_socket"; then
   docker run --rm --network none --read-only ` + quote(release.Image) + ` --help | grep -q -- '--host-containers-supported'
 fi
@@ -100,9 +92,6 @@ enb_free=$(df -Pk . | awk 'END {print $4}')
 test "$enb_free" -gt "$((enb_size * 3 + 262144))"
 mkdir "$enb_backup"
 printf 'services:\n  node:\n    image: %s\n' "$enb_old" > "$enb_backup/old-image.yaml"
-if [ -n "$enb_old_sidecar" ]; then
-  printf '  node-sidecar:\n    image: %s\n' "$enb_old_sidecar" >> "$enb_backup/old-image.yaml"
-fi
 if [ -f node-version.yaml ]; then cp -p node-version.yaml "$enb_backup/version.original"; fi
 cp -p compose.yaml "$enb_backup/compose.original"
 if [ -f .env ]; then cp -p .env "$enb_backup/env.original"; fi
@@ -116,32 +105,9 @@ sync
 touch "$enb_backup/complete"
 sync
 printf 'services:\n  node:\n    image: %s\n' ` + quote(release.Image) + ` > node-version.yaml.tmp
-if [ -n ` + quote(release.SidecarImage) + ` ]; then
-  cat >> node-version.yaml.tmp <<'ENB_SIDECAR'
-    command: ["--disable-auto-update", "--sidecar-socket", "/run/enb/node-sidecar.sock"]
-    volumes:
-      - enb-node-run:/run/enb
-  node-sidecar:
-    image: ` + release.SidecarImage + `
-    restart: unless-stopped
-    network_mode: host
-    volumes:
-      - ./nodemgt:/app/nodemgt
-      - enb-node-run:/run/enb
-      - /var/run/docker.sock:/var/run/docker.sock
-volumes:
-  enb-node-run:
-ENB_SIDECAR
-fi
 mv node-version.yaml.tmp node-version.yaml
-enb_compose up -d --no-deps --force-recreate --pull never node ` + func() string {
-			if release.SidecarImage != "" {
-				return "node-sidecar"
-			}
-			return ""
-		}() + `
+enb_compose up -d --no-deps --force-recreate --pull never node
 test -n "$(enb_compose ps --status running -q node)"
-if [ -n ` + quote(release.SidecarImage) + ` ]; then test -n "$(enb_compose ps --status running -q node-sidecar)"; fi
 `
 	case "rollback":
 		script += `if [ ! -e "$enb_marker" ]; then exit 0; fi
@@ -155,10 +121,8 @@ if [ -f "$enb_backup/complete" ]; then
   cp -a "$enb_backup/nodemgt" nodemgt
 fi
 cp -p "$enb_backup/old-image.yaml" node-version.yaml
-enb_restore_services=$(enb_compose config --services)
-enb_compose up -d --no-deps --force-recreate --pull never $enb_restore_services
+enb_compose up -d --no-deps --force-recreate --pull never node
 test -n "$(enb_compose ps --status running -q node)"
-test "$(enb_check_services enb_compose)" = ok
 `
 	case "commit":
 		script += `test "$(cat "$enb_marker")" = ` + quote(id) + `

@@ -302,17 +302,6 @@ printf '%s\n' "$enb_base_image" | awk '
 `
 }
 
-const managedServicesGuard = `
-enb_check_services() {
-  "$@" config --services | awk '
-    $0 == "node" { node++ ; next }
-    $0 == "node-sidecar" { next }
-    { bad=1 }
-    END { if (node == 1 && bad != 1) print "ok" }
-  '
-}
-`
-
 // Only the host's default-route public IPv6 is advertised, not overlay/bridge IPs.
 const hostIPv6Report = `
 enb_ipv6=""
@@ -354,39 +343,7 @@ func ComposeRelease(token string, settings Settings, release NodeRelease) (strin
 	if err := release.Validate("node"); err != nil {
 		return "", err
 	}
-	if release.SidecarImage != "" {
-		return composeWithImageAndSidecar(token, settings, release.Image, release.SidecarImage)
-	}
 	return composeWithImage(token, settings, release.Image)
-}
-
-func composeWithImageAndSidecar(token string, settings Settings, image, sidecarImage string) (string, error) {
-	compose, err := composeWithImage(token, settings, image)
-	if err != nil {
-		return "", err
-	}
-	compose = strings.Replace(compose,
-		"    command: [\"--disable-auto-update\"]\n",
-		"    command: [\"--disable-auto-update\", \"--sidecar-socket\", \"/run/enb/node-sidecar.sock\"]\n", 1)
-	compose = strings.Replace(compose,
-		"      - ./nodemgt:/app/nodemgt\n",
-		"      - ./nodemgt:/app/nodemgt\n      - enb-node-run:/run/enb\n", 1)
-	return compose + fmt.Sprintf(`  node-sidecar:
-    image: %s
-    restart: unless-stopped
-    network_mode: host
-    volumes:
-      - ./nodemgt:/app/nodemgt
-      - enb-node-run:/run/enb
-      - /var/run/docker.sock:/var/run/docker.sock
-    logging:
-      driver: json-file
-      options:
-        max-size: "5m"
-        max-file: "2"
-volumes:
-  enb-node-run:
-`, sidecarImage), nil
 }
 
 func composeWithImage(token string, settings Settings, image string) (string, error) {
@@ -468,7 +425,6 @@ case "$(uname -m)" in x86_64|amd64) ;; *) exit 1;; esac
 docker compose version >/dev/null
 docker info >/dev/null
 ` + managedProjectGuard + `
-` + managedServicesGuard + `
 umask 077
 mkdir -p "$enb_parent"
 command -v flock >/dev/null
@@ -518,9 +474,6 @@ if ! docker compose -p enb-managed-node up -d; then
   exit 76
 fi
 test -n "$(docker compose -p enb-managed-node ps --status running -q node)" || exit 76
-if [ "$(docker compose -p enb-managed-node config --services | awk '$0 == \"node-sidecar\" { print \"yes\"; exit }')" = yes ]; then
-  test -n "$(docker compose -p enb-managed-node ps --status running -q node-sidecar)" || exit 76
-fi
 `
 	return script
 }
@@ -548,7 +501,7 @@ test ! -L "$enb_target/compose.yaml"
 test ! -L "$enb_target/.env"
 test ! -L "$enb_target/permissions.yaml"
 test ! -L "$enb_target/node-version.yaml"
-` + managedProjectGuard + managedServicesGuard + `
+` + managedProjectGuard + `
 command -v flock >/dev/null
 exec 9< "$enb_parent"
 flock -n 9
@@ -560,21 +513,18 @@ test ! -L nodemgt
 `
 	if resume {
 		script += `
-# Keep lifecycle scoped to the known ENB Node installation and its optional helper.
-test "$(enb_check_services docker compose -p enb-managed-node -f compose.yaml)" = ok
+# Keep lifecycle scoped to the known single-service ENB Node installation.
+test "$(docker compose -p enb-managed-node -f compose.yaml config --services)" = node
 ` + managedBaseImageGuard() + `
 docker compose -p enb-managed-node -f compose.yaml config --quiet
 set -- -p enb-managed-node -f compose.yaml
 if [ -f permissions.yaml ]; then set -- "$@" -f permissions.yaml; fi
 if [ -f node-version.yaml ]; then set -- "$@" -f node-version.yaml; fi
 docker compose "$@" config --quiet
-test "$(enb_check_services docker compose "$@")" = ok
+test "$(docker compose "$@" config --services)" = node
 docker compose "$@" pull node
-if [ "$(docker compose "$@" config --services | awk '$0 == \"node-sidecar\" { print \"yes\"; exit }')" = yes ]; then docker compose "$@" pull node-sidecar; fi
-enb_services=$(docker compose "$@" config --services)
-docker compose "$@" up -d --no-deps $enb_services
+docker compose "$@" up -d --no-deps node
 test -n "$(docker compose "$@" ps --status running -q node)"
-if printf '%s\n' "$enb_services" | grep -qx node-sidecar; then test -n "$(docker compose "$@" ps --status running -q node-sidecar)"; fi
 `
 	} else {
 		script += `
