@@ -4,7 +4,7 @@
   "releases": [
     {
       "version": "0.4.1",
-      "hash": "2808a3035c36cbb125b71f8b67e1cb71035a8793",
+      "hash": "2808a30",
       "image": "docker.io/nodokaqwq/enb@sha256:87d2ae34073e77de4d8797dea20f5defa2262cdc1b23fa40a6d538f2aa981f01",
       "platform": "linux/amd64",
       "channel": "stable",

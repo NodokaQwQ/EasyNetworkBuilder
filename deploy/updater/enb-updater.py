@@ -585,6 +585,8 @@ def serve(updater, path, gid):
                 self.connection.settimeout(10)
                 body = json.loads(self.rfile.read(length))
                 self.respond(202, updater.start(body["version"], body["version_hash"]))
+            except ValueError as error:
+                self.respond(409, {"error": str(error)})
             except Exception:
                 self.respond(409, {"error": "Update rejected: unavailable release, active task or recovery required"})
 
