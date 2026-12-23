@@ -4283,6 +4283,8 @@
     "key_too_large": "秘密鍵は 64KiB 以下にしてください",
     "load_failed": "SSH 設定またはデプロイジョブを読み込めません",
     "local": "Head 本体",
+    "manage_node": "Node を管理",
+    "manage_server": "サーバーを管理",
     "not_configured": "未設定",
     "not_discovered": "今回未検出",
     "overwrite_confirm": "このデバイスの ~/enb/node を停止し、全データを完全削除して上書きすることを確認します。",

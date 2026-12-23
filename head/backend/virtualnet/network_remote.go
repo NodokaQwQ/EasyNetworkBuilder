@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -181,6 +182,112 @@ func ReadHostTOML(ctx context.Context, p Profile, h NetworkHost) (string, error)
 		return "", err
 	}
 	return out.String(), nil
+}
+
+// RemoveNetworkPeerEntries returns the configured entry points that do not
+// belong to the removed managed host. Matching is deliberately limited to the
+// host's planned address/name and listener ports; arbitrary peer URIs are never
+// treated as aliases for a different server.
+func RemoveNetworkPeerEntries(peers []string, h NetworkHost) ([]string, bool) {
+	result := make([]string, 0, len(peers))
+	changed := false
+	for _, peer := range peers {
+		if networkPeerMatchesHost(peer, h) {
+			changed = true
+			continue
+		}
+		result = append(result, peer)
+	}
+	return result, changed
+}
+
+// RemovePeerFromTOML removes every matching entry point from a managed host's
+// current file. It keeps all other supported fields, including local identity
+// and ACL settings, and validates the generated candidate before returning it.
+func RemovePeerFromTOML(text string, h NetworkHost) (string, bool, error) {
+	doc, err := DecodeNetworkTOML(text)
+	if err != nil {
+		return "", false, err
+	}
+	entries, ok := doc["peer"].([]any)
+	if !ok {
+		return text, false, nil
+	}
+	kept := make([]any, 0, len(entries))
+	changed := false
+	for _, entry := range entries {
+		peer, ok := entry.(map[string]any)
+		if !ok {
+			return "", false, errors.New("invalid EasyTier peer entry")
+		}
+		uri, ok := peer["uri"].(string)
+		if ok && networkPeerMatchesHost(uri, h) {
+			changed = true
+			continue
+		}
+		kept = append(kept, peer)
+	}
+	if !changed {
+		return text, false, nil
+	}
+	doc["peer"] = kept
+	candidate, err := encodeNetworkTOML(doc)
+	if err != nil {
+		return "", false, err
+	}
+	if _, err := DecodeNetworkTOML(candidate); err != nil {
+		return "", false, err
+	}
+	return candidate, true, nil
+}
+
+func networkPeerMatchesHost(raw string, h NetworkHost) bool {
+	u, err := url.Parse(strings.TrimSuffix(strings.TrimSpace(raw), "/"))
+	if err != nil || u.Hostname() == "" || u.Port() == "" {
+		return false
+	}
+	port := u.Port()
+	ports := map[string]bool{strconv.Itoa(h.ListenPort): true}
+	for _, value := range []int{h.WSPort, h.WSSPort, h.QUICPort, h.FakeTCPPort} {
+		if value > 0 {
+			ports[strconv.Itoa(value)] = true
+		}
+	}
+	if !ports[port] {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	return host == strings.TrimSuffix(strings.ToLower(h.Hostname), ".") || host == strings.ToLower(h.IPv4)
+}
+
+// StopNetworkHost is intentionally a final, non-transactional action. The
+// caller has already removed the Head record and cleaned surviving members.
+func StopNetworkHost(ctx context.Context, p Profile, h NetworkHost) error {
+	p, err := BootstrapProfile(ctx, p)
+	if err != nil {
+		return err
+	}
+	c, _, err := connect(ctx, p, false)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	script := networkContainerScript(h)
+	if h.ContainerID != "" {
+		script += `
+docker stop "$enb_id" >/dev/null 2>&1 || true
+test "$(docker inspect -f '{{.State.Running}}' "$enb_id")" = false
+`
+	} else {
+		script += `
+docker compose -p enb-managed-easytier -f "$enb_target/compose.yaml" down --remove-orphans
+test -z "$(docker ps -aq --filter label=com.docker.compose.project=enb-managed-easytier)"
+`
+	}
+	if err := run(ctx, c, p, script, ""); err != nil {
+		return errors.New("could not stop the managed EasyTier instance; verify the target manually")
+	}
+	return nil
 }
 
 // A transaction has a remote watchdog: lost Head/SSH connections do not leave

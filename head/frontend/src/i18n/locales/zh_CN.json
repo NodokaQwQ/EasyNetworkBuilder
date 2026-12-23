@@ -4283,6 +4283,8 @@
     "key_too_large": "私钥文件不能超过 64KiB",
     "load_failed": "无法加载 SSH 配置或部署任务",
     "local": "Head 本机",
+    "manage_node": "管理 Node",
+    "manage_server": "管理服务器",
     "not_configured": "未配置",
     "not_discovered": "本次未发现",
     "overwrite_confirm": "我确认停止并删除此设备 ~/enb/node 内的旧安装及所有数据，允许强制覆盖。",

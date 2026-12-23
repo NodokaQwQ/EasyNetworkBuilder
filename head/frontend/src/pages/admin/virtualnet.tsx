@@ -15,6 +15,12 @@ import { createRandomId } from "@/utils/randomId";
 
 const SettingsIcon = materialSymbol("Settings");
 const RefreshIcon = materialSymbol("Refresh");
+const ServerIcon = materialSymbol("Dns");
+const NodeIcon = materialSymbol("Hub");
+const SecurityIcon = materialSymbol("GppGood");
+const RocketIcon = materialSymbol("PlayArrow");
+const PauseIcon = materialSymbol("Stop");
+const UpgradeIcon = materialSymbol("TrendingUp");
 
 // The global medium input theme uses border-box with a content-only height.
 // Use the supported compact size and reserve label/helper space in this dialog.
@@ -30,6 +36,10 @@ type DeploymentSettings = { control_url: string; control_ip: string; easytier_rp
 type InstallationCheck = { confirmation_token: string; requires_overwrite: boolean; stale_devices?: Pick<Profile, "peer_id" | "node_uuid" | "updated_at">[]; directory: string; node_uuid: string; installation: { directory: boolean; compose: boolean; running: boolean } };
 const headHostID = "head:self";
 const headHostPeer: Peer = { id: headHostID, hostname: "Head 宿主机", ipv4: "", ipv6: "", version: "—", local: false, hops: 0, latency_ms: 0 };
+
+function profilePeer(profile: Profile): Peer {
+  return { id: profile.peer_id, hostname: profile.address, ipv4: profile.virtual_ipv4 || "", ipv6: "", version: "—", local: false, hops: 0, latency_ms: 0 };
+}
 
 export default function VirtualNetwork() {
   const { t } = useTranslation();
@@ -53,6 +63,8 @@ export default function VirtualNetwork() {
   const [discoverError, setDiscoverError] = useState("");
   const [settings, setSettings] = useState<DeploymentSettings>();
   const [settingsForm, setSettingsForm] = useState<DeploymentSettings | null>(null);
+  const [serverManagerPeer, setServerManagerPeer] = useState<Peer | null>(null);
+  const [nodeManagerPeer, setNodeManagerPeer] = useState<Peer | null>(null);
   const [permissionsPeer, setPermissionsPeer] = useState<Peer | null>(null);
   const [permissionsTab, setPermissionsTab] = useState(0);
   const headGrant = useRef("");
@@ -156,6 +168,19 @@ export default function VirtualNetwork() {
   const visible = [headHostPeer, ...(discovery?.peers || [])];
   const visibleIDs = new Set(visible.map(peer => peer.id));
   const missing = profiles.filter(p => !visibleIDs.has(p.peer_id));
+  const serverProfile = serverManagerPeer && profiles.find(p => p.peer_id === serverManagerPeer.id);
+  const nodeProfile = nodeManagerPeer && profiles.find(p => p.peer_id === nodeManagerPeer.id);
+  const openPermissions = (peer: Peer, tab: number) => {
+    setServerManagerPeer(null); setNodeManagerPeer(null); setPermissionsTab(tab); setPermissionsPeer(peer);
+  };
+  const openServerManager = (peer: Peer) => { setNodeManagerPeer(null); setServerManagerPeer(peer); };
+  const openNodeManager = (peer: Peer) => { setServerManagerPeer(null); setNodeManagerPeer(peer); };
+  const configureServer = (peer: Peer) => {
+    setServerManagerPeer(null);
+    const profile = profiles.find(p => p.peer_id === peer.id);
+    if (profile?.host_id) setMessage("此设备保留入网前的 SSH 管理地址，请在上方对应服务器更新 SSH 凭据。");
+    else edit(peer);
+  };
   const removeButton = (profile: Profile) => <RemoveVirtualDevice device={profile} disabled={busy || jobs.some(j => j.status === "running")} onRemoved={() => action(refresh)} />;
   return <Stack spacing={2.5}>
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
@@ -199,29 +224,49 @@ export default function VirtualNetwork() {
           <TableCell className="enb-mono">{peer.local || peer.id === headHostID ? "—" : `${peer.hops} hop · ${peer.latency_ms} ms`}</TableCell>
           <TableCell className="enb-mono">{peer.version}</TableCell>
            <TableCell><span className={profile?.has_credentials ? "enb-mono" : undefined}>{profile?.has_credentials ? `${profile.username}@${profile.address}:${profile.port}` : t("virtualnet.not_configured")}</span>{profile?.node_uuid && <Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>Node: {profile.node_uuid}</Typography>}{profile?.paused && <Typography variant="caption" color="warning.main">{t("virtualnet.paused")}</Typography>}</TableCell>
-          <TableCell><Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>{!peer.local && <>
-            <Button size="small" variant="outlined" disabled={busy} onClick={() => profile?.host_id ? setMessage("此设备保留入网前的 SSH 管理地址，请在上方对应服务器更新 SSH 凭据。") : edit(peer)}>{profile?.host_id ? "上方管理 SSH" : t("virtualnet.configure")}</Button>
-            <Button size="small" variant="outlined" disabled={busy || !profile?.has_credentials} onClick={() => { setPermissionsTab(0); setPermissionsPeer(peer); }}>{t("hostctl.title")}</Button>
-            <Button size="small" variant="outlined" disabled={busy || !profile?.has_credentials || !profile.node_uuid || profile.paused} onClick={() => { setPermissionsTab(5); setPermissionsPeer(peer); }}>升级 Node</Button>
-            <Button size="small" variant="text" disabled={busy || !profile?.has_credentials} onClick={() => void action(async () => { await call("admin:virtualnet.test", { peer_id: peer.id }); setMessage(t("virtualnet.test_ok")); })}>{t("virtualnet.test")}</Button>
-            <Button size="small" variant="contained" disabled={busy || !profile?.has_credentials || !settings?.control_url} onClick={() => void action(() => inspectDeployment(peer))}>{t("virtualnet.deploy")}</Button>
-            <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials || !profile.node_uuid || profile.paused} onClick={() => void action(() => inspectLifecycle(peer,"pause"))}>{t("virtualnet.pause")}</Button>
-            <Button size="small" variant="text" disabled={busy || !profile?.has_credentials || !profile.node_uuid} onClick={() => void action(() => inspectLifecycle(peer,"resume"))}>{t("virtualnet.resume")}</Button>
-            {profile?.paused && <Button size="small" variant="outlined" color="error" disabled={busy || !profile.has_credentials || !settings?.control_url} onClick={()=>void action(()=>inspectDeployment(peer,true))}>{t("virtualnet.force_deploy")}</Button>}
-            <Button size="small" variant="text" color="warning" disabled={busy || !profile?.has_credentials} onClick={() => { setError(""); setForgetConfirm(peer); }}>{t("virtualnet.forget")}</Button>
-          </>}{profile && removeButton(profile)}</Stack></TableCell>
+           <TableCell><Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>{!peer.local && <>
+             <Button size="small" variant="outlined" startIcon={<ServerIcon />} disabled={busy} onClick={() => openServerManager(peer)}>{t("virtualnet.manage_server")}</Button>
+             <Button size="small" variant="contained" startIcon={<NodeIcon />} disabled={busy} onClick={() => openNodeManager(peer)}>{t("virtualnet.manage_node")}</Button>
+           </>}</Stack></TableCell>
         </TableRow>;
       })}{missing.map(p => <TableRow key={p.peer_id} hover>
         <TableCell><Chip size="small" variant="outlined" label={t("virtualnet.not_discovered")} /><Typography variant="caption" className="enb-mono" sx={{ display: "block" }}>{p.peer_id}</Typography></TableCell>
         <TableCell className="enb-mono">{p.virtual_ipv4 || p.address}</TableCell>
         <TableCell>—</TableCell><TableCell>—</TableCell>
         <TableCell className="enb-mono">{p.has_credentials ? `${p.username}@${p.address}:${p.port}` : t("virtualnet.not_configured")}{p.node_uuid && <Typography variant="caption" sx={{ display: "block" }}>Node: {p.node_uuid}</Typography>}</TableCell>
-        <TableCell>{removeButton(p)}</TableCell>
+         <TableCell><Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+           <Button size="small" variant="outlined" startIcon={<ServerIcon />} disabled={busy} onClick={() => openServerManager(profilePeer(p))}>{t("virtualnet.manage_server")}</Button>
+           <Button size="small" variant="contained" startIcon={<NodeIcon />} disabled={busy} onClick={() => openNodeManager(profilePeer(p))}>{t("virtualnet.manage_node")}</Button>
+         </Stack></TableCell>
       </TableRow>)}</TableBody>
     </Table></Paper>
-    <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
-    {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={taskStatusLabel(job.status)} /><Typography variant="body2" color="text.secondary">{taskStageLabel(job.stage)}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}<Box component="details" sx={{ fontSize: 12.5, color: "text.secondary", "& summary": { cursor: "pointer", userSelect: "none", fontWeight: 500, py: 0.25 } }}><summary>任务详情</summary><Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.5 }}>{job.id} · {job.status} / {job.stage}</Box></Box></Stack></Paper>)}
-    <Dialog className="enb-virtualnet-ssh-dialog" open={!!form} onClose={() => !busy && setForm(null)} maxWidth="sm" fullWidth>
+     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
+     {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={taskStatusLabel(job.status)} /><Typography variant="body2" color="text.secondary">{taskStageLabel(job.stage)}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}<Box component="details" sx={{ fontSize: 12.5, color: "text.secondary", "& summary": { cursor: "pointer", userSelect: "none", fontWeight: 500, py: 0.25 } }}><summary>任务详情</summary><Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.5 }}>{job.id} · {job.status} / {job.stage}</Box></Box></Stack></Paper>)}
+     <Dialog open={!!serverManagerPeer} onClose={() => !busy && setServerManagerPeer(null)} maxWidth="sm" fullWidth>
+       <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}><ServerIcon sx={{ fontSize: 21, color: "primary.main" }} /><Box component="span">{t("virtualnet.manage_server")}</Box><Chip size="small" variant="outlined" className="enb-mono" label={serverManagerPeer?.hostname || serverManagerPeer?.id || ""} /></DialogTitle>
+       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={1.25} sx={{ pt: 0.5 }}>
+         <Typography variant="body2" color="text.secondary">{t("hostctl.title")}</Typography>
+         <Button variant="outlined" startIcon={<SettingsIcon />} disabled={busy || !serverManagerPeer} onClick={() => serverManagerPeer && configureServer(serverManagerPeer)}>{t("virtualnet.configure")}</Button>
+         <Button variant="outlined" startIcon={<SecurityIcon />} disabled={busy || !serverManagerPeer || !serverProfile?.has_credentials} onClick={() => serverManagerPeer && openPermissions(serverManagerPeer, 0)}>{t("hostctl.title")}</Button>
+         <Button variant="outlined" disabled={busy || !serverManagerPeer || !serverProfile?.has_credentials} onClick={() => serverManagerPeer && void action(async () => { await call("admin:virtualnet.test", { peer_id: serverManagerPeer.id }); setMessage(t("virtualnet.test_ok")); })}>{t("virtualnet.test")}</Button>
+         <Button variant="text" color="warning" disabled={busy || !serverManagerPeer || !serverProfile?.has_credentials} onClick={() => { if (!serverManagerPeer) return; setServerManagerPeer(null); setError(""); setForgetConfirm(serverManagerPeer); }}>{t("virtualnet.forget")}</Button>
+         {serverProfile && <Box sx={{ pt: 0.5 }}><Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>{t("virtualnet.deletion_notice")}</Typography>{removeButton(serverProfile)}</Box>}
+       </Stack></DialogContent>
+       <DialogActions><Button disabled={busy} onClick={() => setServerManagerPeer(null)}>{t("virtualnet.cancel")}</Button></DialogActions>
+     </Dialog>
+     <Dialog open={!!nodeManagerPeer} onClose={() => !busy && setNodeManagerPeer(null)} maxWidth="sm" fullWidth>
+       <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}><NodeIcon sx={{ fontSize: 21, color: "primary.main" }} /><Box component="span">{t("virtualnet.manage_node")}</Box><Chip size="small" variant="outlined" className="enb-mono" label={nodeManagerPeer?.hostname || nodeManagerPeer?.id || ""} /></DialogTitle>
+       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={1.25} sx={{ pt: 0.5 }}>
+         <Typography variant="body2" color="text.secondary">{nodeProfile?.node_uuid ? `Node: ${nodeProfile.node_uuid}` : t("virtualnet.not_configured")}{nodeProfile?.paused ? ` · ${t("virtualnet.paused")}` : ""}</Typography>
+         <Button variant="outlined" startIcon={<UpgradeIcon />} disabled={busy || !nodeManagerPeer || !nodeProfile?.has_credentials || !nodeProfile.node_uuid || nodeProfile.paused} onClick={() => nodeManagerPeer && openPermissions(nodeManagerPeer, 5)}>升级 Node</Button>
+         <Button variant="contained" startIcon={<RocketIcon />} disabled={busy || !nodeManagerPeer || !nodeProfile?.has_credentials || !settings?.control_url || !!nodeProfile.paused} onClick={() => { if (!nodeManagerPeer) return; setNodeManagerPeer(null); void action(() => inspectDeployment(nodeManagerPeer)); }}>{t("virtualnet.deploy")}</Button>
+         <Button variant="outlined" color="warning" startIcon={<PauseIcon />} disabled={busy || !nodeManagerPeer || !nodeProfile?.has_credentials || !nodeProfile.node_uuid || !!nodeProfile.paused} onClick={() => { if (!nodeManagerPeer) return; setNodeManagerPeer(null); void action(() => inspectLifecycle(nodeManagerPeer, "pause")); }}>{t("virtualnet.pause")}</Button>
+         <Button variant="outlined" startIcon={<RocketIcon />} disabled={busy || !nodeManagerPeer || !nodeProfile?.has_credentials || !nodeProfile.node_uuid || !nodeProfile.paused} onClick={() => { if (!nodeManagerPeer) return; setNodeManagerPeer(null); void action(() => inspectLifecycle(nodeManagerPeer, "resume")); }}>{t("virtualnet.resume")}</Button>
+         <Button variant="outlined" color="error" startIcon={<RocketIcon />} disabled={busy || !nodeManagerPeer || !nodeProfile?.has_credentials || !nodeProfile.node_uuid || !settings?.control_url} onClick={() => { if (!nodeManagerPeer) return; setNodeManagerPeer(null); void action(() => inspectDeployment(nodeManagerPeer, true)); }}>{t("virtualnet.force_deploy")}</Button>
+       </Stack></DialogContent>
+       <DialogActions><Button disabled={busy} onClick={() => setNodeManagerPeer(null)}>{t("virtualnet.cancel")}</Button></DialogActions>
+     </Dialog>
+     <Dialog className="enb-virtualnet-ssh-dialog" open={!!form} onClose={() => !busy && setForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{isHeadForm ? "Head 宿主机 SSH 配置" : t("virtualnet.configure")}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2.5} sx={{ pt: 1, "& .MuiTextField-root": { flexShrink: 0 }, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { height: 40, minHeight: 40 }, "& .MuiFormHelperText-root": { mx: 0, mt: 0.75 }, "& .MuiFormControlLabel-root": { mx: 0, alignItems: "flex-start" }, "& .MuiFormControlLabel-label": { pt: 1, overflowWrap: "anywhere" } }}>
         <Alert severity="info">{t("virtualnet.credentials_notice")}</Alert>

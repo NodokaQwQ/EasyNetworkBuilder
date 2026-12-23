@@ -17,6 +17,8 @@ export function taskStageLabel(stage: string): string {
     easytier_preflight: "检查部署条件", easytier_install: "安装 EasyTier", easytier_verify: "验证网络连通",
     easytier_config: "更新网络配置", easytier_environment: "准备部署环境", easytier_identity: "更新网络身份",
     easytier_adopt: "登记受管实例", easytier_recover: "恢复网络配置",
+    easytier_remove_node: "停止受管 Node", easytier_stop_node: "停止受管 Node", easytier_delete_node: "删除 Node 记录",
+    easytier_delete_host: "删除 Head 服务器记录", easytier_clean_peers: "清理其他服务器 peer", easytier_stop_target: "停止目标 EasyTier", easytier_removed: "虚拟内网成员已移除",
   };
   return labels[stage] || "查看任务详情";
 }

@@ -4283,6 +4283,8 @@
     "key_too_large": "Private key exceeds 64KiB",
     "load_failed": "Could not load SSH profiles or deployment jobs",
     "local": "Local Head",
+    "manage_node": "Manage Node",
+    "manage_server": "Manage server",
     "not_configured": "Not configured",
     "not_discovered": "Not discovered",
     "overwrite_confirm": "I confirm stopping and permanently deleting this device's ~/enb/node installation and data, and authorize overwrite.",

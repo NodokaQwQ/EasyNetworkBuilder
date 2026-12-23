@@ -6,10 +6,18 @@ import { virtualnetErrorKey } from "../src/utils/virtualnet.ts";
 const source = readFileSync(new URL("../src/pages/admin/virtualnet.tsx", import.meta.url), "utf8");
 
 test("virtual network requires actual credentials, not just a retained Node association", () => {
-  assert.match(source, /disabled=\{busy \|\| !profile\?\.has_credentials\}/);
-  assert.match(source, /disabled=\{busy \|\| !profile\?\.has_credentials \|\| !settings\?\.control_url\}/);
+  assert.match(source, /!serverProfile\?\.has_credentials/);
+  assert.match(source, /!nodeProfile\?\.has_credentials \|\| !settings\?\.control_url/);
   assert.match(source, /setVerified\(false\)/);
   assert.match(source, /disabled=\{busy \|\| !verified \|\| \(isHeadForm/);
+});
+
+test("virtual network exposes two operation entry points per device", () => {
+  assert.match(source, /virtualnet\.manage_server/);
+  assert.match(source, /virtualnet\.manage_node/);
+  assert.match(source, /openServerManager\(peer\)/);
+  assert.match(source, /openNodeManager\(peer\)/);
+  assert.doesNotMatch(source, /onClick=\{\(\) => .*inspectDeployment\(peer\)\}/);
 });
 
 test("Head host has a dedicated SSH identity independent of discovery and requires reauthentication", () => {
@@ -78,12 +86,22 @@ test("overwrite requires server inspection and explicit confirmation before depl
 });
 
 test("withdraw and resume use separate confirmed actions without overwrite",()=>{
- assert.match(source,/inspectLifecycle\(peer,"pause"\)/);
- assert.match(source,/inspectLifecycle\(peer,"resume"\)/);
+ assert.match(source,/inspectLifecycle\(nodeManagerPeer,\s*"pause"\)/);
+ assert.match(source,/inspectLifecycle\(nodeManagerPeer,\s*"resume"\)/);
  assert.match(source,/confirmation_token:lifecycleConfirm.check.confirmation_token/);
  assert.match(source,/virtualnet.resume_notice/);
  assert.match(source,/virtualnet.pause_notice/);
  assert.match(source,/\.paused && !force\) \{ await inspectLifecycle\(peer,"resume"\)/);
+});
+
+test("managed server removal uses the highest-level virtual network action", () => {
+  const source = readFileSync(new URL("../src/pages/admin/EasyTierNetwork.tsx", import.meta.url), "utf8");
+  const removal = readFileSync(new URL("../src/pages/admin/RemoveVirtualNetworkHost.tsx", import.meta.url), "utf8");
+  assert.match(source, /RemoveVirtualNetworkHost/);
+  assert.match(removal, /admin:virtualnet\.network\.host\.remove/);
+  assert.match(removal, /updated_at: target\.updated_at/);
+  assert.match(removal, /confirmed: true/);
+  assert.match(removal, /从虚拟内网移除服务器/);
 });
 
 test("deployment copy places Node under the SSH login user's home in every locale", () => {
