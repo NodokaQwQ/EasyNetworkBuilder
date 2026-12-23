@@ -17,6 +17,18 @@ import (
 
 var configIDPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
+func dockerRepository(image string) (string, string, error) {
+	reference, digest, ok := strings.Cut(image, "@")
+	if !ok || !strings.HasPrefix(reference, "docker.io/") || !configIDPattern.MatchString(digest) {
+		return "", "", errors.New("invalid immutable Docker image")
+	}
+	repository := strings.TrimPrefix(reference, "docker.io/")
+	if repository != "nodokaqwq/enb" && repository != "nodokaqwq/enb-node" {
+		return "", "", errors.New("unsupported ENB Docker repository")
+	}
+	return repository, digest, nil
+}
+
 // RelayCandidates uses only current discovered addresses and explicit Docker
 // grants. Credentials saved for an old address are never silently reused.
 func RelayCandidates(peers []Peer, profiles []Profile, policies []Policy, target string) []Profile {
@@ -138,6 +150,10 @@ func transferDeploymentImage(ctx context.Context, donor, target Profile, release
 // Registry responses are content-address verified, including the child manifest
 // of an OCI index. A donor cannot substitute an arbitrary image/config ID.
 func publishedConfigID(ctx context.Context, image string) (string, error) {
+	repository, digest, err := dockerRepository(image)
+	if err != nil {
+		return "", err
+	}
 	client := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("registry redirect rejected") }}
 	get := func(url, token string) ([]byte, error) {
 		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
@@ -162,7 +178,7 @@ func publishedConfigID(ctx context.Context, image string) (string, error) {
 		}
 		return b, err
 	}
-	b, err := get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:nodokaqwq/enb:pull", "")
+	b, err := get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:"+repository+":pull", "")
 	if err != nil {
 		return "", err
 	}
@@ -172,9 +188,8 @@ func publishedConfigID(ctx context.Context, image string) (string, error) {
 	if json.Unmarshal(b, &auth) != nil || auth.Token == "" {
 		return "", errors.New("registry authentication failed")
 	}
-	digest := strings.Split(image, "@")[1]
 	for depth := 0; depth < 2; depth++ {
-		b, err = get("https://registry-1.docker.io/v2/nodokaqwq/enb/manifests/"+digest, auth.Token)
+		b, err = get("https://registry-1.docker.io/v2/"+repository+"/manifests/"+digest, auth.Token)
 		if err != nil {
 			return "", err
 		}

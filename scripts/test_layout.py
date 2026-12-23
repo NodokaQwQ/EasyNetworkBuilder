@@ -12,39 +12,31 @@ HEAD_FRONTEND = "head/frontend"
 
 class ComponentLayoutTests(unittest.TestCase):
     def test_component_paths_and_modules(self):
-        for directory in (HEAD_BACKEND, HEAD_FRONTEND, "node"):
+        for directory in (HEAD_BACKEND, HEAD_FRONTEND):
             self.assertTrue((ROOT / directory).is_dir(), directory)
-        for directory in ("head-web", "lite-plus", "lite-plus-web", "lite-plus-agent"):
+        for directory in ("head-web", "lite-plus", "lite-plus-web", "lite-plus-agent", "node"):
             self.assertFalse((ROOT / directory).exists(), directory)
         self.assertFalse((ROOT / "head/go.mod").exists())
-        for component in (HEAD_BACKEND, "node"):
+        for component in (HEAD_BACKEND,):
             module = (ROOT / component / "go.mod").read_text().splitlines()[0]
             self.assertEqual(module, f"module {MODULE_PREFIX}/{component}")
 
     def test_no_cross_component_implementation_imports(self):
-        for component, other in ((HEAD_BACKEND, "node"), ("node", "head")):
-            for path in (ROOT / component).rglob("*.go"):
-                self.assertNotIn(f'"{MODULE_PREFIX}/{other}/', path.read_text(), str(path))
-                self.assertNotRegex(path.read_text(), r'(?m)^\s*(?:[\w.]+\s+)?"github\.com/nuomiiiii/lite(?:-agent)?(?:/[^"\n]*)?"\s*$', str(path))
+        for path in (ROOT / HEAD_BACKEND).rglob("*.go"):
+            self.assertNotRegex(path.read_text(), r'(?m)^\s*(?:[\w.]+\s+)?"github\.com/nuomiiiii/lite(?:-agent)?(?:/[^"\n]*)?"\s*$', str(path))
 
     def test_license_map_does_not_relicense_upstream(self):
-        self.assertTrue((ROOT / HEAD_BACKEND / "LICENSE").read_text().startswith("MIT License"))
-        self.assertTrue((ROOT / HEAD_FRONTEND / "LICENSE").read_text().startswith("MIT License"))
-        self.assertTrue((ROOT / "node/LICENSE").read_text().startswith("MIT License"))
+        for component in (HEAD_BACKEND, HEAD_FRONTEND):
+            license_text = (ROOT / component / "LICENSE").read_text()
+            self.assertIn("SPDX-License-Identifier: LicenseRef-MITNC-1.0", license_text)
         licensing = (ROOT / "LICENSE").read_text()
-        self.assertIn(f"{HEAD_FRONTEND}/LICENSING.md", licensing)
-        self.assertIn("not a project offered in its entirety", licensing)
-        self.assertIn(f"{HEAD_FRONTEND}/LICENSE", licensing)
-        self.assertIn("Third-party material is excluded", licensing)
+        self.assertIn("SPDX-License-Identifier: LicenseRef-MITNC-1.0", licensing)
         mitnc = (ROOT / "LICENSES/MITNC.txt").read_text()
         self.assertIn("MIT + NO CLAUDE License (MITNC-1.0)", mitnc)
         self.assertIn("SPDX-License-Identifier: LicenseRef-MITNC-1.0", mitnc)
 
     def test_official_dockerfiles_use_current_inputs(self):
-        for name, component, directory in (
-            ("Dockerfile", "head", HEAD_BACKEND),
-            ("Node.Dockerfile", "node", "node"),
-        ):
+        for name, component, directory in (("Dockerfile", "head", HEAD_BACKEND),):
             text = (ROOT / "deploy/easytier" / name).read_text()
             self.assertRegex(text, rf"(?m)^COPY {directory}/ \./?$")
             self.assertIn(f"{MODULE_PREFIX}/{directory}/", text)
@@ -56,19 +48,6 @@ class ComponentLayoutTests(unittest.TestCase):
         text = (ROOT / "deploy/easytier/Dockerfile").read_text()
         self.assertIn(f"COPY {HEAD_FRONTEND}/ ./", text)
         self.assertIn(f"COPY {HEAD_FRONTEND}/package*.json ./", text)
-
-    def test_node_dockerfile_declares_release_identity_labels(self):
-        text = (ROOT / "deploy/easytier/Node.Dockerfile").read_text()
-        version = json.loads((ROOT / "releases/versions.json").read_text())["node"]
-        self.assertEqual(re.findall(r"(?m)^ARG ENB_VERSION=(.*)$", text), [version, version])
-        self.assertIn("node/update.CurrentVersion=${ENB_VERSION}", text)
-        for label in (
-            'org.opencontainers.image.licenses="MIT"',
-            'io.enb.component="node"',
-            'io.enb.node.line="mit"',
-            'io.enb.release.channel="stable"',
-        ):
-            self.assertIn(label, text)
 
     def test_frontend_and_theme_paths(self):
         for filename in ("package.json", "package-lock.json"):

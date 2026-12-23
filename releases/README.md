@@ -78,8 +78,8 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 - 当前版本为 Head `0.2.24` / Node `0.2.21`。面板从 stable 清单读取适用版本，历史镜像身份与升级路径见对应版本说明。
 
-- `versions.json`：下一次构建的 Head/Node 版本，各自递增。
-- `head-stable.json` / `node-stable.json`：已发布、已验证镜像目录，首项为默认安装的正式版。Head 预览版通过 `record head --preview` 写入首项之后，标记 `prerelease: true`，仍使用数字版本和 `stable` 分发通道。旧版面板按版本排序，仅显示兼容的升级目标，须在说明首行标注 Preview；从 0.3.0 起，多个兼容目标可手动选择，默认优先正式版。
+- `versions.json`：主仓库下一次 Head 构建版本；Node 源码仓库递增 Node 版本后，由发布工作流同步 Head 的 Node catalog。
+- `head-stable.json` / `node-stable.json`：Head 统一维护的已发布、已验证镜像目录，Node catalog 由 Node 仓库发布工作流自动提交更新。
 - 默认 HTTPS：`https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/<head|node>-stable.json`。
 - 首次安装与历史测试版本迁移见 [0.0.1.md](0.0.1.md)。受管部署使用 `~/enb/node`；旧 `~/enb-test` 请按迁移说明处理。
 - 当前源码的一键安装与默认 Compose 已包含独立更新器；旧版原生包和自定义部署按[更新器说明](../deploy/updater/README.md)接入。
@@ -93,14 +93,14 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 Head 源码目录为 `head/backend/`、`head/frontend/`，Node 源码位于独立的 `EasyNetworkBuilder-Node` 仓库。Head 使用 MITNC-1.0，Node 使用 GPLv3，第三方依赖遵循各自许可证，详见[许可说明](../docs/licensing.md)。发布前核对第三方许可；分发 Node 时提供精确构建对应的源码、依赖源码、构建／安装材料和许可证。
 
 1. 完成开发、测试与审阅，更新 `versions.json` 和源码默认版本后提交。只递增本次变更的组件版本；已发布版本与 digest 保持不变。正式镜像通过构建参数写入版本和提交 ID。
-2. 运行 `python3 scripts/release.py validate` 检查目录。GitHub Actions 在清单／脚本变动时执行同一检查。
+2. 运行 `python3 scripts/release.py validate` 检查 Head 和 Node catalog。Node 源码仓库的发布工作流负责构建镜像并自动提交 Node catalog 更新。
 3. 构建对应镜像，默认要求干净Git，hash为完整提交ID：
 
 ```sh
 python3 scripts/release.py build head
 ```
 
-Head 镜像标签为 `docker.io/nodokaqwq/enb:head-v<版本>`，Node 使用 `node-v<版本>`。当前平台为 Linux/amd64，Head 包含固定版本的 EasyTier CLI。测试工作区构建可使用 `--allow-dirty --hash <带 dirty 的构建标识>`；正式发布使用干净提交。
+Head 镜像标签为 `docker.io/nodokaqwq/enb:head-v<版本>`。Node 镜像在独立仓库中构建并发布为 `docker.io/nodokaqwq/enb-node:node-v<版本>`。当前平台为 Linux/amd64，Head 包含固定版本的 EasyTier CLI。测试工作区构建可使用 `--allow-dirty --hash <带 dirty 的构建标识>`；正式发布使用干净提交。
 
 4. 验证镜像启动、版本、权限、代理配置、允许来源的迁移和失败回滚。Head 原生附件必须包含 updater 及其 unit；通过原生安装 / 动态用户 Socket 检查、容器更新器真实 Compose 升级 / 回滚，并检查原生程序升级和失败恢复后再开放对应来源版本。参照 `deploy/easytier/smoke-images.py`、`scripts/smoke-native-install.py`、`scripts/smoke-compose-updater.py` 和 `deploy/updater/` 文档，记录实际条件与结果。
 5. 单独显式推送版本镜像并取得远端digest：
@@ -121,23 +121,9 @@ python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEA
 7. 审阅生成的 diff，提交并推送 `releases/` 到 master。GitHub 原始文件更新后，面板点击「立即检查」或等待周期检查发现新版。
 8. 验证稳定后，可手动更新 `head-latest` / `node-latest` 标签。面板升级使用清单中的固定 digest。
 
-### Node 0.3.0 本地候选（不推送）
+### Node 发布
 
-在有 Docker daemon 权限和 Buildx 的机器上，从仓库根目录运行。下例为未提交工作区生成独立构建标识，迁移来源和最低 Head 版本是待验收的测试参数：
-
-```sh
-(
-  set -e
-  OUT=$(mktemp -d)
-  REVISION="$(git rev-parse --short HEAD)-dirty-$(date -u +%Y%m%d%H%M%S)"
-  python3 scripts/release.py build node --allow-dirty --hash "$REVISION"
-  python3 scripts/release.py record node --local --hash "$REVISION" \
-    --from-version 0.2.21 --min-head 0.3.0 --notes releases/node-0.3.0.md \
-    --output "$OUT/node-0.3.0.local.json"
-)
-```
-
-`--local` 核对本地镜像的平台和 OCI 标签，只在仓库外新建记录，默认 `verified=false`。`local_image_id` 不能代替远端 manifest digest。该命令不查询远端、不修改 `node-stable.json`、不推送镜像。当前 Head 跳过 `line=lite` 的目标，脚本也会拒绝把该实现写为默认安装版本。
+Node 的源码、镜像和 GitHub Release 在 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 中完成；`node-stable.json` 由 Head 统一维护。Node 发布说明必须显式声明 `from_versions` 和 `min_head`，发布工作流在镜像完成后自动把新记录提交到 Head 仓库。
 
 ### Head 原生附件
 
@@ -158,7 +144,7 @@ python3 scripts/smoke-native-head.py "$OUT/payload/enb-head"
 
 ## 清单契约
 
-`schema=1`、`component=head|node`。每条记录包括 `version`（严格x.y.z）、`hash`（精确构建标识）、`image`（`docker.io/nodokaqwq/enb@sha256:...`）、`platform`（目前仅linux/amd64）、`channel=stable`、`from_versions`、`published_at`、`notes`、`rollback`。可选 `deprecated=true` 表示历史镜像仍可恢复但不再用于新安装或升级选择；Node 新实现可附 `line=mit`、`license=MIT`、`installable=true`、`source_tag`，历史 Lite 实现使用 `line=lite` 和 `license=GPL-3.0`。Node另需 `min_head`。
+`schema=1`、`component=head|node`。每条记录包括 `version`（严格x.y.z）、`hash`（精确构建标识）、`image`（Head 为 `docker.io/nodokaqwq/enb@sha256:...`，Node 为 `docker.io/nodokaqwq/enb-node@sha256:...`）、`platform`（目前仅linux/amd64）、`channel=stable`、`from_versions`、`published_at`、`notes`、`rollback`。可选 `deprecated=true` 表示历史镜像仍可恢复但不再用于新安装或升级选择；当前独立 Node 使用 `line=gpl`、`license=GPL-3.0`、`installable=true` 和 `source_tag`。Node 另需 `min_head`。
 
 - Head回滚为 `restore-data-v1`；Node为 `restore-nodemgt-v1`。
 - 新ENB数字版本只允许升级，不同hash不能覆盖相同版本；修复必须递增版本号。

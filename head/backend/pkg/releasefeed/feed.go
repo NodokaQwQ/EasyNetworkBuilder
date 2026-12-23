@@ -20,7 +20,7 @@ import (
 )
 
 const BaseURL = "https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/"
-const NodeBaseURL = "https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder-Node/master/releases/"
+const NodeBaseURL = BaseURL
 const TTL = 30 * time.Minute
 
 var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)

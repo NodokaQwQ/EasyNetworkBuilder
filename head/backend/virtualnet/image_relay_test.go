@@ -24,6 +24,27 @@ func TestRelayCandidateOrderingAndAuthorization(t *testing.T) {
 	}
 }
 
+func TestDockerRepositoryAcceptsStandaloneNode(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("a", 64)
+	for _, image := range []string{
+		"docker.io/nodokaqwq/enb@" + digest,
+		"docker.io/nodokaqwq/enb-node@" + digest,
+	} {
+		repository, got, err := dockerRepository(image)
+		if err != nil || got != digest || !strings.HasPrefix(repository, "nodokaqwq/") {
+			t.Fatalf("image %q parsed as %q / %q: %v", image, repository, got, err)
+		}
+	}
+	for _, image := range []string{
+		"docker.io/nodokaqwq/enb-node:latest",
+		"docker.io/other/enb@" + digest,
+	} {
+		if _, _, err := dockerRepository(image); err == nil {
+			t.Fatalf("accepted unsupported image %q", image)
+		}
+	}
+}
+
 func TestImageAcquisitionShellCacheAndFailure(t *testing.T) {
 	for _, cached := range []bool{true, false} {
 		dir := t.TempDir()

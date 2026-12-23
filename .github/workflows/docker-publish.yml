@@ -1,9 +1,9 @@
 # ENB Docker 镜像自动发布（GHCR）
 #
-# 触发：推送版本标签 head-vX.Y.Z / node-vX.Y.Z（与 releases/ 版本约定一致）。
+# 触发：推送 Head 版本标签 head-vX.Y.Z。
 # 构建：复用官方发布 Dockerfile（与 scripts/release.py 相同入口）——
 #   Head: deploy/easytier/Dockerfile（内嵌 head/frontend 管理前端与 enb-theme，需 EASYTIER_IMAGE）
-#   Node: deploy/easytier/Node.Dockerfile
+#   Node images are built and published by the standalone EasyNetworkBuilder-Node repository.
 # 推送：ghcr.io/<owner>/enb，标签保留 Git 标签原样（head-v0.2.21）并附加
 #   head-0.2.21 形式；遵循仓库约定不移动 latest。平台仅 linux/amd64。
 #
@@ -21,7 +21,6 @@ on:
   push:
     tags:
       - 'head-v*'
-      - 'node-v*'
 
 permissions:
   contents: read
@@ -110,69 +109,6 @@ jobs:
         run: |
           {
             echo "## ENB Head image published"
-            echo '```'
-            echo "$TAGS"
-            echo "digest: $DIGEST"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  node:
-    if: startsWith(github.ref, 'refs/tags/node-v')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Validate tag and compute image metadata
-        id: meta
-        env:
-          TAG: ${{ github.ref_name }}
-          OWNER: ${{ github.repository_owner }}
-        run: |
-          version="${TAG#node-v}"
-          if ! printf '%s' "$version" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-            echo "::error::Invalid Node version in tag '$TAG'; expected node-vMAJOR.MINOR.PATCH"
-            exit 1
-          fi
-          image="$REGISTRY/$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')/enb"
-          {
-            echo "version=$version"
-            echo "tags<<EOF"
-            echo "$image:node-v$version"
-            echo "$image:node-$version"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push Node image
-        id: build
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deploy/easytier/Node.Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          build-args: |
-            ENB_VERSION=${{ steps.meta.outputs.version }}
-            ENB_REVISION=${{ github.sha }}
-          cache-from: type=gha,scope=enb-node
-          cache-to: type=gha,scope=enb-node,mode=max
-
-      - name: Append digest to job summary
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
-          TAGS: ${{ steps.meta.outputs.tags }}
-        run: |
-          {
-            echo "## ENB Node image published"
             echo '```'
             echo "$TAGS"
             echo "digest: $DIGEST"

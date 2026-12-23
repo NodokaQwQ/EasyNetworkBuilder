@@ -143,6 +143,25 @@ func TestCompatibilityAndVersionReset(t *testing.T) {
 	}
 }
 
+func TestStandaloneNodeReleaseMigration(t *testing.T) {
+	r := validRelease()
+	r.Version = "0.4.1"
+	r.Hash = "535d96c"
+	r.Image = "docker.io/nodokaqwq/enb-node@sha256:" + strings.Repeat("c", 64)
+	r.Line = "gpl"
+	r.License = "GPL-3.0"
+	r.MinHead = "0.3.1"
+	r.FromVersions = []string{"0.4.0", "0.3.1"}
+	if err := r.Validate("node"); err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range r.FromVersions {
+		if !r.Compatible(source, "0.4.2", "linux/amd64") {
+			t.Fatalf("standalone Node release rejected source %s", source)
+		}
+	}
+}
+
 func TestStrictCatalogAndImmutableImages(t *testing.T) {
 	for _, mode := range []string{"valid", "mutable", "duplicate", "component", "version", "timestamp", "head"} {
 		t.Run(mode, func(t *testing.T) {
