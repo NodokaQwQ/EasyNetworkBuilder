@@ -3,6 +3,21 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.1",
+      "hash": "2808a3035c36cbb125b71f8b67e1cb71035a8793",
+      "image": "docker.io/nodokaqwq/enb@sha256:87d2ae34073e77de4d8797dea20f5defa2262cdc1b23fa40a6d538f2aa981f01",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.4.0",
+        "0.3.1",
+        "0.3.0"
+      ],
+      "published_at": "2026-12-23T19:20:00Z",
+      "notes": "# ENB Head 0.4.1 · standalone Node maintenance patch\n\n在 0.4.0 的独立 GPL Node 路径基础上移除遗留 sidecar 部署分支。受管 Node 默认读取 `EasyNetworkBuilder-Node` catalog，直接部署完整 Node，不需要共享 sidecar socket。\n\n- Head 镜像：`docker.io/nodokaqwq/enb:head-v0.4.1`。\n- OCI digest：`sha256:87d2ae34073e77de4d8797dea20f5defa2262cdc1b23fa40a6d538f2aa981f01`。\n- Node 仓库：[EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node)。\n"
+    },
+    {
       "version": "0.4.0",
       "hash": "d09cbfd",
       "image": "docker.io/nodokaqwq/enb@sha256:73a2d09556899634b434894e330f2d515304876e60e56909abc42cb30ac55e87",
