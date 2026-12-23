@@ -5,7 +5,7 @@
 | 目录 | 原始上游 | 导入基线提交 |
 | --- | --- | --- |
 | `head/backend/` | https://github.com/nuomiiiii/Lite-Plus | `fb4fa1d2a8536630ca91abd94854bd7c61082021` |
-| `node/` | https://github.com/nuomiiiii/Lite-Plus-agent | `2e33a53227a15640390a78ef261cfd6b055351c9` |
+| `node/` | https://github.com/komari-monitor/komari-agent and https://github.com/nuomiiiii/Lite-agent | `5ea143ff01a957c0aa31693c0e8a797ee7db46ce` (MIT) |
 | `head/frontend/` | https://github.com/nuomiiiii/Lite-Plus-web | `d34e60a37544ecdfdfba9dbbf4e897c828585ef2` |
 
 上表用于追溯导入来源，现有源码包含后续 ENB 改动。各目录和依赖保留其许可证与版权声明。

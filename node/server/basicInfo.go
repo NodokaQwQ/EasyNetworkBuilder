@@ -54,7 +54,6 @@ func watchHostAddresses() {
 func addressesChanged(prev4, prev6, next4, next6 string) bool {
 	return strings.TrimSpace(prev4) != strings.TrimSpace(next4) || strings.TrimSpace(prev6) != strings.TrimSpace(next6)
 }
-
 func UpdateBasicInfo() {
 	err := uploadBasicInfo()
 	if err != nil {
@@ -108,7 +107,6 @@ func buildBasicInfoMap() map[string]interface{} {
 		"version":                update.CurrentVersion,
 		"remote_protocol":        2,
 		"remote_control_enabled": pkg_flags.RemoteControlEnabled(),
-		"remote_permissions":     flags.RemotePermissions,
 		// mcp_full is advertised on pull, not basic info: 2.3.2 Lite updates
 		// every map key as a column and would reject the whole report.
 	}
