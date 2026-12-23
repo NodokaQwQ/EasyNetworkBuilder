@@ -15,6 +15,7 @@ import (
 	"sync"
 	"syscall"
 
+	pkg_flags "github.com/NodokaQwQ/EasyNetworkBuilder/node/cmd/flags"
 	nodemgtruntime "github.com/NodokaQwQ/EasyNetworkBuilder/node/nodemgt/runtime"
 	v2 "github.com/NodokaQwQ/EasyNetworkBuilder/node/protocol/v2"
 )
@@ -91,6 +92,11 @@ func main() {
 		_ = os.Remove(*socket)
 	}()
 	_ = os.Chmod(*socket, 0600)
+	// The MIT Node is the permission authority. A connected helper is only
+	// reachable through that gated local socket, so its internal adapters must
+	// be enabled to execute the already-authorized request.
+	pkg_flags.GlobalConfig.RemoteControlEnabled = true
+	pkg_flags.GlobalConfig.RemotePermissions = "firewall,protection,containers"
 
 	bridge := &bridge{pending: map[string]string{}}
 	rt, err := nodemgtruntime.Start(*config, bridge.emit)
@@ -98,6 +104,7 @@ func main() {
 		log.Fatal(fmt.Errorf("start nodemgt runtime: %w", err))
 	}
 	defer rt.Stop()
+	containers := newSidecarContainersHandler()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -115,13 +122,13 @@ func main() {
 			log.Printf("sidecar accept: %v", err)
 			continue
 		}
-		go serveConnection(ctx, bridge, rt, conn)
+		go serveConnection(ctx, bridge, rt, containers, conn)
 	}
 }
 
 func serveConnection(ctx context.Context, bridge *bridge, rt interface {
 	HandleControl(any, string) bool
-}, conn net.Conn) {
+}, containers *sidecarContainersHandler, conn net.Conn) {
 	defer conn.Close()
 	bridge.mu.Lock()
 	bridge.conn = conn
@@ -147,7 +154,18 @@ func serveConnection(ctx context.Context, bridge *bridge, rt interface {
 			writeError(conn, "", "invalid sidecar request: "+err.Error())
 			continue
 		}
+		if req.Method == v2.MethodAgentContainers || req.Method == v2.MethodAgentContainersCancel {
+			containers.handle(req.Method, req.Params, func(result v2.ContainersResult) {
+				if err := bridge.writeResult(conn, req.ID, v2.MethodAgentContainersResult, result); err != nil {
+					log.Printf("sidecar write container result: %v", err)
+				}
+			})
+			continue
+		}
 		if req.Method != v2.MethodNodemgtControl {
+			if handleAgentRequest(bridge, conn, req) {
+				continue
+			}
 			writeError(conn, req.ID, "unsupported sidecar method "+req.Method)
 			continue
 		}
