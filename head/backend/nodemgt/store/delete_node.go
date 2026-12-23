@@ -94,6 +94,11 @@ func deleteNodeTx(tx *gorm.DB, nodeUUID string) error {
 	if err := deleteWhere(tx, &models.UserIP{}, "node_uuid = ?", nodeUUID); err != nil {
 		return err
 	}
+	if tx.Migrator().HasColumn(&models.QuotaLedger{}, "usage_node") {
+		if err := tx.Where("usage_node = ?", nodeUUID).Delete(&models.QuotaLedger{}).Error; err != nil {
+			return err
+		}
+	}
 	if err := deleteWhere(tx, &models.Inbound{}, "node_uuid = ?", nodeUUID); err != nil {
 		return err
 	}

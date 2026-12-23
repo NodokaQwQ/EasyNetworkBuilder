@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/nodemgt/coreadapter"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/node/nodemgt/quota"
 	"golang.org/x/net/proxy"
 )
 
@@ -290,6 +291,107 @@ func TestFlushUsagePartialSendPersistsRemainingItems(t *testing.T) {
 	}
 	if _, err := os.Stat(rt.pendingUsagePath()); !os.IsNotExist(err) {
 		t.Fatalf("pending-usage.json should be removed after retry succeeds: %v", err)
+	}
+}
+
+type shutdownUsageCore struct {
+	snapshots []coreadapter.Snapshot
+	acked     int64
+	stopped   bool
+}
+
+func (*shutdownUsageCore) Name() string                                           { return "test" }
+func (*shutdownUsageCore) Version() string                                        { return "test" }
+func (*shutdownUsageCore) Linked() bool                                           { return true }
+func (*shutdownUsageCore) LiveInbounds() bool                                     { return false }
+func (*shutdownUsageCore) Start(context.Context, []coreadapter.InboundSpec) error { return nil }
+func (c *shutdownUsageCore) Stop() error {
+	c.stopped = true
+	c.snapshots = append(c.snapshots, coreadapter.Snapshot{UserID: "tail", Bytes: 9})
+	return nil
+}
+func (*shutdownUsageCore) ApplyUsers([]coreadapter.UserSpec) error { return nil }
+func (*shutdownUsageCore) CloseUserSessions(string) error          { return nil }
+func (*shutdownUsageCore) ClearUserIPs(string)                     {}
+func (c *shutdownUsageCore) TakeSnapshots() []coreadapter.Snapshot {
+	return append([]coreadapter.Snapshot(nil), c.snapshots...)
+}
+func (c *shutdownUsageCore) AcknowledgeUsage() {}
+func (c *shutdownUsageCore) AcknowledgeUsageItem(userID string, maxBytes int64) int64 {
+	var took int64
+	for i := range c.snapshots {
+		if c.snapshots[i].UserID != userID || maxBytes <= 0 {
+			continue
+		}
+		took = c.snapshots[i].Bytes
+		if took > maxBytes {
+			took = maxBytes
+		}
+		c.snapshots[i].Bytes -= took
+		c.acked += took
+		break
+	}
+	return took
+}
+func (*shutdownUsageCore) Presence() []coreadapter.Presence { return nil }
+
+func TestStopFlushesUsageProducedByCoreStop(t *testing.T) {
+	dir := t.TempDir()
+	core := &shutdownUsageCore{snapshots: []coreadapter.Snapshot{{UserID: "before", Bytes: 5}}}
+	rt := &Runtime{
+		dir:       dir,
+		cores:     []coreadapter.Core{core},
+		usageSync: map[string]*userUsageSync{},
+		quota:     quota.New(),
+		result:    func(string, any) {},
+	}
+	var sent []int64
+	rt.SetSender(func(method string, params any) error {
+		if method == "nodemgt.usage" {
+			sent = append(sent, params.(map[string]any)["bytes"].(int64))
+		}
+		return nil
+	})
+	if err := rt.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if !core.stopped || len(sent) != 2 || sent[0] != 5 || sent[1] != 9 {
+		t.Fatalf("shutdown usage = %v, stopped=%v, want [5 9]", sent, core.stopped)
+	}
+}
+
+func TestRecoveredPendingDoesNotAckNewCoreUsage(t *testing.T) {
+	dir := t.TempDir()
+	core := &shutdownUsageCore{snapshots: []coreadapter.Snapshot{{UserID: "u", Bytes: 7}}}
+	rt := &Runtime{
+		dir:       dir,
+		cores:     []coreadapter.Core{core},
+		usageSync: map[string]*userUsageSync{},
+		quota:     quota.New(),
+		result:    func(string, any) {},
+	}
+	if err := os.WriteFile(rt.pendingUsagePath(), []byte(`{"batch_id":"old","items":[{"user_id":"u","bytes":10}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := rt.loadPendingUsage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt.restorePendingUsage(pending)
+	var sent []int64
+	rt.SetSender(func(method string, params any) error {
+		if method == "nodemgt.usage" {
+			sent = append(sent, params.(map[string]any)["bytes"].(int64))
+		}
+		return nil
+	})
+	rt.FlushUsage()
+	if core.acked != 0 || len(sent) != 1 || sent[0] != 10 {
+		t.Fatalf("recovered batch acked new usage: acked=%d sent=%v", core.acked, sent)
+	}
+	rt.FlushUsage()
+	if core.acked != 7 || len(sent) != 2 || sent[1] != 7 {
+		t.Fatalf("new usage was not separately flushed: acked=%d sent=%v", core.acked, sent)
 	}
 }
 

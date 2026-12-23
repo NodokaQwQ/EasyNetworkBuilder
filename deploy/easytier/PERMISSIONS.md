@@ -22,13 +22,13 @@ Node 功能独立选择；MCP 还需对应终端、文件或命令权限。Node 
 
 1. 先升级 Head，再选择支持所需功能的 Node。宿主机容器管理要求 Head / Node 0.2.0 或后续兼容版本。
 2. 勾选所需 Node 权限；启用容器管理时确认提示。
-3. 勾选「通过 SSH 应用 Node 权限并重建容器」。镜像摘要留空使用默认 Node 镜像，也可填写同仓库的固定 digest。
-4. 确认保存。Head 检查受管 `~/enb/node` 项目、启动参数与镜像能力，再写入 `permissions.yaml` 并重建 Node。
+3. 勾选「通过 SSH 应用 Node 权限并重建容器」。镜像摘要留空会保留受管项目当前生效的不可变镜像（包括 `node-version.yaml` 覆盖）；转运导入的 `sha256:<config-id>` 也会保留。也可填写 `nodokaqwq/enb@sha256:<digest>` 固定摘要。
+4. 确认保存。Head 检查受管 `~/enb/node` 项目、启动参数与镜像能力，再写入 `permissions.yaml` 并重建 Node。镜像必须是受信仓库的完整 SHA256 摘要或已在目标机存在的转运镜像 ID；标签、格式异常和不明仓库会被拒绝。
 5. 等待 Node 回连，核对最新权限上报和操作结果。重建会短暂中断节点与代理连接。
 
 应用沿用原 Compose、`.env`、Token、网络、端口和持久数据。启用容器管理增加 Docker Socket 挂载；撤销该权限后再次应用，移除覆盖挂载。
 
-手工启动时需包含权限覆盖文件：`-f compose.yaml -f permissions.yaml`。面板恢复部署会使用该文件；强制覆盖安装会清除目录中的旧配置，之后需重新授权。
+手工启动时，先指定 `-f compose.yaml`，再按顺序追加已存在的 `-f permissions.yaml`、`-f node-version.yaml`。面板恢复部署也会按此顺序加载；强制覆盖安装会清除目录中的旧配置，之后需重新授权。
 
 ## Head 宿主机
 

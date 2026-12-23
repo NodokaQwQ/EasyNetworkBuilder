@@ -75,6 +75,9 @@ var RootCmd = &cobra.Command{
 			MemoryIncludeCache:  flags.MemoryIncludeCache,
 			EnableGPU:           flags.EnableGPU,
 		})
+		// Keep host traffic history beside nodemgt so managed container rebuilds
+		// do not discard the static network counter database.
+		netstatic.SaveFilePath = filepath.Join(filepath.Dir(flags.ConfigFile), "nodemgt", "net_static.json")
 		// 捕获中止信号，优雅退出
 		stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -85,6 +88,16 @@ var RootCmd = &cobra.Command{
 			log.Printf("shutting down gracefully...")
 			stopRecover()
 			netstatic.Stop()
+			done := make(chan struct{})
+			go func() {
+				server.StopNodemgtRuntime()
+				close(done)
+			}()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				log.Printf("nodemgt shutdown timed out; exiting with pending usage preserved on disk")
+			}
 			os.Exit(0)
 		}()
 

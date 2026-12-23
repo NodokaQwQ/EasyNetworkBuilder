@@ -202,6 +202,7 @@
       "cpuHistory": "CPU 履歴",
       "cpuUsage": "CPU 使用率",
       "dailyTraffic": "日次ネットワークトラフィック",
+      "dailyTrafficEstimated": "ネットワークのサンプルに基づく推定値です。記録が連続している期間のみ集計しています。",
       "diskHistory": "ディスク使用量の履歴",
       "diskTotal": "総ディスクスペース",
       "diskUsage": "ディスク使用率",

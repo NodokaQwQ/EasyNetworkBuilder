@@ -24,6 +24,7 @@ import (
 
 type Runtime struct {
 	opMu               sync.Mutex
+	usageMu            sync.Mutex
 	mu                 sync.Mutex
 	dir                string
 	certs              *certstore.Store
@@ -45,6 +46,9 @@ type Runtime struct {
 	coreUpdateBusy     atomic.Bool
 	coreUpdatesEnabled atomic.Bool
 	installCore        func(context.Context, string, string, string) (string, error) // optional installer for isolated tests
+	stopOnce           sync.Once
+	stopErr            error
+	pendingBatchID     string // only batches created by this process may ack core counters
 }
 
 type sentUsageBatch struct {
@@ -148,6 +152,9 @@ func Start(configFile string, result func(method string, params any)) (*Runtime,
 		cancel:        cancel,
 		result:        result,
 	}
+	if pending, pendingErr := rt.loadPendingUsage(); pendingErr == nil {
+		rt.restorePendingUsage(pending)
+	}
 	if err := rt.initCores(); err != nil {
 		cancel()
 		return nil, err
@@ -200,6 +207,32 @@ func (r *Runtime) SetSender(fn func(method string, params any) error) {
 	r.opMu.Lock()
 	r.reportCoresLocked()
 	r.opMu.Unlock()
+}
+
+// Stop flushes pending user usage before stopping the proxy cores. It is used
+// by the process shutdown path so a normal SIGTERM does not discard the final
+// accounting window.
+func (r *Runtime) Stop() error {
+	if r == nil {
+		return nil
+	}
+	r.stopOnce.Do(func() {
+		if r.cancel != nil {
+			r.cancel()
+		}
+		r.usageMu.Lock()
+		defer r.usageMu.Unlock()
+		r.flushUsageLocked()
+		for _, core := range r.cores {
+			if err := core.Stop(); err != nil && r.stopErr == nil {
+				r.stopErr = err
+			}
+		}
+		// Stopping an observer can expose a final accounting delta. Capture it
+		// after the core has stopped so shutdown does not lose that tail.
+		r.flushUsageLocked()
+	})
+	return r.stopErr
 }
 
 func (r *Runtime) loop(ctx context.Context) {
@@ -902,14 +935,28 @@ func (r *Runtime) commitSentUsageItem(batchID string, item struct {
 		st = &userUsageSync{BaseUsed: base}
 		r.usageSync[item.UserID] = st
 	}
-	st.InFlight = append(st.InFlight, sentUsageBatch{
-		BatchID: batchID,
-		Bytes:   item.Bytes,
-		SentAt:  time.Now().UTC(),
-	})
+	known := false
+	for _, b := range st.InFlight {
+		if b.BatchID == batchID && b.Bytes == item.Bytes {
+			known = true
+			break
+		}
+	}
+	if !known {
+		st.InFlight = append(st.InFlight, sentUsageBatch{
+			BatchID: batchID,
+			Bytes:   item.Bytes,
+			SentAt:  time.Now().UTC(),
+		})
+	}
 	r.mu.Unlock()
+	if known {
+		return
+	}
 
-	r.ackUsageItem(item.UserID, item.Bytes)
+	if r.pendingBatchID == batchID {
+		r.ackUsageItem(item.UserID, item.Bytes)
+	}
 	r.applyFlushedUsageItem(item)
 }
 
@@ -1007,6 +1054,12 @@ func (r *Runtime) enforcePendingQuota(items []struct {
 }
 
 func (r *Runtime) FlushUsage() {
+	r.usageMu.Lock()
+	defer r.usageMu.Unlock()
+	r.flushUsageLocked()
+}
+
+func (r *Runtime) flushUsageLocked() {
 	pending, _ := r.loadPendingUsage()
 	if pending == nil || len(pending.Items) == 0 {
 		var items []struct {
@@ -1031,8 +1084,11 @@ func (r *Runtime) FlushUsage() {
 			log.Printf("nodemgt usage persist: %v", err)
 			return
 		}
+		r.pendingBatchID = pending.BatchID
 	}
-	r.enforcePendingQuota(pending.Items)
+	if r.pendingBatchID == pending.BatchID {
+		r.enforcePendingQuota(pending.Items)
+	}
 	r.mu.Lock()
 	send := r.sender
 	result := r.result
@@ -1043,6 +1099,9 @@ func (r *Runtime) FlushUsage() {
 		}
 	}
 	r.mu.Unlock()
+	if send == nil {
+		return
+	}
 	sentCount := 0
 	var sendErr error
 	for _, item := range pending.Items {
@@ -1081,6 +1140,7 @@ func (r *Runtime) FlushUsage() {
 		}
 	}
 	_ = os.Remove(r.pendingUsagePath())
+	r.pendingBatchID = ""
 }
 
 func (r *Runtime) flushPresence() {
@@ -1162,6 +1222,40 @@ func (r *Runtime) loadPendingUsage() (*pendingUsage, error) {
 		return nil, err
 	}
 	return &pending, nil
+}
+
+func (r *Runtime) restorePendingUsage(pending *pendingUsage) {
+	if r == nil || pending == nil || pending.BatchID == "" {
+		return
+	}
+	if r.usageSync == nil {
+		r.usageSync = map[string]*userUsageSync{}
+	}
+	now := time.Now().UTC()
+	for _, item := range pending.Items {
+		if item.UserID == "" || item.Bytes <= 0 {
+			continue
+		}
+		st := r.usageSync[item.UserID]
+		if st == nil {
+			st = &userUsageSync{}
+			r.usageSync[item.UserID] = st
+		}
+		known := false
+		for _, batch := range st.InFlight {
+			if batch.BatchID == pending.BatchID && batch.Bytes == item.Bytes {
+				known = true
+				break
+			}
+		}
+		if !known {
+			st.InFlight = append(st.InFlight, sentUsageBatch{
+				BatchID: pending.BatchID,
+				Bytes:   item.Bytes,
+				SentAt:  now,
+			})
+		}
+	}
 }
 
 func (r *Runtime) alreadyApplied(opID string) bool {

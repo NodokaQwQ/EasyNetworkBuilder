@@ -10,7 +10,6 @@ const (
 	ledgerReasonUsage      = "usage"
 	ledgerReasonUsageDedup = "usage_dedup"
 
-	usageDedupRetention      = 24 * time.Hour
 	finishedCommandRetention = 7 * 24 * time.Hour
 	retentionCleanupBatch    = 5000
 )
@@ -38,22 +37,7 @@ func (s *Store) cleanupUsageLedger(at time.Time) error {
 			return err
 		}
 	}
-	dedupCutoff := at.UTC().Add(-usageDedupRetention)
-	for {
-		var ids []string
-		if err := s.db.Model(&models.QuotaLedger{}).
-			Where("reason = ? AND created_at < ?", ledgerReasonUsageDedup, dedupCutoff).
-			Limit(retentionCleanupBatch).
-			Pluck("id", &ids).Error; err != nil {
-			return err
-		}
-		if len(ids) == 0 {
-			return nil
-		}
-		if err := s.db.Where("id IN ?", ids).Delete(&models.QuotaLedger{}).Error; err != nil {
-			return err
-		}
-	}
+	return s.compactLegacyUsageDedup()
 }
 
 func (s *Store) cleanupFinishedCommands(at time.Time) error {

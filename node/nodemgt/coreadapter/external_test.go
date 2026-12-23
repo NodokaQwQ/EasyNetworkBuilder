@@ -80,6 +80,41 @@ type switchTestCore struct {
 	started bool
 }
 
+type seededSwitchCore struct {
+	*switchTestCore
+	usage map[string]int64
+}
+
+func (c *seededSwitchCore) SeedUnackedUsage(carry map[string]int64) {
+	if c.usage == nil {
+		c.usage = map[string]int64{}
+	}
+	for id, bytes := range carry {
+		c.usage[id] += bytes
+	}
+}
+
+func (c *seededSwitchCore) TakeSnapshots() []Snapshot {
+	out := make([]Snapshot, 0, len(c.usage))
+	for id, bytes := range c.usage {
+		if bytes > 0 {
+			out = append(out, Snapshot{UserID: id, Bytes: bytes})
+		}
+	}
+	return out
+}
+
+func (c *seededSwitchCore) AcknowledgeUsageItem(id string, n int64) int64 {
+	if n <= 0 || c.usage[id] <= 0 {
+		return 0
+	}
+	if n > c.usage[id] {
+		n = c.usage[id]
+	}
+	c.usage[id] -= n
+	return n
+}
+
 func (c *switchTestCore) Start(context.Context, []InboundSpec) error {
 	c.started = true
 	if c.fail {
@@ -121,6 +156,45 @@ func TestSwitchCarriesUsageAndNeverFallsBack(t *testing.T) {
 	if got := restored.TakeSnapshots(); len(got) != 1 || got[0].Bytes != 30 {
 		t.Fatalf("carry persistence failed: %#v", got)
 	}
+}
+
+func TestSwitchDoesNotReseedCarryIntoTheUsageJournal(t *testing.T) {
+	old := &seededSwitchCore{switchTestCore: &switchTestCore{Native: newNative("xray", "old", true)}, usage: map[string]int64{}}
+	s, err := NewSwitchable(old, filepath.Join(t.TempDir(), "usage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.carry["u"] = 50
+	s.StageUsers([]UserSpec{{ID: "u"}})
+	old.usage["u"] += 7
+
+	next := &seededSwitchCore{switchTestCore: &switchTestCore{Native: newNative("xray", "new", true)}, usage: map[string]int64{}}
+	if err := s.Switch(next, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := totalSwitchUsage(s.TakeSnapshots(), "u"); got != 57 {
+		t.Fatalf("switched usage = %d, want 57 without reseeded carry", got)
+	}
+	nextAgain := &seededSwitchCore{switchTestCore: &switchTestCore{Native: newNative("xray", "newer", true)}, usage: map[string]int64{}}
+	if err := s.Switch(nextAgain, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := totalSwitchUsage(s.TakeSnapshots(), "u"); got != 57 {
+		t.Fatalf("repeated switch usage = %d, want 57", got)
+	}
+	if got := s.AcknowledgeUsageItem("u", 57); got != 57 {
+		t.Fatalf("acknowledged %d, want 57", got)
+	}
+}
+
+func totalSwitchUsage(rows []Snapshot, userID string) int64 {
+	var total int64
+	for _, row := range rows {
+		if row.UserID == userID {
+			total += row.Bytes
+		}
+	}
+	return total
 }
 
 // Opt-in real CLI integration uses locally built, unmodified upstream binaries.

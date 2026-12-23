@@ -445,6 +445,32 @@ func (p *policyEngine) sync(users []UserSpec, denied map[string]struct{}) {
 	}
 }
 
+func (p *policyEngine) seedUnackedUsage(carry map[string]int64) {
+	if p == nil || len(carry) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for userID, bytes := range carry {
+		if userID == "" || bytes <= 0 {
+			continue
+		}
+		p.used[userID] += bytes
+		if p.quota != nil {
+			p.quota.Configure(userID, p.quotaLimitLocked(userID), p.quota.Used(userID)+bytes)
+		}
+	}
+}
+
+func (p *policyEngine) quotaLimitLocked(userID string) int64 {
+	for _, user := range p.users {
+		if user.ID == userID {
+			return user.QuotaBytes
+		}
+	}
+	return 0
+}
+
 func (p *policyEngine) evictSessions(userID string) {
 	if p == nil || userID == "" {
 		return

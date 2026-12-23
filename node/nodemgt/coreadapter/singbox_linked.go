@@ -52,6 +52,10 @@ func (c *singBoxCore) SetDialStack(stack string) {
 	c.policy.setDialStack(c.dialStack)
 }
 
+func (c *singBoxCore) SeedUnackedUsage(carry map[string]int64) {
+	c.policy.seedUnackedUsage(carry)
+}
+
 func newSingBoxCore() *singBoxCore {
 	return &singBoxCore{denied: map[string]struct{}{}, policy: newPolicyEngineWithRole("sing-box")}
 }

@@ -14,6 +14,8 @@ REPO = "docker.io/nodokaqwq/enb"
 VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 HASH = re.compile(r"^[A-Za-z0-9._-]{7,100}$")
+NODE_LINE = "lite"  # The Dockerfile still builds the GPL Lite-Plus-derived node/.
+NODE_LICENSES = {"lite": "GPL-3.0", "mit": "MIT"}
 EASYTIER = "easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20"
 
 
@@ -42,6 +44,22 @@ def validate(catalog, component):
     for index, release in enumerate(catalog["releases"]):
         if not isinstance(release.get("prerelease", False), bool):
             raise ValueError("prerelease must be a boolean")
+        if not isinstance(release.get("deprecated", False), bool):
+            raise ValueError("deprecated must be a boolean")
+        line = release.get("line", "")
+        license_name = release.get("license", "")
+        if line not in ("", *NODE_LICENSES):
+            raise ValueError("line must be mit or lite")
+        if license_name not in ("", *NODE_LICENSES.values()):
+            raise ValueError("license must be MIT or GPL-3.0")
+        if line and license_name != NODE_LICENSES[line]:
+            raise ValueError("line and license do not match")
+        if "installable" in release and not isinstance(release["installable"], bool):
+            raise ValueError("installable must be a boolean")
+        if release.get("installable") and (release.get("deprecated") or line == "lite"):
+            raise ValueError("deprecated or Lite releases cannot be installable")
+        if "source_tag" in release and release["source_tag"] != f"{component}-v{release['version']}":
+            raise ValueError("source_tag must match the component and version")
         if release.get("prerelease") and (index == 0 or component != "head"):
             raise ValueError("Head previews cannot be the default installation")
         version_tuple(release["version"])
@@ -52,7 +70,7 @@ def validate(catalog, component):
         if (release["platform"] != "linux/amd64" or release["channel"] != "stable"
                 or not HASH.fullmatch(release["hash"])
                 or not release["image"].startswith(REPO + "@")
-                or not DIGEST.fullmatch(release["image"].split("@")[-1])
+                or not DIGEST.fullmatch(release["image"].split("@", 1)[1])
                 or release["rollback"] != ("restore-data-v1" if component == "head" else "restore-nodemgt-v1")
                 or not release["from_versions"] or not all(isinstance(v, str) and 0 < len(v) <= 100 for v in release["from_versions"])):
             raise ValueError("invalid release metadata")
@@ -67,6 +85,29 @@ def write(path, data):
     temporary.replace(path)
 
 
+def node_metadata(version):
+    return {"deprecated": False, "line": NODE_LINE, "license": NODE_LICENSES[NODE_LINE],
+            "installable": NODE_LINE != "lite", "source_tag": f"node-v{version}"}
+
+
+def inspect_local_image(tag, component, version, revision):
+    image, = json.loads(command(["docker", "image", "inspect", tag]))
+    if (image["Os"], image["Architecture"]) != ("linux", "amd64") or not DIGEST.fullmatch(image["Id"]):
+        raise ValueError("expected a linux/amd64 image with a sha256 image ID")
+    labels = image["Config"].get("Labels") or {}
+    expected = {"org.opencontainers.image.version": version,
+                "org.opencontainers.image.revision": revision,
+                "org.opencontainers.image.source": "https://github.com/NodokaQwQ/EasyNetworkBuilder",
+                "io.enb.component": component}
+    if component == "node":
+        meta = node_metadata(version)
+        expected.update({"org.opencontainers.image.licenses": meta["license"],
+                         "io.enb.line": meta["line"], "io.enb.source_tag": meta["source_tag"]})
+    if any(labels.get(key) != value for key, value in expected.items()):
+        raise ValueError("local image labels do not match the requested release metadata")
+    return expected, image["Id"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -78,11 +119,13 @@ def main():
         if action == "build":
             item.add_argument("--allow-dirty", action="store_true")
         if action == "record":
-            item.add_argument("--digest", required=True)
+            item.add_argument("--digest", help="Remote OCI index digest; required unless --local is used")
+            item.add_argument("--local", action="store_true", help="Record a local Node candidate without changing the stable feed")
+            item.add_argument("--output", type=Path, help="New file outside the repository for --local")
             item.add_argument("--from-version", action="append", required=True)
             item.add_argument("--notes", type=Path, required=True)
             item.add_argument("--preview", action="store_true", help="Offer a Head preview without changing the default installer version")
-            item.add_argument("--min-head", default="0.0.1")
+            item.add_argument("--min-head", help="Required for Node")
             item.add_argument("--verified", action="store_true", help="Operator attests image, migrations and rollback have passed isolated acceptance")
     args = parser.parse_args()
     versions = json.loads((ROOT / "releases/versions.json").read_text())
@@ -117,11 +160,7 @@ def main():
         _, catalog = load(args.component)
         if any(r["version"] == version for r in catalog["releases"]):
             raise ValueError("version already published; bump versions.json")
-        labels = json.loads(command(["docker", "image", "inspect", "--format", "{{json .Config.Labels}}", tag])) or {}
-        if (labels.get("org.opencontainers.image.version") != version
-                or labels.get("io.enb.component") != args.component
-                or labels.get("org.opencontainers.image.revision") != command(["git", "rev-parse", "HEAD"])):
-            raise ValueError("local image labels must match component/version and current clean source commit")
+        inspect_local_image(tag, args.component, version, command(["git", "rev-parse", "HEAD"]))
         # Fail closed on registry/network errors. Only a definite absent tag
         # permits publishing, otherwise an existing release could be overwritten.
         check = subprocess.run(["docker", "buildx", "imagetools", "inspect", tag], cwd=ROOT, capture_output=True, text=True)
@@ -133,8 +172,31 @@ def main():
         subprocess.run(["docker", "buildx", "imagetools", "inspect", tag], cwd=ROOT, check=True)
         print("Copy the verified remote digest into record after acceptance. latest unchanged.")
     elif args.action == "record":
-        if not args.verified or not args.hash or not HASH.fullmatch(args.hash) or not DIGEST.fullmatch(args.digest):
-            raise ValueError("record requires --verified, exact --hash and immutable --digest")
+        if not args.hash or not HASH.fullmatch(args.hash):
+            raise ValueError("record requires an exact build hash")
+        if args.component == "node":
+            version_tuple(args.min_head)
+            if args.preview or any(not v.strip() or len(v) > 100 for v in args.from_version):
+                raise ValueError("Node requires explicit source versions and does not support --preview")
+        if args.local:
+            if args.component != "node" or args.digest is not None or not args.output:
+                raise ValueError("local Node record requires --output and does not accept --digest")
+            if args.output.resolve().is_relative_to(ROOT):
+                raise ValueError("local output must be outside the repository")
+            labels, image_id = inspect_local_image(tag, args.component, version, args.hash)
+            candidate = {"schema": 1, "component": "node", "version": version, **node_metadata(version),
+                         "hash": args.hash, "tag": tag, "local_image_id": image_id,
+                         "labels": labels, "platform": "linux/amd64", "from_versions": args.from_version,
+                         "min_head": args.min_head, "notes": args.notes.read_text(), "verified": args.verified,
+                         "push": False, "recorded_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")}
+            with args.output.open("x") as output:
+                output.write(json.dumps(candidate, ensure_ascii=False, indent=2) + "\n")
+            print(f"Recorded local candidate {args.output}; stable feed unchanged and nothing pushed.")
+            return
+        if args.output or not args.verified or not args.digest or not DIGEST.fullmatch(args.digest):
+            raise ValueError("remote record requires --verified and an immutable --digest; --output is local only")
+        if args.component == "node" and not node_metadata(version)["installable"]:
+            raise ValueError("cannot make a non-installable Node line the default stable release")
         path, catalog = load(args.component)
         if any(version_tuple(r["version"]) >= version_tuple(version) for r in catalog["releases"]):
             raise ValueError("bump versions.json first; released versions cannot be overwritten")
@@ -149,6 +211,7 @@ def main():
                    "notes": args.notes.read_text()}
         if args.component == "node":
             release["min_head"] = args.min_head
+            release.update(node_metadata(version))
         # Existing installers use the first item. Updaters sort compatible versions themselves.
         if args.preview:
             release["prerelease"] = True
@@ -161,5 +224,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

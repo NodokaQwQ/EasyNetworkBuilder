@@ -47,6 +47,46 @@ func TestLatestNodeForInstall(t *testing.T) {
 	}
 }
 
+func TestDeprecatedNodeReleaseIsNotSelected(t *testing.T) {
+	deprecated := Release{
+		Version:      "0.9.0",
+		Hash:         "abcdef123",
+		Image:        "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("a", 64),
+		Platform:     "linux/amd64",
+		Channel:      "stable",
+		Deprecated:   true,
+		Rollback:     "restore-nodemgt-v1",
+		FromVersions: []string{"0.8.0"},
+		MinHead:      "0.0.1",
+		PublishedAt:  "2026-12-23T00:00:00Z",
+	}
+	active := deprecated
+	active.Version = "0.8.1"
+	active.Deprecated = false
+	got, err := LatestNodeForInstall([]Release{deprecated, active}, "0.0.2", "linux/amd64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Version != active.Version {
+		t.Fatalf("selected deprecated release %q, want %q", got.Version, active.Version)
+	}
+}
+
+func TestLiteLineIsNotSelectedForInstall(t *testing.T) {
+	lite := validRelease()
+	lite.Version = "0.9.0"
+	lite.Line = "lite"
+	active := validRelease()
+	active.Version = "0.8.1"
+	got, err := LatestNodeForInstall([]Release{lite, active}, "0.0.2", "linux/amd64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Version != active.Version {
+		t.Fatalf("selected Lite line %q, want %q", got.Version, active.Version)
+	}
+}
+
 func TestCachedChecksForceRefreshAndErrors(t *testing.T) {
 	old := fetchCatalog
 	t.Cleanup(func() { fetchCatalog = old; cache.entries = map[string]cacheEntry{} })

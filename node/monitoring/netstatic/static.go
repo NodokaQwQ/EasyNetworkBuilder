@@ -26,9 +26,9 @@ unix时间戳，单位秒
 只有在启动、停止和保存时，才会进行文件的读写操作
 */
 var (
-	DefaultDataPreserveDay = 31.0      // in days，保存最近多少天的数据，过期数据会被删除
-	DefaultDetectInterval  = 2.0       // in seconds，采集间隔
-	DefaultSaveInterval    = 60.0 * 10 // in seconds，写入到磁盘的间隔，避免大量IO操作，保存到文件的间隔也是这个值，而不是DetectInterval
+	DefaultDataPreserveDay = 31.0 // in days，保存最近多少天的数据，过期数据会被删除
+	DefaultDetectInterval  = 2.0  // in seconds，采集间隔
+	DefaultSaveInterval    = 60.0 // in seconds，写入到磁盘的间隔，保存到文件的间隔也是这个值，而不是DetectInterval
 	SaveFilePath           = "./net_static.json"
 )
 

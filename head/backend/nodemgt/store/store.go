@@ -1680,11 +1680,14 @@ func (s *Store) AddUserUsage(nodeUUID, userID, batchID string, bytes int64) erro
 	if bytes <= 0 {
 		return nil
 	}
-	return s.db.Transaction(func(tx *gorm.DB) error {
+	var duplicate bool
+	err := s.db.Transaction(func(tx *gorm.DB) error {
 		inner := New(tx)
-		legacyOp := userID + ":" + batchID
+		dedupOp := UsageDedupOpID(nodeUUID, batchID, userID)
+		lastOp := dedupOp
 		if strings.TrimSpace(nodeUUID) == "" {
-			seen, err := inner.UsageBatchSeen(userID, legacyOp)
+			lastOp = userID + ":" + batchID
+			seen, err := inner.UsageBatchSeen(userID, lastOp)
 			if err != nil {
 				return err
 			}
@@ -1692,13 +1695,11 @@ func (s *Store) AddUserUsage(nodeUUID, userID, batchID string, bytes int64) erro
 				return ErrConflict
 			}
 		}
-		dedupOp := UsageDedupOpID(nodeUUID, batchID, userID)
-		if err := inner.AddLedger(userID, ledgerReasonUsageDedup, dedupOp, bytes); err != nil {
+		if err := inner.AddUsageLedgerForBatch(nodeUUID, userID, batchID, dedupOp, bytes); errors.Is(err, ErrConflict) {
+			duplicate = true
+			return nil // Commit the refreshed ACK without charging again.
+		} else if err != nil {
 			return err
-		}
-		lastOp := legacyOp
-		if strings.TrimSpace(nodeUUID) != "" {
-			lastOp = dedupOp
 		}
 		res := tx.Model(&models.NodeUser{}).Where("id = ?", userID).Updates(map[string]any{
 			"used_bytes":    gorm.Expr("used_bytes + ?", bytes),
@@ -1713,11 +1714,18 @@ func (s *Store) AddUserUsage(nodeUUID, userID, batchID string, bytes int64) erro
 		}
 		return nil
 	})
+	if err == nil && duplicate {
+		return ErrConflict
+	}
+	return err
 }
 
 func (s *Store) AddLedger(userID, reason, opID string, delta int64) error {
 	if opID == "" {
 		opID = newID()
+	}
+	if reason == ledgerReasonUsageDedup {
+		return s.AddUsageLedger("", userID, opID, delta)
 	}
 	row := models.QuotaLedger{
 		ID:        newID(),

@@ -202,6 +202,7 @@
       "cpuHistory": "CPU 用量走勢",
       "cpuUsage": "CPU 使用率",
       "dailyTraffic": "每日網路用量",
+      "dailyTrafficEstimated": "依網路取樣估算，僅統計有連續記錄的時段。",
       "diskHistory": "磁碟用量走勢",
       "diskTotal": "總磁碟空間",
       "diskUsage": "磁碟使用率",

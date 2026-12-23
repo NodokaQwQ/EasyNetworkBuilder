@@ -90,7 +90,7 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 ## 发布步骤
 
-源码目录为 `head/backend/`、`head/frontend/` 和 `node/`，镜像主程序为 `/app/head`、`/app/node`。Go linker 参数使用 ENB 模块路径。Head 前后端使用 MIT，Node 使用 GPLv3，详见 [LICENSE](../LICENSE)。发布前核对第三方许可；分发 Node 时提供精确构建对应的源码、依赖源码、构建／安装材料和许可证。
+源码目录为 `head/backend/`、`head/frontend/` 和 `node/`，镜像主程序为 `/app/head`、`/app/node`。Go linker 参数使用 ENB 模块路径。Head 前后端保留上游 MIT，Node 使用 GPLv3，ENB 自有文档和工具使用 MITNC-1.0，详见 [LICENSE](../LICENSE)。发布前核对第三方许可；分发 Node 时提供精确构建对应的源码、依赖源码、构建／安装材料和许可证。
 
 1. 完成开发、测试与审阅，更新 `versions.json` 和源码默认版本后提交。只递增本次变更的组件版本；已发布版本与 digest 保持不变。正式镜像通过构建参数写入版本和提交 ID。
 2. 运行 `python3 scripts/release.py validate` 检查目录。GitHub Actions 在清单／脚本变动时执行同一检查。
@@ -121,9 +121,27 @@ python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEA
 7. 审阅生成的 diff，提交并推送 `releases/` 到 master。GitHub 原始文件更新后，面板点击「立即检查」或等待周期检查发现新版。
 8. 验证稳定后，可手动更新 `head-latest` / `node-latest` 标签。面板升级使用清单中的固定 digest。
 
+### Node 0.3.0 本地候选（不推送）
+
+在有 Docker daemon 权限和 Buildx 的机器上，从仓库根目录运行。下例为未提交工作区生成独立构建标识，迁移来源和最低 Head 版本是待验收的测试参数：
+
+```sh
+(
+  set -e
+  OUT=$(mktemp -d)
+  REVISION="$(git rev-parse --short HEAD)-dirty-$(date -u +%Y%m%d%H%M%S)"
+  python3 scripts/release.py build node --allow-dirty --hash "$REVISION"
+  python3 scripts/release.py record node --local --hash "$REVISION" \
+    --from-version 0.2.21 --min-head 0.3.0 --notes releases/node-0.3.0.md \
+    --output "$OUT/node-0.3.0.local.json"
+)
+```
+
+`--local` 核对本地镜像的平台和 OCI 标签，只在仓库外新建记录，默认 `verified=false`。`local_image_id` 不能代替远端 manifest digest。该命令不查询远端、不修改 `node-stable.json`、不推送镜像。当前 Head 跳过 `line=lite` 的目标，脚本也会拒绝把该实现写为默认安装版本。
+
 ### Head 原生附件
 
-推送新的 `head-vX.Y.Z` 标签后，[原生附件工作流](../.github/workflows/head-native-release.yml)使用同一 Head Dockerfile 的 `native-head` 构建目标导出 Linux/amd64 可执行程序。它校验版本与提交、打包并测试首次初始化和内嵌管理界面，随后将 `install-head.sh`、`enb-head-linux-amd64.tar.gz` 和对应 `.sha256` 附到该标签的 GitHub Release。已有附件不会被替换；若该标签还没有 Release，则创建草稿，由维护者审核后发布。旧标签不会自动补建。镜像和原生包应包含 Head 前后端的 MIT 许可证与适用的第三方声明。
+推送新的 `head-vX.Y.Z` 标签后，[原生附件工作流](../.github/workflows/head-native-release.yml)使用同一 Head Dockerfile 的 `native-head` 构建目标导出 Linux/amd64 可执行程序。它校验版本与提交、打包并测试首次初始化和内嵌管理界面，随后将 `install-head.sh`、`enb-head-linux-amd64.tar.gz` 和对应 `.sha256` 附到该标签的 GitHub Release。已有附件不会被替换；若该标签还没有 Release，则创建草稿，由维护者审核后发布。旧标签不会自动补建。镜像和原生包应包含 Head 前后端的 MIT 许可证、ENB 自有材料的 MITNC-1.0 许可证与适用的第三方声明。
 
 需要本地构建并验收相同的附件时，从仓库根目录运行（将 `VERSION` 换为待验证版本，并使用干净源码）：
 
@@ -140,7 +158,7 @@ python3 scripts/smoke-native-head.py "$OUT/payload/enb-head"
 
 ## 清单契约
 
-`schema=1`、`component=head|node`。每条记录包括 `version`（严格x.y.z）、`hash`（精确构建标识）、`image`（`docker.io/nodokaqwq/enb@sha256:...`）、`platform`（目前仅linux/amd64）、`channel=stable`、`from_versions`、`published_at`、`notes`、`rollback`。Node另需 `min_head`。
+`schema=1`、`component=head|node`。每条记录包括 `version`（严格x.y.z）、`hash`（精确构建标识）、`image`（`docker.io/nodokaqwq/enb@sha256:...`）、`platform`（目前仅linux/amd64）、`channel=stable`、`from_versions`、`published_at`、`notes`、`rollback`。可选 `deprecated=true` 表示历史镜像仍可恢复但不再用于新安装或升级选择；Node 新实现可附 `line=mit`、`license=MIT`、`installable=true`、`source_tag`，历史 Lite 实现使用 `line=lite` 和 `license=GPL-3.0`。Node另需 `min_head`。
 
 - Head回滚为 `restore-data-v1`；Node为 `restore-nodemgt-v1`。
 - 新ENB数字版本只允许升级，不同hash不能覆盖相同版本；修复必须递增版本号。

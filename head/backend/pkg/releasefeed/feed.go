@@ -33,6 +33,11 @@ type Release struct {
 	Platform     string   `json:"platform"`
 	Channel      string   `json:"channel"`
 	Prerelease   bool     `json:"prerelease,omitempty"`
+	Deprecated   bool     `json:"deprecated,omitempty"`
+	Line         string   `json:"line,omitempty"`
+	License      string   `json:"license,omitempty"`
+	Installable  *bool    `json:"installable,omitempty"`
+	SourceTag    string   `json:"source_tag,omitempty"`
 	Rollback     string   `json:"rollback"`
 	FromVersions []string `json:"from_versions"`
 	MinHead      string   `json:"min_head,omitempty"`
@@ -78,6 +83,15 @@ func (r Release) Validate(component string) error {
 		(component != "head" && component != "node") {
 		return errors.New("invalid ENB release metadata")
 	}
+	if r.Line != "" && r.Line != "mit" && r.Line != "lite" {
+		return errors.New("invalid ENB release line")
+	}
+	if r.License != "" && r.License != "MIT" && r.License != "GPL-3.0" {
+		return errors.New("invalid ENB release license")
+	}
+	if r.SourceTag != "" && (len(r.SourceTag) > 100 || strings.ContainsAny(r.SourceTag, "\x00\r\n")) {
+		return errors.New("invalid ENB source tag")
+	}
 	if _, err := time.Parse(time.RFC3339, r.PublishedAt); err != nil {
 		return errors.New("invalid release timestamp")
 	}
@@ -89,7 +103,14 @@ func (r Release) Validate(component string) error {
 	return nil
 }
 
+func (r Release) IsInstallable() bool {
+	return r.Installable == nil || *r.Installable
+}
+
 func (r Release) Compatible(source, head, platform string) bool {
+	if r.Deprecated || !r.IsInstallable() || r.Line == "lite" {
+		return false
+	}
 	if r.Platform != platform {
 		return false
 	}
@@ -116,6 +137,9 @@ func LatestNodeForInstall(releases []Release, head, platform string) (Release, e
 	for _, release := range releases {
 		if err := release.Validate("node"); err != nil {
 			return Release{}, err
+		}
+		if release.Deprecated || !release.IsInstallable() || release.Line == "lite" {
+			continue
 		}
 		comparison, valid := Compare(head, release.MinHead)
 		if release.Platform != platform || !valid || comparison < 0 {

@@ -29,6 +29,14 @@ func StartNodemgtRuntime(configFile string) {
 	rt.EnableCoreUpdates()
 }
 
+func StopNodemgtRuntime() {
+	if rt := nodemgtruntime.Current(); rt != nil {
+		if err := rt.Stop(); err != nil {
+			log.Printf("nodemgt shutdown: %v", err)
+		}
+	}
+}
+
 func nodemgtRuntimeHandle() func(any, string) bool {
 	rt := nodemgtruntime.Current()
 	if rt == nil {
