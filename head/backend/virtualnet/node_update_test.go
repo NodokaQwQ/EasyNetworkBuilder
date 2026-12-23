@@ -35,6 +35,41 @@ func TestComposeSelectedRelease(t *testing.T) {
 	}
 }
 
+func TestComposeSelectedReleaseWithSidecar(t *testing.T) {
+	release := testNodeRelease()
+	release.Line = "mit"
+	release.SidecarImage = "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("c", 64)
+	compose, err := ComposeRelease("isolated-token", Settings{ControlURL: "https://head.example.test"}, release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"--sidecar-socket",
+		"image: " + release.SidecarImage,
+		"node-sidecar:",
+		"- enb-node-run:/run/enb",
+		"- /var/run/docker.sock:/var/run/docker.sock",
+	} {
+		if !strings.Contains(compose, want) {
+			t.Fatalf("sidecar Compose missing %q:\n%s", want, compose)
+		}
+	}
+	if os.Getenv("ENB_COMPOSE_TEST") != "1" {
+		t.Skip("requires Docker Compose")
+	}
+	dir := t.TempDir()
+	composePath := filepath.Join(dir, "compose.yaml")
+	if err := os.WriteFile(composePath, []byte(compose), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("ENB_HOST_NICS=fixture0\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := exec.Command("docker", "compose", "-f", composePath, "config", "--quiet").CombinedOutput(); err != nil {
+		t.Fatalf("sidecar Compose rejected: %v\n%s", err, output)
+	}
+}
+
 func testNodeRelease() NodeRelease {
 	return NodeRelease{Version: "0.0.1", Hash: "abcdef123", Image: "docker.io/" + NodeImage, Platform: "linux/amd64", Channel: "stable", Rollback: "restore-nodemgt-v1", MinHead: "0.0.1", FromVersions: []string{"0.2.1-enb-test"}, PublishedAt: "2026-11-27T00:00:00Z"}
 }

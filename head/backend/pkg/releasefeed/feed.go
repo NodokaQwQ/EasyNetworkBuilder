@@ -30,6 +30,7 @@ type Release struct {
 	Version      string   `json:"version"`
 	Hash         string   `json:"hash"`
 	Image        string   `json:"image"`
+	SidecarImage string   `json:"sidecar_image,omitempty"`
 	Platform     string   `json:"platform"`
 	Channel      string   `json:"channel"`
 	Prerelease   bool     `json:"prerelease,omitempty"`
@@ -91,6 +92,9 @@ func (r Release) Validate(component string) error {
 	}
 	if r.SourceTag != "" && (len(r.SourceTag) > 100 || strings.ContainsAny(r.SourceTag, "\x00\r\n")) {
 		return errors.New("invalid ENB source tag")
+	}
+	if r.SidecarImage != "" && (component != "node" || r.Line != "mit" || !imagePattern.MatchString(r.SidecarImage)) {
+		return errors.New("invalid ENB sidecar image")
 	}
 	if _, err := time.Parse(time.RFC3339, r.PublishedAt); err != nil {
 		return errors.New("invalid release timestamp")
