@@ -103,6 +103,34 @@ func TestV2PullAdvertisesMCPFullOnlyWhenRemoteControlEnabled(t *testing.T) {
 	}
 }
 
+func TestV2PullAdvertisesSidecarCapabilitiesOnlyWhenConfigured(t *testing.T) {
+	original := pkg_flags.GlobalConfig.SidecarSocket
+	t.Cleanup(func() { pkg_flags.GlobalConfig.SidecarSocket = original })
+
+	pkg_flags.GlobalConfig.SidecarSocket = ""
+	caps, _ := currentV2PullCapabilities()
+	for _, capability := range caps {
+		if capability == "nodemgt" || capability == "firewall" || capability == "protection" || capability == "host-containers" {
+			t.Fatalf("unconfigured sidecar capability advertised: %q", capability)
+		}
+	}
+
+	pkg_flags.GlobalConfig.SidecarSocket = "/run/enb/node-helper.sock"
+	caps, _ = currentV2PullCapabilities()
+	for _, required := range []string{"nodemgt", "firewall", "protection", "host-containers"} {
+		found := false
+		for _, capability := range caps {
+			if capability == required {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("configured sidecar capability missing %q: %v", required, caps)
+		}
+	}
+}
+
 func TestRunV2PullLoopHasNoErrCh(t *testing.T) {
 	fn := reflect.TypeOf(runV2PullLoop)
 	if fn.NumIn() != 1 {

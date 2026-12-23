@@ -17,6 +17,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/monitoring"
 	v2 "github.com/NodokaQwQ/EasyNetworkBuilder/node/protocol/v2"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/runtimeconfig"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/node/sidecar"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/terminal"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/utils"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/node/ws"
@@ -48,6 +49,9 @@ func currentV2PullCapabilities() ([]string, map[string]int) {
 	if pkg_flags.RemoteControlEnabled() {
 		caps = append(caps, v2.CapabilityMCPFull)
 		versions[v2.CapabilityMCPFull] = v2.MCPFullVersion
+	}
+	if sidecar.Enabled(flags.SidecarSocket) {
+		caps = append(caps, "nodemgt", "firewall", "protection", "host-containers")
 	}
 	return caps, versions
 }
@@ -426,6 +430,9 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 	if !markV2EventSeen(eventID) {
 		return true
 	}
+	if isSidecarMethod(method) {
+		return processSidecarEvent(conn, method, params, eventID)
+	}
 	switch method {
 	case v2.MethodAgentExec:
 		var p struct {
@@ -548,6 +555,50 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 		log.Printf("unknown v2 event method %s", method)
 	}
 	return false
+}
+
+func isSidecarMethod(method string) bool {
+	switch method {
+	case "nodemgt.control", "agent.containers", "agent.containers.cancel",
+		"agent.firewall.snapshot", "agent.firewall.apply", "agent.firewall.adopt", "agent.firewall.install",
+		"agent.protection.precheck", "agent.protection.upgrade", "agent.protection.applyConfig",
+		"agent.protection.ban", "agent.protection.unban", "agent.protection.groupSnapshot", "agent.protection.preview":
+		return true
+	default:
+		return false
+	}
+}
+
+func processSidecarEvent(conn *ws.SafeConn, method string, params interface{}, eventID string) bool {
+	if !sidecar.Enabled(flags.SidecarSocket) {
+		log.Printf("sidecar method %s received but no helper is configured", method)
+		forgetV2Event(eventID)
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	response, err := sidecar.Call(ctx, flags.SidecarSocket, eventID, method, params)
+	if err != nil {
+		log.Printf("sidecar %s: %v", method, err)
+		forgetV2Event(eventID)
+		return false
+	}
+	if response.Method == "" {
+		response.Method = method + "Result"
+	}
+	payload := v2.Request{JSONRPC: v2.Version, ID: eventID, Method: response.Method, Params: json.RawMessage(response.Params)}
+	if conn != nil {
+		if err := conn.WriteJSON(payload); err != nil {
+			log.Printf("sidecar result %s: %v", method, err)
+			forgetV2Event(eventID)
+			return false
+		}
+	} else if err := postV2RPC(payload); err != nil {
+		log.Printf("sidecar result %s upload: %v", method, err)
+		forgetV2Event(eventID)
+		return false
+	}
+	return true
 }
 
 func establishRemoteConnection(token, id, ticket, endpoint string) {
