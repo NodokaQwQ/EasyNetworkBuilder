@@ -208,6 +208,7 @@ test("newly added feature pages follow ENB MD3 tonal surfaces, radii, monospace 
     "src/pages/admin/NodePermissions.tsx",
     "src/pages/admin/NodeUpgrade.tsx",
     "src/pages/admin/RemoveVirtualDevice.tsx",
+    "src/pages/admin/RemoveVirtualNetworkHost.tsx",
     "src/pages/admin/services/NginxManager.tsx",
     "src/pages/admin/nodemgt/RuleConfigEditor.tsx",
     "src/pages/admin/nodemgt/RuleSetLibrary.tsx",
@@ -233,6 +234,7 @@ test("newly added feature pages follow ENB MD3 tonal surfaces, radii, monospace 
     "src/pages/admin/nodemgt/RuleSetLibrary.tsx",
     "src/pages/admin/monitoringOverview.tsx",
     "src/pages/admin/RemoveVirtualDevice.tsx",
+    "src/pages/admin/RemoveVirtualNetworkHost.tsx",
     "src/pages/admin/NodePermissions.tsx",
     "src/pages/admin/NodeUpgrade.tsx",
     "src/components/admin/shell/UpdateReleaseDialog.tsx",
@@ -262,6 +264,15 @@ test("recent features keep MD3 frosted chrome, MUI select menus, ops colors, and
 
   const subTemplates = readFileSync("src/pages/admin/nodemgt/subscriptionTemplates.tsx", "utf8");
   assert.match(subTemplates, /<ToggleButtonGroup/);
+
+  const removeHost = readFileSync("src/pages/admin/RemoveVirtualNetworkHost.tsx", "utf8");
+  assert.match(removeHost, /<Button size="small" color="error" variant="outlined"/);
+  assert.match(removeHost, /<Button color="error" variant="contained"/);
+
+  const virtualnet = readFileSync("src/pages/admin/virtualnet.tsx", "utf8");
+  assert.doesNotMatch(virtualnet, /fontSize:\s*21\b/);
+  assert.match(virtualnet, /variant="contained" color="inherit" startIcon=\{<NodeIcon \/>\}/);
+  assert.match(virtualnet, /className=\{nodeProfile\?\.node_uuid \? "enb-mono" : undefined\}/);
 });
 
 test("console top-left ENB brand mark locks strict 1:1 square dimensions", () => {

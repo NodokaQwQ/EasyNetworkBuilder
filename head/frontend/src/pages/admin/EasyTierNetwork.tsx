@@ -256,12 +256,18 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
 
     <Dialog open={!!selection} onClose={() => !busy && setSelection(null)} maxWidth="sm" fullWidth>
       <DialogTitle>切换当前单一网络的发现来源</DialogTitle>
-      <DialogContent><Stack spacing={2}><Typography>设备列表将从以下来源读取。请确认它属于当前网络。</Typography><Typography>{selection === "rpc" ? "原有 Head RPC" : selection?.hostname}</Typography>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5 }}>
+        <Typography variant="body2" color="text.secondary">设备列表将从以下来源读取。请确认它属于当前网络。</Typography>
+        <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
+          <Typography variant="body2" className={selection === "rpc" ? undefined : "enb-mono"} sx={{ overflowWrap: "anywhere" }}>{selection === "rpc" ? "原有 Head RPC" : selection?.hostname}</Typography>
+        </Box>
+        {error && <Alert severity="error">{error}</Alert>}
+      </Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={() => setSelection(null)}>取消</Button><Button variant="contained" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => network && selection && void action(async () => { await mutate("admin:virtualnet.network.observe", { host_id: selection === "rpc" ? "" : selection.id, revision: network.revision, confirmed: true }); setSelection(null); await refresh(); await onChanged(); })}>确认切换</Button></DialogActions>
     </Dialog>
     <Dialog open={!!forgetHost} onClose={() => !busy && setForgetHost(null)} maxWidth="sm" fullWidth>
       <DialogTitle>忘记 SSH 凭据 — {forgetHost?.hostname}</DialogTitle>
-      <DialogContent><Stack spacing={2}><Alert severity="warning">清除这台服务器及已关联设备的 SSH 和 sudo 凭据，撤销宿主机授权，保留远端程序和数据。</Alert>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5 }}><Alert severity="warning">清除这台服务器及已关联设备的 SSH 和 sudo 凭据，撤销宿主机授权，保留远端程序和数据。</Alert>{error && <Alert severity="error">{error}</Alert>}</Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={() => setForgetHost(null)}>取消</Button><Button variant="contained" color="warning" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => forgetHost && void action(async () => { await mutate("admin:virtualnet.network.host.forget", { host_id: forgetHost.id, confirmed: true }); setForgetHost(null); await refresh(); await onChanged(); })}>确认忘记凭据</Button></DialogActions>
     </Dialog>
   </Stack></Paper>;
