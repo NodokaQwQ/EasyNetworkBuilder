@@ -21,6 +21,15 @@ type Request struct {
 	Params json.RawMessage `json:"params,omitempty"`
 }
 
+// AsyncMessage is a sidecar notification delivered while a request is in flight.
+// Notifications normally have no ID, but some helpers attach an event ID to them.
+type AsyncMessage struct {
+	ID     string          `json:"id,omitempty"`
+	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Error  string          `json:"error,omitempty"`
+}
+
 type Response struct {
 	ID     string          `json:"id,omitempty"`
 	Method string          `json:"method,omitempty"`
@@ -28,9 +37,19 @@ type Response struct {
 	Error  string          `json:"error,omitempty"`
 }
 
+// AsyncHandler receives sidecar notifications that are not the response to the
+// request made by CallWithHandler.
+type AsyncHandler func(AsyncMessage)
+
 func Enabled(path string) bool { return strings.TrimSpace(path) != "" }
 
 func Call(ctx context.Context, path, id, method string, params any) (Response, error) {
+	return CallWithHandler(ctx, path, id, method, params, nil)
+}
+
+// CallWithHandler sends one request and waits for the response with the same ID.
+// Sidecar notifications received before that response are passed to handler.
+func CallWithHandler(ctx context.Context, path, id, method string, params any, handler AsyncHandler) (Response, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return Response{}, errors.New("sidecar is not configured")
@@ -61,19 +80,46 @@ func Call(ctx context.Context, path, id, method string, params any) (Response, e
 		if err != nil {
 			return Response{}, fmt.Errorf("read sidecar response: %w", err)
 		}
-		var response Response
-		if err := json.Unmarshal(line, &response); err != nil {
+		var message AsyncMessage
+		if err := json.Unmarshal(line, &message); err != nil {
 			return Response{}, fmt.Errorf("decode sidecar response: %w", err)
 		}
-		// Reports such as nodemgt.usage/core_status are asynchronous and do not
-		// belong to this request. A later event channel will forward them to Head.
-		if response.ID != id {
+		if message.ID != id && isAsyncMessage(message) {
+			if handler != nil {
+				handler(message)
+			}
 			continue
+		}
+		if message.ID != id {
+			continue
+		}
+		response := Response{
+			ID:     message.ID,
+			Method: message.Method,
+			Params: message.Params,
+			Error:  message.Error,
 		}
 		if response.Error != "" {
 			return response, errors.New(response.Error)
 		}
 		return response, nil
+	}
+}
+
+func isAsyncMessage(message AsyncMessage) bool {
+	if message.Method == "" {
+		return false
+	}
+	return message.ID == "" || IsAsyncMethod(message.Method)
+}
+
+// IsAsyncMethod identifies helper notifications that may carry an event ID.
+func IsAsyncMethod(method string) bool {
+	switch method {
+	case "nodemgt.usage", "nodemgt.presence", "core_status":
+		return true
+	default:
+		return false
 	}
 }
 

@@ -1,8 +1,11 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
+
+	"github.com/NodokaQwQ/EasyNetworkBuilder/node/protocol/v2"
 )
 
 func resetSeenEventsForTest(t *testing.T) {
@@ -52,5 +55,23 @@ func TestMarkV2EventSeenKeepsBoundedHistory(t *testing.T) {
 	}
 	if _, ok := v2SeenEvents["event-0"]; ok {
 		t.Fatal("oldest event was not evicted")
+	}
+}
+
+func TestSidecarResponsePayloadOmitsIDForNotifications(t *testing.T) {
+	payload := sidecarResponsePayload("", "core_status", json.RawMessage(`{"ready":true}`))
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded) != `{"jsonrpc":"2.0","method":"core_status","params":{"ready":true}}` {
+		t.Fatalf("notification payload = %s", encoded)
+	}
+}
+
+func TestSidecarResponsePayloadPreservesEventID(t *testing.T) {
+	payload := sidecarResponsePayload("presence-1", "nodemgt.presence", json.RawMessage(`{"online":true}`))
+	if payload.JSONRPC != v2.Version || payload.ID != "presence-1" || payload.Method != "nodemgt.presence" {
+		t.Fatalf("payload = %+v", payload)
 	}
 }
