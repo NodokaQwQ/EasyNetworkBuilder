@@ -26,6 +26,7 @@
         "0.2.1-enb-permissions.1"
       ],
       "published_at": "2026-12-23T10:13:52Z",
+      "min_head": "0.3.1",
       "notes": "# ENB Node 0.3.1 · MIT baseline with sidecar\n\n这是 0.3.0 MIT 基线的 replacement patch：Node 继续保持 MIT，GPL proxy/firewall/protection/containers 能力由独立的 node-sidecar 镜像通过共享 Unix socket 提供。受管 Compose 会同时部署两个服务，并在升级、权限重应用、暂停恢复和回滚时保留这条边界。\n\n- Node 镜像：`docker.io/nodokaqwq/enb:node-v0.3.1`，OCI digest `sha256:7b1b3b3ce0eb43dfadd64339750e4d815079a5d532798571196bb55baf195b45`。\n- GPL helper：`docker.io/nodokaqwq/enb:node-sidecar-v0.3.0`，OCI digest `sha256:206fdcd123d6f3dc01d32932aa4d05b64a7cc294d80515aba0c9d7ef791ff563`。\n- 源码提交：[47d21d5](https://github.com/NodokaQwQ/EasyNetworkBuilder/tree/47d21d593b5f8480c26472c4ef2fa47ecdb88a7f)。\n"
     },
     {
