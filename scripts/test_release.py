@@ -95,8 +95,8 @@ class LocalRecordTests(unittest.TestCase):
         self.labels = {"org.opencontainers.image.version": self.version,
                        "org.opencontainers.image.revision": "local-dirty",
                        "org.opencontainers.image.source": "https://github.com/NodokaQwQ/EasyNetworkBuilder",
-                       "org.opencontainers.image.licenses": "GPL-3.0", "io.enb.component": "node",
-                       "io.enb.line": "lite", "io.enb.source_tag": f"node-v{self.version}"}
+                       "org.opencontainers.image.licenses": "MIT", "io.enb.component": "node",
+                       "io.enb.node.line": "mit", "io.enb.release.channel": "stable"}
         self.image = {"Id": "sha256:" + "a" * 64, "Os": "linux", "Architecture": "amd64",
                       "Config": {"Labels": self.labels}}
         self.argv = ["release.py", "record", "node", "--hash", "local-dirty", "--from-version", "0.2.21",
@@ -118,17 +118,18 @@ class LocalRecordTests(unittest.TestCase):
         candidate = json.loads(self.output.read_text())
         self.assertEqual(candidate["source_tag"], f"node-v{self.version}")
         self.assertEqual(candidate["local_image_id"], self.image["Id"])
-        self.assertEqual((candidate["line"], candidate["license"]), ("lite", "GPL-3.0"))
-        for field in ("verified", "push", "deprecated", "installable"):
+        self.assertEqual((candidate["line"], candidate["license"]), ("mit", "MIT"))
+        for field in ("verified", "push", "deprecated"):
             self.assertFalse(candidate[field])
+        self.assertTrue(candidate["installable"])
         for field in ("image", "published_at", "releases"):
             self.assertNotIn(field, candidate)
 
     def test_mismatched_image_is_not_recorded(self):
         for target, field, value in [(self.image, "Architecture", "arm64"), (self.image, "Id", "bad"),
-                                     (self.labels, "org.opencontainers.image.licenses", "MIT"),
+                                     (self.labels, "org.opencontainers.image.licenses", "GPL-3.0"),
                                      (self.labels, "org.opencontainers.image.revision", "wronghash"),
-                                     (self.labels, "io.enb.source_tag", "node-v0.0.1")]:
+                                     (self.labels, "io.enb.node.line", "lite")]:
             with self.subTest(field=field), patch.dict(target, {field: value}), self.assertRaises(ValueError):
                 self.record("--local", "--output", str(self.output))
             self.assertFalse(self.output.exists())

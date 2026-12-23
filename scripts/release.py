@@ -14,7 +14,7 @@ REPO = "docker.io/nodokaqwq/enb"
 VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 HASH = re.compile(r"^[A-Za-z0-9._-]{7,100}$")
-NODE_LINE = "lite"  # The Dockerfile still builds the GPL Lite-Plus-derived node/.
+NODE_LINE = "mit"
 NODE_LICENSES = {"lite": "GPL-3.0", "mit": "MIT"}
 EASYTIER = "easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20"
 
@@ -102,7 +102,7 @@ def inspect_local_image(tag, component, version, revision):
     if component == "node":
         meta = node_metadata(version)
         expected.update({"org.opencontainers.image.licenses": meta["license"],
-                         "io.enb.line": meta["line"], "io.enb.source_tag": meta["source_tag"]})
+                         "io.enb.node.line": meta["line"], "io.enb.release.channel": "stable"})
     if any(labels.get(key) != value for key, value in expected.items()):
         raise ValueError("local image labels do not match the requested release metadata")
     return expected, image["Id"]
