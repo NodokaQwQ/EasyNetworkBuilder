@@ -3,6 +3,21 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.2",
+      "hash": "ca6f8e9",
+      "image": "docker.io/nodokaqwq/enb@sha256:5834ac1c50b2cbd7c8eba5488496a9759732207dc24dc93106a62a4828bd636c",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.4.1",
+        "0.4.0",
+        "0.3.1"
+      ],
+      "published_at": "2026-12-23T19:35:00Z",
+      "notes": "# ENB Head 0.4.2 · updater consistency patch\n\n修正 Head 镜像 build hash 与 stable catalog 不一致导致的自更新准备失败，并让 updater 返回具体的安全门拒绝原因。独立 GPL Node 部署路径保持不变。\n\n- Head 镜像：`docker.io/nodokaqwq/enb:head-v0.4.2`。\n- OCI digest：`sha256:5834ac1c50b2cbd7c8eba5488496a9759732207dc24dc93106a62a4828bd636c`。\n"
+    },
+    {
       "version": "0.4.1",
       "hash": "2808a30",
       "image": "docker.io/nodokaqwq/enb@sha256:87d2ae34073e77de4d8797dea20f5defa2262cdc1b23fa40a6d538f2aa981f01",
