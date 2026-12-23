@@ -34,6 +34,7 @@ type Config struct {
 	ProtocolVersion      int     `json:"protocol_version" env:"AGENT_PROTOCOL_VERSION"`               // 上报协议版本，仅支持 2
 	DisableCompression   bool    `json:"disable_compression" env:"AGENT_DISABLE_COMPRESSION"`         // 禁用v2传输压缩
 	PreferIPVersion      string  `json:"prefer_ip_version" env:"AGENT_PREFER_IP_VERSION"`             // 面板连接优先使用的 IP 版本：4 或 6
+	SidecarSocket        string  `json:"sidecar_socket" env:"ENB_NODE_SIDECAR_SOCKET"`               // Optional local helper Unix socket
 
 }
 
