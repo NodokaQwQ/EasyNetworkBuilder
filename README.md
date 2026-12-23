@@ -10,7 +10,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 
 [文档站](https://enb.oproxy.world) · [项目特点](#项目特点) · [快速开始](#快速开始) · [功能概览](#功能概览) · [使用与配置指南](docs/guide.md) · [部署与更新](#部署与更新) · [界面预览](#界面预览) · [开发](#开发) · [上游与许可证](#上游与许可证)
 
-**分组件许可：[Head 后端 MIT](head/backend/LICENSE) · [Head 前端 MIT](head/frontend/LICENSE) · [Node MIT baseline](node/LICENSE) · [ENB 自有文档/工具 MITNC-1.0](LICENSES/MITNC.txt)**。历史 Lite-based Node 版本保持原许可证。完整范围见 [LICENSE](LICENSE)。
+**主仓库与 ENB Head 使用 MITNC-1.0**。完整 GPLv3 Node 位于独立的 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 仓库；第三方依赖和协议遵循各自许可证。完整范围见 [许可说明](docs/licensing.md)。
 
 > [!IMPORTANT]
 > 当前稳定版：**Head 0.2.24 · Node 0.2.21**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
@@ -57,7 +57,7 @@ Head 与 Node 独立发布，从受信 Git 清单发现版本。Head 原生安�
 
 ### 与 Lite / Lite-Plus 的关系
 
-ENB 基于 **Lite-Plus** 二次开发。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。Lite / Lite-Plus 的最终上游是 [Komari](https://github.com/komari-monitor/komari)，但这不改变导入代码的原许可证。控制端源码位于 `head/`，分为 `backend/` 和 `frontend/`，节点端位于 `node/`。上游归属、导入基线及原许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与各组件声明中。
+ENB 基于 **Lite-Plus** 二次开发。监控、双内核管理、订阅、账单、告警和部分远程能力继承自上游；EasyTier 接入、SSH 受管部署、分层权限、宿主机管理、ENB 发布更新流程和视觉改造是本项目重点扩展。Lite / Lite-Plus 的最终上游是 [Komari](https://github.com/komari-monitor/komari)。当前 ENB Head 代码按明确授权使用 MITNC-1.0；节点端位于独立的 `EasyNetworkBuilder-Node` 仓库。上游归属、导入基线及许可证保留在 [UPSTREAM.md](UPSTREAM.md) 与[许可说明](docs/licensing.md)中。
 
 ## 快速开始
 
@@ -311,21 +311,20 @@ npm test
 npm run build
 ```
 
-在 `head/backend/` 和 `node/` 中分别执行 Go 测试和 `go vet`；Node 的内核测试使用对应 build tags。GeoIP、系统防火墙、Docker 和远程设备相关测试需要相应环境。Head 镜像内嵌管理前端和公共主题，详见[发布流程](releases/README.md)。
+在 `head/backend/` 中执行 Head 的 Go 测试；Node 测试位于独立仓库并使用对应 build tags。GeoIP、系统防火墙、Docker 和远程设备相关测试需要相应环境。Head 镜像内嵌管理前端和公共主题，详见[发布流程](releases/README.md)。
 
 ## 上游与许可证
 
 感谢 [Komari](https://github.com/komari-monitor/komari)、[Komari Agent](https://github.com/komari-monitor/komari-agent)、[Lite](https://github.com/nuomiiiii/Lite)、[Lite-Plus](https://github.com/nuomiiiii/Lite-Plus)、[Lite-Plus-web](https://github.com/nuomiiiii/Lite-Plus-web)、[Lite-Plus-agent](https://github.com/nuomiiiii/Lite-Plus-agent)，以及 Xray、sing-box、EasyTier 和其他开源依赖。
 
-本仓库采用**分组件许可证**，完整范围见 [LICENSE](LICENSE)：
+本仓库及 ENB Head 采用 **MITNC-1.0**；独立 Node 和第三方组件的例外见[许可说明](docs/licensing.md)：
 
 | 组件 | 目录 | 许可 |
 | --- | --- | --- |
-| Head 后端 | `head/backend/` | [MIT](head/backend/LICENSE) |
-| Node / Agent（MIT baseline） | `node/` | [MIT](node/LICENSE) |
-| Head 管理前端 | `head/frontend/` | [MIT](head/frontend/LICENSE) |
-| ENB 自有主题、文档和工具 | `enb-theme/`、`docs/`、`scripts/`、`deploy/` | [MITNC-1.0](LICENSES/MITNC.txt)，第三方内容除外 |
+| ENB Head | `head/backend/`、`head/frontend/` | [MITNC-1.0](LICENSES/MITNC.txt) |
+| ENB 自有主题、文档和工具 | `enb-theme/`、`docs/`、`scripts/`、`deploy/` | [MITNC-1.0](LICENSES/MITNC.txt) |
+| 独立 Node | `EasyNetworkBuilder-Node` | GPLv3 |
 
-导入基线及来源见 [UPSTREAM.md](UPSTREAM.md)。分发时保留上游版权、NOTICE 和依赖许可证；提供 Node 对应源码，并遵循 EasyTier、sing-box、Xray 等捆绑程序各自的许可证。
+导入基线及来源见 [UPSTREAM.md](UPSTREAM.md)。分发时保留适用版权、NOTICE 和依赖许可证；Node 源码与发布材料见独立仓库，并遵循 EasyTier、sing-box、Xray 等程序各自的许可证。
 
 提交示例和排障资料前，请将域名、地址及凭据替换为演示值，排除私钥、订阅 Token 和运行数据。

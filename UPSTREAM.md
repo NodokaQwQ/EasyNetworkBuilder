@@ -22,13 +22,13 @@ Lite-Plus-agent 的最终上游为 [Komari Agent](https://github.com/komari-moni
 
 ## ENB 组件命名与授权
 
-- 原 `lite-plus` 目录现为 `head/backend/`，Go 模块为 `github.com/NodokaQwQ/EasyNetworkBuilder/head/backend`，保留上游 MIT 文件和 NOTICE。
+- 原 `lite-plus` 目录现为 `head/backend/`，Go 模块为 `github.com/NodokaQwQ/EasyNetworkBuilder/head/backend`；当前 ENB Head 代码按明确授权使用 MITNC-1.0，上游来源和 NOTICE 仍记录于此。
 - GPL Node 现由 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 独立维护，保留 Lite-Plus-agent、sing-box、Xray 和其他依赖的原许可证。
-- 原 `lite-plus-web` 目录现为 `head/frontend/`，使用 [MIT 许可证](head/frontend/LICENSE)。上游与第三方声明见 [head/frontend/LICENSING.md](head/frontend/LICENSING.md)。
+- 原 `lite-plus-web` 目录现为 `head/frontend/`，当前 ENB Head 代码使用 [MITNC-1.0](head/frontend/LICENSE)。上游与第三方声明见 [head/frontend/LICENSING.md](head/frontend/LICENSING.md)。
 - 旧环境变量、数据库文件名、协议字段、主题格式和迁移检测沿用必要的 Lite/Komari 兼容标识。产品展示使用 ENB，历史发行身份与上游归属保持原样。
 - 子目录 `.github/` 是导入的上游自动化历史，不是本仓库生效的工作流。ENB 使用根 `.github/workflows/` 与 `scripts/release.py`；不要通过旧安装/自动发布脚本向上游发版。
 
-完整许可范围见 [LICENSE](LICENSE)。
+完整许可范围见 [许可说明](docs/licensing.md) 和根目录 [LICENSE](LICENSE)。
 
 ## Node 许可证边界
 

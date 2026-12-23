@@ -46,6 +46,6 @@ go build -o head .
 
 ## 来源与许可
 
-后端基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus)，保留 [MIT 许可证](LICENSE)和 NOTICE；Lite / Lite-Plus 的最终上游为 [Komari](https://github.com/komari-monitor/komari)。管理前端同样使用 [MIT](../frontend/LICENSE)，Node 使用 GPLv3。导入基线及上游项目见 [UPSTREAM.md](../../UPSTREAM.md)。
+后端基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus)，当前 ENB Head 代码使用 [MITNC-1.0](LICENSE)；Lite / Lite-Plus 的最终上游为 [Komari](https://github.com/komari-monitor/komari)。Node 已迁移到独立 GPLv3 仓库。导入基线及上游项目见 [UPSTREAM.md](../../UPSTREAM.md)。
 
 导入的上游安装脚本、`pkg/selfupdate` 和子目录工作流保留用于兼容和开发参考。ENB 使用根目录的部署、更新及发行流程；原生 Head 更新见[原生部署](../../deploy/native/README.md)，Compose 更新见[Head 更新器](../../deploy/updater/README.md)。
