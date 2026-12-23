@@ -117,7 +117,7 @@ func TestV2PullAdvertisesSidecarCapabilitiesOnlyWhenConfigured(t *testing.T) {
 
 	pkg_flags.GlobalConfig.SidecarSocket = "/run/enb/node-helper.sock"
 	caps, _ = currentV2PullCapabilities()
-	for _, required := range []string{"nodemgt", "firewall", "protection", "host-containers"} {
+	for _, required := range []string{"nodemgt", "firewall", "service_protection", "host-containers"} {
 		found := false
 		for _, capability := range caps {
 			if capability == required {
