@@ -3,11 +3,41 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.3.0",
+      "hash": "dd45bf045f22637ea6721f0a181aff95ae37224f",
+      "image": "docker.io/nodokaqwq/enb@sha256:86b0f3bd042608a8e230b167bff4b303ef7888803ec81b43b06d7489dc1445c2",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "deprecated": false,
+      "line": "mit",
+      "license": "MIT",
+      "installable": true,
+      "source_tag": "node-v0.3.0",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.2.21",
+        "0.2.2",
+        "0.2.1",
+        "0.2.0",
+        "0.1.0",
+        "0.0.1",
+        "0.2.1-enb-permissions.1"
+      ],
+      "published_at": "2026-12-23T08:55:31Z",
+      "notes": "# ENB Node 0.3.0 · MIT baseline\n\n这是基于 Komari/Lite-agent MIT 源码的 Node 基线，保留监控、任务、远程终端、文件、MCP、运行时配置回执和 ENB v2 Bearer 连接契约。历史 Lite-based Node 版本标记为 deprecated，仍可用于恢复但不再作为升级目标。\n\n- 源码标签：[node-v0.3.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/tree/node-v0.3.0)，提交 `dd45bf045f22637ea6721f0a181aff95ae37224f`。\n- 镜像：`docker.io/nodokaqwq/enb:node-v0.3.0`。\n- OCI digest：`sha256:86b0f3bd042608a8e230b167bff4b303ef7888803ec81b43b06d7489dc1445c2`。\n- 适用平台：Linux/amd64；最低 Head：0.2.24。\n\n代理内核、Node firewall 和宿主容器管理等历史扩展能力仍按独立组件计划接入；不支持的能力不会在本基线中伪装声明。\n",
+      "min_head": "0.2.24"
+    },
+    {
       "version": "0.2.21",
       "hash": "d0b5a8b7002907ff527c40714f11a47230782a79",
       "image": "docker.io/nodokaqwq/enb@sha256:dfcc5b811273e6dc06f34318e3ee4d6308f388852fa1088911df97d1f101e972",
       "platform": "linux/amd64",
       "channel": "stable",
+      "deprecated": true,
+      "line": "lite",
+      "license": "GPL-3.0",
+      "installable": false,
+      "source_tag": "node-v0.2.21",
       "rollback": "restore-nodemgt-v1",
       "from_versions": [
         "0.2.2"
@@ -22,6 +52,11 @@
       "image": "docker.io/nodokaqwq/enb@sha256:cadc82eeea1a4afa177f3be37f0363419e5a50600497ae4d8cf342cfd2c72583",
       "platform": "linux/amd64",
       "channel": "stable",
+      "deprecated": true,
+      "line": "lite",
+      "license": "GPL-3.0",
+      "installable": false,
+      "source_tag": "node-v0.2.2",
       "rollback": "restore-nodemgt-v1",
       "from_versions": [
         "0.2.1"
@@ -36,6 +71,11 @@
       "image": "docker.io/nodokaqwq/enb@sha256:c2a2fa6e8943a21c700483603d75875fa0f0bc667be763275d2efb5761f29bf1",
       "platform": "linux/amd64",
       "channel": "stable",
+      "deprecated": true,
+      "line": "lite",
+      "license": "GPL-3.0",
+      "installable": false,
+      "source_tag": "node-v0.2.1",
       "rollback": "restore-nodemgt-v1",
       "from_versions": [
         "0.2.0"
@@ -50,6 +90,11 @@
       "image": "docker.io/nodokaqwq/enb@sha256:6f802c927b789152d4e988a0444ca53058c27c4766a74c1af38595e498cbf6bf",
       "platform": "linux/amd64",
       "channel": "stable",
+      "deprecated": true,
+      "line": "lite",
+      "license": "GPL-3.0",
+      "installable": false,
+      "source_tag": "node-v0.2.0",
       "rollback": "restore-nodemgt-v1",
       "from_versions": [
         "0.1.0"
@@ -64,6 +109,11 @@
       "image": "docker.io/nodokaqwq/enb@sha256:4d25ade8fd10a1d17d2decfd9e321730579a21609bf3d60ebeaf55c5af05b8e3",
       "platform": "linux/amd64",
       "channel": "stable",
+      "deprecated": true,
+      "line": "lite",
+      "license": "GPL-3.0",
+      "installable": false,
+      "source_tag": "node-v0.1.0",
       "rollback": "restore-nodemgt-v1",
       "from_versions": [
         "0.0.1"
@@ -78,6 +128,11 @@
       "image": "docker.io/nodokaqwq/enb@sha256:04f716e274957d78ce4bfef155b82ccbb9ca1ab70eaae4d80ae3f3a47cc24d6b",
       "platform": "linux/amd64",
       "channel": "stable",
+      "deprecated": true,
+      "line": "lite",
+      "license": "GPL-3.0",
+      "installable": false,
+      "source_tag": "node-v0.0.1",
       "rollback": "restore-nodemgt-v1",
       "from_versions": [
         "0.2.1-enb-permissions.1"

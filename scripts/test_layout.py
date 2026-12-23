@@ -30,7 +30,7 @@ class ComponentLayoutTests(unittest.TestCase):
     def test_license_map_does_not_relicense_upstream(self):
         self.assertTrue((ROOT / HEAD_BACKEND / "LICENSE").read_text().startswith("MIT License"))
         self.assertTrue((ROOT / HEAD_FRONTEND / "LICENSE").read_text().startswith("MIT License"))
-        self.assertIn("GNU GENERAL PUBLIC LICENSE", (ROOT / "node/LICENSE").read_text())
+        self.assertTrue((ROOT / "node/LICENSE").read_text().startswith("MIT License"))
         licensing = (ROOT / "LICENSE").read_text()
         self.assertIn(f"{HEAD_FRONTEND}/LICENSING.md", licensing)
         self.assertIn("not a project offered in its entirety", licensing)
@@ -63,10 +63,10 @@ class ComponentLayoutTests(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^ARG ENB_VERSION=(.*)$", text), [version, version])
         self.assertIn("node/update.CurrentVersion=${ENB_VERSION}", text)
         for label in (
-            'org.opencontainers.image.licenses="GPL-3.0"',
+            'org.opencontainers.image.licenses="MIT"',
             'io.enb.component="node"',
-            'io.enb.line="lite"',
-            'io.enb.source_tag="node-v$ENB_VERSION"',
+            'io.enb.node.line="mit"',
+            'io.enb.release.channel="stable"',
         ):
             self.assertIn(label, text)
 
