@@ -3,6 +3,20 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.3.1",
+      "hash": "24b9ea98f8ae895d163ab6fb68ad6bf7ccf79a6c",
+      "image": "docker.io/nodokaqwq/enb@sha256:a814755ec39da135836beafe0aa899079f44367b5d8aaa1ca6b3d500bcf0a290",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.3.0",
+        "0.2.24"
+      ],
+      "published_at": "2026-12-23T10:26:00Z",
+      "notes": "# ENB Head 0.3.1 · MIT Node sidecar deployment\n\n这是支持 MIT Node 0.3.1 完整迁移路径的 Head 版本。受管 Node 部署会识别 release catalog 中的 `sidecar_image`，同时生成 Node 与独立 GPL sidecar 服务，共享 Unix socket 和 `/app/nodemgt`；权限重应用、升级、回滚、暂停与恢复均保留该双服务结构。\n\n- Head 镜像：`docker.io/nodokaqwq/enb:head-v0.3.1`。\n- OCI digest：`sha256:a814755ec39da135836beafe0aa899079f44367b5d8aaa1ca6b3d500bcf0a290`。\n- 配套 Node：`node-v0.3.1`，最低 Head 版本为 `0.3.1`。\n- 源码提交：[24b9ea9](https://github.com/NodokaQwQ/EasyNetworkBuilder/tree/24b9ea98f8ae895d163ab6fb68ad6bf7ccf79a6c)。\n"
+    },
+    {
       "version": "0.2.24",
       "hash": "cf3a67e63cac0f4313fffb519fb642adabd494c7",
       "image": "docker.io/nodokaqwq/enb@sha256:46a62060cae7e0dd9866a8f5ed2f4103c135ccf472e234b50c31163f76caa1c0",
