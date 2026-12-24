@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.4",
+      "hash": "e9c6573c9bd34bc39be20f17865662cb95e0837f",
+      "image": "docker.io/nodokaqwq/enb@sha256:6a1c2030b8600a14693e07c027c0683b6b99948e6b83902d6d82d5dad7069861",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.4.3"
+      ],
+      "published_at": "2026-12-24T12:35:58Z",
+      "notes": "# ENB Head 0.4.4 发布记录\n\n本文件记录 Head 0.4.4 的构建身份、发布产物和发布门禁状态。\n\n- 源码提交：`e9c6573c9bd34bc39be20f17865662cb95e0837f`\n- Git 标签：`head-v0.4.4`\n- Docker Hub canonical 镜像：`docker.io/nodokaqwq/enb@sha256:6a1c2030b8600a14693e07c027c0683b6b99948e6b83902d6d82d5dad7069861`\n- 平台：Linux/amd64\n- 原生附件：`enb-head-linux-amd64.tar.gz`、`install-head.sh` 及校验文件\n- 升级来源：Head `0.4.3`\n\n## 变更\n\n- 增加运行时内存限制、有限响应体和字体归档读取、指标队列上限及远程写入超时。\n- 修复报告数值清洗、能力缓存失效、Node v2 控制事件 ACK 保留和远程会话输出窗口。\n- 加强 Node 部署、升级、权限应用的版本和权限确认。\n- 统一虚拟内网 Node 与服务器管理界面，并补齐多语言文案和回归测试。\n\n## 验证\n\n- `go test ./...`\n- `go test -race ./...`\n- `go vet ./...`\n- 前端 865 项测试、生产构建和 ESLint 通过\n- GitHub Actions 完成 Head Docker 镜像 smoke test、原生附件构建、安装 smoke test 和 updater 测试\n"
+    },
+    {
       "version": "0.4.3",
       "hash": "7c1199cdcf8b510b80d11590c9226e302e81a5a8",
       "image": "docker.io/nodokaqwq/enb@sha256:a63b688b22274a06bccd2139d384f564356db4960d6b15f96f57c742a5126ffb",
