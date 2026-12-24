@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.5",
+      "hash": "56bb77cb3314e901c31e59de9f77655d52f81b73",
+      "image": "docker.io/nodokaqwq/enb@sha256:0e65945d83d30cfb3d5715c11484bc0a51e5ed48ca184411390d008178751e10",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.4.4"
+      ],
+      "published_at": "2026-12-24T12:47:24Z",
+      "notes": "# ENB Head 0.4.5 发布记录\n\n本版本修复独立 Node 版本带 Git build metadata 时，虚拟内网 Node 升级确认无法完成的问题。\n\n- 源码提交：`56bb77cb3314e901c31e59de9f77655d52f81b73`\n- Git 标签：`head-v0.4.5`\n- Docker Hub canonical 镜像：`docker.io/nodokaqwq/enb@sha256:0e65945d83d30cfb3d5715c11484bc0a51e5ed48ca184411390d008178751e10`\n- 平台：Linux/amd64\n- 原生附件：`enb-head-linux-amd64.tar.gz`、`install-head.sh` 及校验文件\n- 升级来源：Head `0.4.4`\n\nNode `0.4.2+<commit>` 这类版本现在会按基础版本 `0.4.2` 完成确认，同时继续要求最新上报时间和在线状态有效。\n\n## 验证\n\n- `go test ./...`\n- `go test ./web/rpc/jsonrpc`\n- 前端和发布目录验证沿用 Head `0.4.4` 已通过的完整结果\n- GitHub Actions 完成 Head Docker 镜像 smoke test、原生附件构建、安装 smoke test 和 updater 测试\n"
+    },
+    {
       "version": "0.4.4",
       "hash": "e9c6573c9bd34bc39be20f17865662cb95e0837f",
       "image": "docker.io/nodokaqwq/enb@sha256:6a1c2030b8600a14693e07c027c0683b6b99948e6b83902d6d82d5dad7069861",
