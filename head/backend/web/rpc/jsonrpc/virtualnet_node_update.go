@@ -240,7 +240,17 @@ func nodeUpdateConfirmed(node models.Client, online bool, after time.Time, versi
 }
 
 func nodeVersionReportedAfter(node models.Client, online bool, after time.Time, version string) bool {
-	return nodeReportedAfter(node, online, after) && node.Version == version
+	return nodeReportedAfter(node, online, after) && reportedNodeVersionMatches(node.Version, version)
+}
+
+func reportedNodeVersionMatches(reported, expected string) bool {
+	reported = strings.TrimSpace(reported)
+	expected = strings.TrimSpace(expected)
+	if reported == expected {
+		return true
+	}
+	base, build, hasBuild := strings.Cut(reported, "+")
+	return hasBuild && base == expected && strings.TrimSpace(build) != ""
 }
 
 func nodeReportedAfter(node models.Client, online bool, after time.Time) bool {

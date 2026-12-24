@@ -65,6 +65,25 @@ func TestNodeUpdateConfirmationDoesNotRequireNewPresenceConnectionID(t *testing.
 	}
 }
 
+func TestReportedNodeVersionMatchesBuildMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		reported string
+		expected string
+		want     bool
+	}{
+		{reported: "0.4.2", expected: "0.4.2", want: true},
+		{reported: "0.4.2+068bf45", expected: "0.4.2", want: true},
+		{reported: " 0.4.2+build  ", expected: "0.4.2", want: true},
+		{reported: "0.4.3+068bf45", expected: "0.4.2", want: false},
+		{reported: "0.4.2+", expected: "0.4.2", want: false},
+		{reported: "0.4.2-068bf45", expected: "0.4.2", want: false},
+	} {
+		if got := reportedNodeVersionMatches(tc.reported, tc.expected); got != tc.want {
+			t.Errorf("reportedNodeVersionMatches(%q, %q) = %v, want %v", tc.reported, tc.expected, got, tc.want)
+		}
+	}
+}
+
 func TestNodeUpgradeHistoryShowsErrorsOnlyForFailedUpgrade(t *testing.T) {
 	db := dbcore.GetDBInstance()
 	peer := uuid.NewString()
