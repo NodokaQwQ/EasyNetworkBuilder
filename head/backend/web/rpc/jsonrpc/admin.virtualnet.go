@@ -15,7 +15,6 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils"
 	logger "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/log"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
-	agent_runtime "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/agent"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/api/remote"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/hostctl"
 	"github.com/google/uuid"
@@ -452,7 +451,10 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		if !update("running", "compose", "") {
 			return
 		}
-		previousConnection, _ := agent_runtime.ActiveConnectionID(id)
+		previousUpdatedAt := time.Time{}
+		if node, nodeErr := clients.GetClientByUUID(id); nodeErr == nil {
+			previousUpdatedAt = node.UpdatedAt
+		}
 		if e := virtualnet.DeployPrepared(ctx, p, compose, options.OverwriteConfirmed); e != nil {
 			update("failed", "compose", e.Error()+"; partial installation is preserved; inspect enb/node in the SSH login user's home before retrying")
 			return
@@ -465,25 +467,15 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		if !update("running", "awaiting_agent", "") {
 			return
 		}
-		ticker := time.NewTicker(2 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				update("failed", "awaiting_agent", "container started but agent did not connect; verify virtual control URL and TLS")
-				return
-			case <-ticker.C:
-				connection, online := agent_runtime.ActiveConnectionID(id)
-				if online && (previousConnection == 0 || connection != previousConnection) {
-					if options.OverwriteConfirmed && options.RetireStale && len(stale) > 0 && !retireStaleDevices(ctx, auditCtx, p, stale) {
-						update("succeeded", "online", "Node online; some old device records were retained. Review them in Virtual Network.")
-						return
-					}
-					update("succeeded", "online", "")
-					return
-				}
-			}
+		if e := waitNodeVersion(ctx, id, previousUpdatedAt, release.Version); e != nil {
+			update("failed", "awaiting_agent", e.Error()+"; verify virtual control URL and TLS")
+			return
 		}
+		if options.OverwriteConfirmed && options.RetireStale && len(stale) > 0 && !retireStaleDevices(ctx, auditCtx, p, stale) {
+			update("succeeded", "online", "Node online; some old device records were retained. Review them in Virtual Network.")
+			return
+		}
+		update("succeeded", "online", "")
 	}()
 	return job, nil
 }

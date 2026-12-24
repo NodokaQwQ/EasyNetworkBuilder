@@ -41,7 +41,7 @@ func getV2EventQueueLocked(uuid string) *v2EventQueue {
 
 func DispatchV2Event(uuid, method string, params any) bool {
 	if conn := GetConnectedClient(uuid); conn != nil {
-		payload := v2.Request{JSONRPC: v2.Version, Method: method, Params: params}
+		payload := v2.Request{JSONRPC: v2.Version, ID: newV2EventID(), Method: method, Params: params}
 		if conn.WriteJSON(payload) == nil {
 			return true
 		}
@@ -63,6 +63,10 @@ func DispatchV2ExecEvent(uuid string, params v2.ExecParams) (queued bool, notifi
 		}
 	}
 	return true, false
+}
+
+func MarkV2EventHandedOff(uuid, eventID string) {
+	markV2EventHandedOff(uuid, eventID)
 }
 
 func markV2EventHandedOff(uuid, eventID string) {
@@ -219,6 +223,30 @@ func coalesceV2EventLocked(q *v2EventQueue, event v2.Event) {
 func v2EventCoalesceKey(event v2.Event) string {
 	if event.Method == v2.MethodAgentConfig {
 		return v2.MethodAgentConfig
+	}
+	if event.Method == v2.MethodNodemgtControl {
+		var kind, opID string
+		switch p := event.Params.(type) {
+		case map[string]any:
+			kind, _ = p["kind"].(string)
+			opID, _ = p["operation_id"].(string)
+		default:
+			var parsed struct {
+				Kind        string `json:"kind"`
+				OperationID string `json:"operation_id"`
+			}
+			if bindV2EventParams(event.Params, &parsed) == nil {
+				kind = parsed.Kind
+				opID = parsed.OperationID
+			}
+		}
+		if strings.TrimSpace(kind) == "applyConfig" {
+			return v2.MethodNodemgtControl + ":applyConfig"
+		}
+		if trimmed := strings.TrimSpace(opID); trimmed != "" {
+			return v2.MethodNodemgtControl + ":op:" + trimmed
+		}
+		return ""
 	}
 	if event.Method == v2.MethodAgentFirewallApply || event.Method == v2.MethodAgentFirewallSnapshot || event.Method == v2.MethodAgentFirewallAdopt || event.Method == v2.MethodAgentFirewallInstall {
 		return event.Method
@@ -430,6 +458,21 @@ func SweepExpiredV2Events() {
 	for _, item := range expired {
 		handleExpiredV2Events(item.uuid, item.events)
 	}
+}
+
+func PeekV2Events(uuid string) []v2.Event {
+	v2EventMu.Lock()
+	q := v2EventQueues[uuid]
+	if q == nil {
+		v2EventMu.Unlock()
+		return nil
+	}
+	expired := pruneExpiredV2EventsLocked(q)
+	events := make([]v2.Event, len(q.events))
+	copy(events, q.events)
+	v2EventMu.Unlock()
+	handleExpiredV2Events(uuid, expired)
+	return events
 }
 
 func TakeV2Events(uuid string, ackIDs []string, limit int) []v2.Event {

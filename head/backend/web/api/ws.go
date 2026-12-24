@@ -27,6 +27,7 @@ const (
 	wsClientsSnapshotTTL           = 500 * time.Millisecond
 	maxPublicClientsWSMessageBytes = 4096
 	publicClientsWSIdleTimeout     = 2 * time.Minute
+	publicClientsWSWriteTimeout    = 10 * time.Second
 )
 
 type wsClientsSnapshotKey struct {
@@ -123,17 +124,16 @@ func buildWSClientsPayload(ctx context.Context, db *gorm.DB, isLogin bool, group
 	}
 
 	calibrated, _ := trafficledger.CurrentCalibratedCycleUsages(ctx, db, time.Now().UTC())
-	for key, report := range agent_runtime.GetLatestReport() {
+	addReport := func(key string, report *v2.Report) {
+		if report == nil {
+			return
+		}
 		if needHidden && hiddenMap[key] {
-			continue
+			return
 		}
 		if needGroup && !groupMap[key] {
-			continue
+			return
 		}
-		if targetUUID != "" && key != targetUUID {
-			continue
-		}
-
 		report.UUID = "" // 不暴露 uuid
 		if report.CPU.Usage == 0 {
 			report.CPU.Usage = 0.01
@@ -143,6 +143,15 @@ func buildWSClientsPayload(ctx context.Context, db *gorm.DB, isLogin bool, group
 			report.Network.TotalDown = usage.Down
 		}
 		resp.Data[key] = *report
+	}
+	if targetUUID != "" {
+		if report, ok := agent_runtime.GetLatestReportByUUID(targetUUID); ok {
+			addReport(targetUUID, report)
+		}
+	} else {
+		for key, report := range agent_runtime.GetLatestReport() {
+			addReport(key, report)
+		}
 	}
 	return resp
 }
@@ -264,11 +273,13 @@ func GetClients(c *gin.Context) {
 		if message == "get" {
 			payload, snapErr := getCachedWSClientsSnapshot(c.Request.Context(), dbcore.GetDBInstance(), isLogin, group)
 			if snapErr != nil {
+				_ = conn.SetWriteDeadline(time.Now().Add(publicClientsWSWriteTimeout))
 				if conn.WriteJSON(gin.H{"status": "error", "error": snapErr.Error()}) != nil {
 					return
 				}
 				continue
 			}
+			_ = conn.SetWriteDeadline(time.Now().Add(publicClientsWSWriteTimeout))
 			if err := conn.WriteMessage(websocket.TextMessage, payload); err != nil {
 				return
 			}
@@ -276,6 +287,7 @@ func GetClients(c *gin.Context) {
 		}
 
 		if !strings.HasPrefix(message, "get ") {
+			_ = conn.SetWriteDeadline(time.Now().Add(publicClientsWSWriteTimeout))
 			if conn.WriteJSON(gin.H{"status": "error", "error": "Invalid message"}) != nil {
 				return
 			}
@@ -283,6 +295,7 @@ func GetClients(c *gin.Context) {
 		}
 		uuID := strings.TrimSpace(strings.TrimPrefix(message, "get "))
 		resp := buildWSClientsPayload(c.Request.Context(), dbcore.GetDBInstance(), isLogin, group, uuID)
+		_ = conn.SetWriteDeadline(time.Now().Add(publicClientsWSWriteTimeout))
 		if err := conn.WriteJSON(gin.H{"status": "success", "data": resp}); err != nil {
 			return
 		}

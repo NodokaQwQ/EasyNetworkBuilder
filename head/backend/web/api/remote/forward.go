@@ -54,6 +54,7 @@ func forwardSession(session *remoteSession) {
 						})
 					}
 				}
+				_ = target.SetWriteDeadline(now.Add(remoteDataWriteTimeout))
 				err = target.WriteMessage(messageType, data)
 				if err == nil {
 					session.recordHopTraffic(!browserSource, now)

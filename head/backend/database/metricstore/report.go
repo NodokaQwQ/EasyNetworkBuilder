@@ -40,6 +40,7 @@ var reportTrafficStates sync.Map
 const (
 	reportBatchInterval         = 3 * time.Second
 	reportBatchQueueSize        = 4096
+	maxPendingReports           = reportBatchQueueSize * 2
 	pingBatchQueueSize          = 4096
 	reportBatchWriteTimeout     = 10 * time.Second
 	reportTrafficRateMultiplier = int64(4)
@@ -279,6 +280,13 @@ func (w *reportBatchWorker) run() {
 	var pending []v2.Report
 	flushReports := func(ctx context.Context) error {
 		pending = append(pending, drainReportQueue(w.queue, cap(w.queue))...)
+		if len(pending) > maxPendingReports {
+			dropped := len(pending) - maxPendingReports
+			copy(pending, pending[dropped:])
+			clear(pending[maxPendingReports:])
+			pending = pending[:maxPendingReports]
+			logger.Errorf("metricstore", "dropped %d oldest pending metric reports after queue overflow (cap=%d)", dropped, maxPendingReports)
+		}
 		return writePendingReports(ctx, &pending)
 	}
 	const maxPingCoalesceBatch = 512
@@ -448,7 +456,11 @@ func writePendingReports(ctx context.Context, pending *[]v2.Report) error {
 		if err != nil {
 			return err
 		}
+		clear((*pending)[:batchSize])
 		*pending = (*pending)[batchSize:]
+	}
+	if cap(*pending) > reportBatchQueueSize {
+		*pending = nil
 	}
 	return nil
 }

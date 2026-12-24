@@ -8,6 +8,7 @@ import (
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/clients"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/dbcore"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/models"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/releasefeed"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils"
@@ -185,7 +186,7 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		}
 		if err == nil {
 			verify, done := context.WithTimeout(operation, 90*time.Second)
-			err = waitNodeUpdate(verify, p.NodeUUID, previous, started, release.Version, oldPermissions, oldRemote)
+			err = waitNodeUpdate(verify, p.NodeUUID, started, release.Version, oldPermissions, oldRemote)
 			done()
 		}
 		if err == nil {
@@ -208,7 +209,6 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		_ = update("running", "node_update_rollback", "Upgrade not confirmed; attempting previous image and snapshot")
 		rollback, done := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer done()
-		before, _ := agent_runtime.ActiveConnectionID(p.NodeUUID)
 		after := time.Now().UTC()
 		if e := virtualnet.NodeUpdate(rollback, p, prepared, id, "rollback"); e != nil {
 			_ = update("rollback_failed", "node_update_manual_recovery", "SSH rollback failed; installation/transaction backups retained; host inspection required")
@@ -217,7 +217,7 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		// A preflight failure may leave the original connection untouched.
 		connection, stillOnline := agent_runtime.ActiveConnectionID(p.NodeUUID)
 		if !(stillOnline && connection == previous) {
-			if e := waitNodeUpdate(rollback, p.NodeUUID, before, after, oldVersion, oldPermissions, oldRemote); e != nil {
+			if e := waitNodeUpdate(rollback, p.NodeUUID, after, oldVersion, oldPermissions, oldRemote); e != nil {
 				_ = update("rollback_failed", "node_update_manual_recovery", "Old Agent reconnect not confirmed; inspect remote transaction")
 				return
 			}
@@ -232,13 +232,49 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 	return result, nil
 }
 
-func waitNodeUpdate(ctx context.Context, id string, previous int64, after time.Time, version, permissions string, remote bool) error {
+// nodeUpdateConfirmed uses the fresh basic-info write as the restart marker.
+// HTTP presence can retain its connection ID across a short container restart,
+// so a changed connection ID is not a reliable proof that the new Agent is up.
+func nodeUpdateConfirmed(node models.Client, online bool, after time.Time, version, permissions string, remote bool) bool {
+	return nodeVersionReportedAfter(node, online, after, version) && nodePermissionsConfirmed(node, permissions, remote)
+}
+
+func nodeVersionReportedAfter(node models.Client, online bool, after time.Time, version string) bool {
+	return nodeReportedAfter(node, online, after) && node.Version == version
+}
+
+func nodeReportedAfter(node models.Client, online bool, after time.Time) bool {
+	return online && node.UpdatedAt.After(after)
+}
+
+func nodePermissionsConfirmed(node models.Client, permissions string, remote bool) bool {
+	return node.RemotePermissions == permissions && node.RemoteControlEnabled == remote
+}
+
+func waitNodeVersion(ctx context.Context, id string, after time.Time, version string) error {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
 		node, err := clients.GetClientByUUID(id)
-		connection, online := agent_runtime.ActiveConnectionID(id)
-		if err == nil && online && connection != previous && node.UpdatedAt.After(after) && node.Version == version && node.RemotePermissions == permissions && node.RemoteControlEnabled == remote {
+		_, online := agent_runtime.ActiveConnectionID(id)
+		if err == nil && nodeVersionReportedAfter(node, online, after, version) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return errors.New("new Agent version not confirmed")
+		case <-ticker.C:
+		}
+	}
+}
+
+func waitNodeUpdate(ctx context.Context, id string, after time.Time, version, permissions string, remote bool) error {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		node, err := clients.GetClientByUUID(id)
+		_, online := agent_runtime.ActiveConnectionID(id)
+		if err == nil && nodeUpdateConfirmed(node, online, after, version, permissions, remote) {
 			return nil
 		}
 		select {

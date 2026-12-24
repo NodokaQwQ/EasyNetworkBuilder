@@ -22,6 +22,10 @@ import (
 func ingestReport(uuid string, report v2.Report, markPresence bool) error {
 	report.UUID = uuid
 	report.UpdatedAt = time.Now().UTC()
+	// Tolerate tiny float rounding overshoot from gopsutil (e.g. 100.0001).
+	if report.CPU.Usage > 100 && report.CPU.Usage <= 100.5 {
+		report.CPU.Usage = 100
+	}
 	if err := clients.ReportVerify(report); err != nil {
 		return err
 	}

@@ -143,7 +143,7 @@ func GetAllOnlineUUIDs() []string {
 func GetLatestReport() map[string]*v2.Report {
 	mu.RLock()
 	defer mu.RUnlock()
-	reportCopy := make(map[string]*v2.Report)
+	reportCopy := make(map[string]*v2.Report, len(latestReport))
 	for k, v := range latestReport {
 		if v == nil {
 			continue
@@ -152,6 +152,21 @@ func GetLatestReport() map[string]*v2.Report {
 		reportCopy[k] = &item
 	}
 	return reportCopy
+}
+
+func GetLatestReportByUUID(uuid string) (*v2.Report, bool) {
+	if uuid == "" {
+		return nil, false
+	}
+	mu.RLock()
+	v := latestReport[uuid]
+	if v == nil {
+		mu.RUnlock()
+		return nil, false
+	}
+	item := *v
+	mu.RUnlock()
+	return &item, true
 }
 
 // RecordReport updates the latest runtime state and keeps only the short raw
@@ -224,6 +239,18 @@ func trimReportsAfterInPlace(reports []v2.Report, cutoff time.Time) []v2.Report 
 		return reports
 	}
 	remaining := len(reports) - first
+	if remaining == 0 {
+		clear(reports)
+		if cap(reports) > 128 {
+			return nil
+		}
+		return reports[:0]
+	}
+	if cap(reports) > 128 && remaining*4 < cap(reports) {
+		shrunk := make([]v2.Report, remaining, remaining+16)
+		copy(shrunk, reports[first:])
+		return shrunk
+	}
 	copy(reports[:remaining], reports[first:])
 	clear(reports[remaining:])
 	return reports[:remaining]

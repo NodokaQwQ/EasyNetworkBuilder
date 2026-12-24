@@ -6,17 +6,23 @@ import { virtualnetErrorKey } from "../src/utils/virtualnet.ts";
 const source = readFileSync(new URL("../src/pages/admin/virtualnet.tsx", import.meta.url), "utf8");
 
 test("virtual network requires actual credentials, not just a retained Node association", () => {
-  assert.match(source, /!serverProfile\?\.has_credentials/);
-  assert.match(source, /!nodeProfile\?\.has_credentials \|\| !settings\?\.control_url/);
+  assert.match(source, /!managedProfile\?\.has_credentials/);
+  assert.match(source, /!managedProfile\?\.has_credentials \|\| !settings\?\.control_url/);
   assert.match(source, /setVerified\(false\)/);
   assert.match(source, /disabled=\{busy \|\| !verified \|\| \(isHeadForm/);
 });
 
-test("virtual network exposes two operation entry points per device", () => {
-  assert.match(source, /virtualnet\.manage_server/);
-  assert.match(source, /virtualnet\.manage_node/);
-  assert.match(source, /openServerManager\(peer\)/);
-  assert.match(source, /openNodeManager\(peer\)/);
+test("virtual network exposes one management entry with two-level Node and server tabs", () => {
+  assert.match(source, /common\.manage/);
+  assert.match(source, /openDeviceManager\(peer\)/);
+  assert.match(source, /virtualnet\.tab_node/);
+  assert.match(source, /virtualnet\.tab_server/);
+  assert.match(source, /virtualnet\.tab_node_deploy/);
+  assert.match(source, /virtualnet\.tab_node_upgrade/);
+  assert.match(source, /virtualnet\.tab_node_permissions/);
+  assert.match(source, /virtualnet\.tab_server_ssh/);
+  assert.match(source, /virtualnet\.tab_server_permissions/);
+  assert.match(source, /virtualnet\.tab_server_danger/);
   assert.doesNotMatch(source, /onClick=\{\(\) => .*inspectDeployment\(peer\)\}/);
 });
 
@@ -85,13 +91,13 @@ test("overwrite requires server inspection and explicit confirmation before depl
   assert.match(source,/virtualnet.overwrite_warning/);
 });
 
-test("withdraw and resume use separate confirmed actions without overwrite",()=>{
- assert.match(source,/inspectLifecycle\(nodeManagerPeer,\s*"pause"\)/);
- assert.match(source,/inspectLifecycle\(nodeManagerPeer,\s*"resume"\)/);
- assert.match(source,/confirmation_token:lifecycleConfirm.check.confirmation_token/);
- assert.match(source,/virtualnet.resume_notice/);
- assert.match(source,/virtualnet.pause_notice/);
- assert.match(source,/\.paused && !force\) \{ await inspectLifecycle\(peer,"resume"\)/);
+test("withdraw and resume use separate confirmed actions without overwrite", () => {
+  assert.match(source, /inspectLifecycle\(managedPeer,\s*"pause"\)/);
+  assert.match(source, /inspectLifecycle\(managedPeer,\s*"resume"\)/);
+  assert.match(source, /confirmation_token:\s*lifecycleConfirm\.check\.confirmation_token/);
+  assert.match(source, /virtualnet\.resume_notice/);
+  assert.match(source, /virtualnet\.pause_notice/);
+  assert.match(source, /\.paused && !force\) \{ await inspectLifecycle\(peer,\s*"resume"\)/);
 });
 
 test("managed server removal uses the highest-level virtual network action", () => {

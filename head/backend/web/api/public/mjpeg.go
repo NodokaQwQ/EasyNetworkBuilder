@@ -28,6 +28,7 @@ import (
 	"golang.org/x/image/font/basicfont"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -185,6 +186,7 @@ var (
 	fontReady    bool
 	fontError    error
 	fontMutex    sync.RWMutex
+	fontRenderMu sync.Mutex
 	fontOnce     sync.Once
 
 	// 基础字体（用于下载时显示）
@@ -197,7 +199,29 @@ var (
 
 	// 限制并发 MJPEG 流数量，防止匿名连接耗尽 CPU/内存。
 	mjpegStreamSlots = make(chan struct{}, 8)
+
+	mjpegFrameMu     sync.RWMutex
+	mjpegFrameCache  = make(map[mjpegFrameKey]mjpegFrameEntry)
+	mjpegFrameFlight singleflight.Group
 )
+
+const (
+	mjpegFontMaxZipBytes = 64 << 20
+	mjpegFontMaxTTFBytes = 32 << 20
+	mjpegFrameCacheTTL   = 1500 * time.Millisecond
+	mjpegFrameCacheMax   = 32
+)
+
+type mjpegFrameKey struct {
+	lang     string
+	hasTZ    bool
+	tzOffset int
+}
+
+type mjpegFrameEntry struct {
+	jpeg    []byte
+	expires time.Time
+}
 
 type DownloadProgress struct {
 	Total      int64
@@ -320,8 +344,9 @@ func downloadFont() {
 		return
 	}
 
-	// 下载 ZIP
-	resp, err := http.Get(fontURL)
+	// 下载 ZIP（带超时与体积上限，避免异常上游导致 OOM 或永久阻塞）
+	fontClient := &http.Client{Timeout: 60 * time.Second}
+	resp, err := fontClient.Get(fontURL)
 	if err != nil {
 		fontMutex.Lock()
 		fontError = fmt.Errorf("failed to download font: %w", err)
@@ -350,7 +375,7 @@ func downloadFont() {
 	lastBytes := int64(0)
 
 	reader := &progressReader{
-		reader: resp.Body,
+		reader: io.LimitReader(resp.Body, mjpegFontMaxZipBytes+1),
 		onProgress: func(n int64) {
 			downloadMutex.Lock()
 			defer downloadMutex.Unlock()
@@ -369,6 +394,12 @@ func downloadFont() {
 	if _, err := io.Copy(&buf, reader); err != nil {
 		fontMutex.Lock()
 		fontError = fmt.Errorf("failed to download font data: %w", err)
+		fontMutex.Unlock()
+		return
+	}
+	if buf.Len() > mjpegFontMaxZipBytes {
+		fontMutex.Lock()
+		fontError = fmt.Errorf("font archive exceeds size limit")
 		fontMutex.Unlock()
 		return
 	}
@@ -408,10 +439,16 @@ func downloadFont() {
 	}
 	defer rc.Close()
 
-	fontData, err := io.ReadAll(rc)
+	fontData, err := io.ReadAll(io.LimitReader(rc, mjpegFontMaxTTFBytes+1))
 	if err != nil {
 		fontMutex.Lock()
 		fontError = fmt.Errorf("failed to read font from zip: %w", err)
+		fontMutex.Unlock()
+		return
+	}
+	if len(fontData) > mjpegFontMaxTTFBytes {
+		fontMutex.Lock()
+		fontError = fmt.Errorf("font file exceeds size limit")
 		fontMutex.Unlock()
 		return
 	}
@@ -499,17 +536,71 @@ func MjpegLiveHandler(c *gin.Context) {
 	}
 }
 
+func getCachedMJPEGFrame(ctx context.Context, lang string, tzOffset *int) ([]byte, error) {
+	key := mjpegFrameKey{lang: strings.ToLower(lang)}
+	if tzOffset != nil {
+		key.hasTZ = true
+		key.tzOffset = *tzOffset
+	}
+	now := time.Now()
+	mjpegFrameMu.RLock()
+	if entry, ok := mjpegFrameCache[key]; ok && now.Before(entry.expires) {
+		mjpegFrameMu.RUnlock()
+		return entry.jpeg, nil
+	}
+	mjpegFrameMu.RUnlock()
+
+	sfKey := fmt.Sprintf("%s|%t|%d", key.lang, key.hasTZ, key.tzOffset)
+	val, err, _ := mjpegFrameFlight.Do(sfKey, func() (any, error) {
+		checkNow := time.Now()
+		mjpegFrameMu.RLock()
+		if entry, ok := mjpegFrameCache[key]; ok && checkNow.Before(entry.expires) {
+			mjpegFrameMu.RUnlock()
+			return entry.jpeg, nil
+		}
+		mjpegFrameMu.RUnlock()
+
+		img := renderFrame(ctx, lang, tzOffset)
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
+			return nil, err
+		}
+		encoded := append([]byte(nil), buf.Bytes()...)
+
+		mjpegFrameMu.Lock()
+		if len(mjpegFrameCache) >= mjpegFrameCacheMax {
+			for k, v := range mjpegFrameCache {
+				if !checkNow.Before(v.expires) {
+					delete(mjpegFrameCache, k)
+				}
+			}
+			if len(mjpegFrameCache) >= mjpegFrameCacheMax {
+				mjpegFrameCache = make(map[mjpegFrameKey]mjpegFrameEntry)
+			}
+		}
+		mjpegFrameCache[key] = mjpegFrameEntry{
+			jpeg:    encoded,
+			expires: time.Now().Add(mjpegFrameCacheTTL),
+		}
+		mjpegFrameMu.Unlock()
+		return encoded, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return val.([]byte), nil
+}
+
 func sendFrame(w http.ResponseWriter, ctx context.Context, lang string, tzOffset *int) error {
-	img := renderFrame(ctx, lang, tzOffset)
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
+	frameBytes, err := getCachedMJPEGFrame(ctx, lang, tzOffset)
+	if err != nil {
 		return err
 	}
 
-	if _, err := fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", buf.Len()); err != nil {
+	if _, err := fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(frameBytes)); err != nil {
 		return err
 	}
-	if _, err := w.Write(buf.Bytes()); err != nil {
+	if _, err := w.Write(frameBytes); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(w, "\r\n"); err != nil {
@@ -528,15 +619,19 @@ func renderFrame(ctx context.Context, lang string, tzOffset *int) *image.RGBA {
 	ferr := fontError
 	fontMutex.RUnlock()
 
-	// 检查是否正在下载
+	// 检查是否正在下载（值拷贝快照，避免锁外读取产生数据竞争）
 	downloadMutex.Lock()
 	isDownloading := downloading
-	progress := downloadProgress
+	var progressCopy DownloadProgress
+	hasProgress := downloadProgress != nil
+	if hasProgress {
+		progressCopy = *downloadProgress
+	}
 	downloadMutex.Unlock()
 
 	if !ready {
-		if isDownloading && progress != nil {
-			return renderDownloadProgress(progress)
+		if isDownloading && hasProgress {
+			return renderDownloadProgress(&progressCopy)
 		}
 		// 如果下载失败且不在下载中，尝试使用基础字体渲染
 		if ferr != nil {
@@ -684,8 +779,10 @@ func renderStatusTable(ctx context.Context, lang string, tzOffset *int, fontErr 
 
 	y := padding
 
-	// 标题
+	// 标题（opentype.Face 内部维护可变缓冲，绘制全程需串行化）
 	siteName, _ := conf.GetAs[string](conf.SitenameKey, conf.DefaultSitename)
+	fontRenderMu.Lock()
+	defer fontRenderMu.Unlock()
 	fontMutex.RLock()
 	boldFace := fontFaceBold
 	normalFace := fontFace

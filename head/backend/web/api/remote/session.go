@@ -18,6 +18,7 @@ const (
 	remoteIdleTimeout         = 30 * time.Minute
 	remotePingInterval        = 15 * time.Second
 	remotePingWriteTimeout    = 5 * time.Second
+	remoteDataWriteTimeout    = 30 * time.Second
 	remoteMaxDuration         = 6 * time.Hour
 	remoteReadLimit           = 2 << 20
 	maxRemoteSessions         = 64
@@ -26,6 +27,7 @@ const (
 
 type remoteSession struct {
 	mu                 sync.Mutex
+	agentWriteMu       sync.Mutex
 	forwardOnce        sync.Once
 	ID                 string
 	UUID               string

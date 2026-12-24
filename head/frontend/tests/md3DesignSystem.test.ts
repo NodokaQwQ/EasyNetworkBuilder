@@ -271,8 +271,8 @@ test("recent features keep MD3 frosted chrome, MUI select menus, ops colors, and
 
   const virtualnet = readFileSync("src/pages/admin/virtualnet.tsx", "utf8");
   assert.doesNotMatch(virtualnet, /fontSize:\s*21\b/);
-  assert.match(virtualnet, /variant="contained" color="inherit" startIcon=\{<NodeIcon \/>\}/);
-  assert.match(virtualnet, /className=\{nodeProfile\?\.node_uuid \? "enb-mono" : undefined\}/);
+  assert.match(virtualnet, /startIcon=\{<ManageIcon \/>\}/);
+  assert.match(virtualnet, /className=\{managedProfile\?\.node_uuid \? "enb-mono" : undefined\}/);
 });
 
 test("console top-left ENB brand mark locks strict 1:1 square dimensions", () => {

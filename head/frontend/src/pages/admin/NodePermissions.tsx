@@ -63,7 +63,30 @@ function revokeNodeGrant(grant: string) {
   if (grant) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant }), keepalive: true }).catch(() => {});
 }
 
-export default function NodePermissions({ peer, onClose, initialTab = 0 }: { peer: { id: string; hostname: string }; onClose: () => void; initialTab?: number }) {
+export type NodePermissionPanel =
+  | "node_permissions"
+  | "host_permissions"
+  | "terminal"
+  | "files"
+  | "commands"
+  | "docker"
+  | "upgrade";
+
+export default function NodePermissions({
+  peer,
+  onClose,
+  initialTab = 0,
+  embedded = false,
+  activePanel = null,
+  onBusyChange,
+}: {
+  peer: { id: string; hostname: string };
+  onClose?: () => void;
+  initialTab?: number;
+  embedded?: boolean;
+  activePanel?: NodePermissionPanel | null;
+  onBusyChange?: (busy: boolean) => void;
+}) {
   const { t } = useTranslation(); const { call } = useRPC2Call();
   const [policy, setPolicy] = useState<Policy>(); const [saved, setSaved] = useState<Policy>();
   const [reported, setReported] = useState(""); const [associated, setAssociated] = useState(false);
@@ -80,6 +103,24 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
   const [project, setProject] = useState("enb-managed-node");
   const [containerRiskOpen, setContainerRiskOpen] = useState(false);
   const [containerRiskConfirmed, setContainerRiskConfirmed] = useState(false);
+  const savedRef = useRef<Policy | undefined>(undefined);
+  savedRef.current = saved;
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => { onBusyChange?.(false); };
+  }, [busy, onBusyChange]);
+  useEffect(() => {
+    if (!embedded) return;
+    setTicket("");
+    setError("");
+    setMessage("");
+    setConfirmed(false);
+    setApplyNode(false);
+    if (savedRef.current) {
+      setPolicy(savedRef.current);
+      setProjects((savedRef.current.projects || []).map((p: Project) => `${p.name} ${p.directory}`).join("\n"));
+    }
+  }, [embedded, activePanel]);
   const load = async () => {
     const result = await call("admin:virtualnet.permissions", { peer_id: peer.id });
     setPolicy(result.policy); setSaved(result.policy); setAssociated(result.node_associated);
@@ -153,14 +194,15 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
     }
     setPolicy({ ...policy, [key]: value }); setConfirmed(false);
   };
-  return <Dialog open onClose={() => !busy && onClose()} maxWidth="md" fullWidth>
-    <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-      <LockIcon sx={{ fontSize: 20, color: "primary.main" }} />
-      <Box component="span">{t("hostctl.title")}</Box>
-      <Chip size="small" color="secondary" className="enb-mono" label={peer.hostname || peer.id} />
-    </DialogTitle>
-    <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { minHeight: 40 } }}>
-      <Typography variant="body2" color="text.secondary">{t("hostctl.boundary")}</Typography>
+  const currentPanel = embedded
+    ? activePanel
+    : (["all_permissions", "terminal", "files", "commands", "docker", "upgrade"] as const)[tab] ?? "all_permissions";
+  const showNodePermissions = currentPanel === "all_permissions" || currentPanel === "node_permissions";
+  const showHostPermissions = currentPanel === "all_permissions" || currentPanel === "host_permissions";
+  const showPermissions = showNodePermissions || showHostPermissions;
+  const body = (
+    <Stack spacing={2} sx={{ pt: embedded ? 0 : 0.5, "& .MuiInputBase-root:not(.MuiInputBase-multiline)": { minHeight: 40 } }}>
+      {(!embedded || showPermissions) && <Typography variant="body2" color="text.secondary">{t("hostctl.boundary")}</Typography>}
       {(busy || checking) && <LinearProgress sx={{ borderRadius: "9999px" }} />}
       {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity="success">{message}</Alert>}
       {checking ? null : !authorized ? (
@@ -176,13 +218,15 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
           </Stack>
         </Paper>
       ) : <>
-        <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
-          <Tabs value={tab} onChange={(_, v) => { setTab(v); setTicket(""); }} variant="scrollable" scrollButtons="auto">
-            {["permissions", "terminal", "files", "commands", "docker"].map(k => <Tab key={k} label={t(`hostctl.${k}`)} />)}
-            <Tab label="Node 版本升级" />
-          </Tabs>
-        </Box>
-        {tab === 0 && loading && !policy && (
+        {!embedded && (
+          <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
+            <Tabs value={tab} onChange={(_, v) => { setTab(v); setTicket(""); }} variant="scrollable" scrollButtons="auto">
+              {["permissions", "terminal", "files", "commands", "docker"].map(k => <Tab key={k} label={t(`hostctl.${k}`)} />)}
+              <Tab label="Node 版本升级" />
+            </Tabs>
+          </Box>
+        )}
+        {showPermissions && loading && !policy && (
           <Paper variant="outlined" sx={sectionCardSx}>
             <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", justifyContent: "center", py: 3 }}>
               <CircularProgress size={18} />
@@ -190,50 +234,54 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
             </Stack>
           </Paper>
         )}
-        {policy && tab === 0 && <Stack spacing={2}>
-          <Paper variant="outlined" sx={sectionCardSx}>
-            <Stack spacing={1.5}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                <LayersIcon sx={{ fontSize: 19, color: "primary.main" }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, flex: 1 }}>{t("hostctl.node_features")}</Typography>
-                <Chip size="small" variant="outlined" className="enb-mono" label={`${t("hostctl.reported")}: ${reported}`} />
+        {policy && showPermissions && <Stack spacing={2}>
+          {showNodePermissions && (
+            <Paper variant="outlined" sx={sectionCardSx}>
+              <Stack spacing={1.5}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                  <LayersIcon sx={{ fontSize: 19, color: "primary.main" }} />
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700, flex: 1 }}>{t("hostctl.node_features")}</Typography>
+                  <Chip size="small" variant="outlined" className="enb-mono" label={`${t("hostctl.reported")}: ${reported}`} />
+                </Stack>
+                <Box sx={checkboxGridSx}>
+                  {nodeKeys.map(k => <FormControlLabel key={k} control={<Checkbox size="small" checked={!!policy[k]} disabled={busy || !associated} onChange={(_, v) => toggle(k, v)} />} label={t(`hostctl.${k}`)} />)}
+                </Box>
+                <TextField size="small" fullWidth label={t("hostctl.image")} value={policy.node_image || ""} disabled={busy || !associated} sx={monoInputSx} onChange={e => { setPolicy({ ...policy, node_image: e.target.value }); setConfirmed(false); }} helperText={t("hostctl.image_hint")} />
+                <FormControlLabel control={<Checkbox size="small" checked={applyNode} disabled={busy || !associated} onChange={(_, v) => setApplyNode(v)} />} label={t("hostctl.apply_node")} />
               </Stack>
-              <Box sx={checkboxGridSx}>
-                {nodeKeys.map(k => <FormControlLabel key={k} control={<Checkbox size="small" checked={!!policy[k]} disabled={busy || !associated} onChange={(_, v) => toggle(k, v)} />} label={t(`hostctl.${k}`)} />)}
-              </Box>
-              <TextField size="small" fullWidth label={t("hostctl.image")} value={policy.node_image || ""} disabled={busy || !associated} sx={monoInputSx} onChange={e => { setPolicy({ ...policy, node_image: e.target.value }); setConfirmed(false); }} helperText={t("hostctl.image_hint")} />
-              <FormControlLabel control={<Checkbox size="small" checked={applyNode} disabled={busy || !associated} onChange={(_, v) => setApplyNode(v)} />} label={t("hostctl.apply_node")} />
-            </Stack>
-          </Paper>
+            </Paper>
+          )}
 
-          <Paper variant="outlined" sx={sectionCardSx}>
-            <Stack spacing={1.5}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                <TerminalIcon sx={{ fontSize: 19, color: "primary.main" }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t("hostctl.host_features")}</Typography>
+          {showHostPermissions && (
+            <Paper variant="outlined" sx={sectionCardSx}>
+              <Stack spacing={1.5}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <TerminalIcon sx={{ fontSize: 19, color: "primary.main" }} />
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t("hostctl.host_features")}</Typography>
+                </Stack>
+                <Box sx={checkboxGridSx}>
+                  {hostKeys.map(k => <FormControlLabel key={k} control={<Checkbox size="small" checked={!!policy[k]} disabled={busy} onChange={(_, v) => toggle(k, v)} />} label={t(`hostctl.${k}`)} />)}
+                </Box>
+                <TextField size="small" fullWidth multiline minRows={3} label={t("hostctl.projects")} value={projects} disabled={busy} sx={monoInputSx} onChange={e => { setProjects(e.target.value); setConfirmed(false); }} helperText={t("hostctl.projects_hint")} />
               </Stack>
-              <Box sx={checkboxGridSx}>
-                {hostKeys.map(k => <FormControlLabel key={k} control={<Checkbox size="small" checked={!!policy[k]} disabled={busy} onChange={(_, v) => toggle(k, v)} />} label={t(`hostctl.${k}`)} />)}
-              </Box>
-              <TextField size="small" fullWidth multiline minRows={3} label={t("hostctl.projects")} value={projects} disabled={busy} sx={monoInputSx} onChange={e => { setProjects(e.target.value); setConfirmed(false); }} helperText={t("hostctl.projects_hint")} />
-            </Stack>
-          </Paper>
+            </Paper>
+          )}
 
           {applyNode && <Alert severity="warning">{t("hostctl.apply_notice")}</Alert>}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-            <FormControlLabel control={<Checkbox checked={confirmed} disabled={busy} onChange={(_, v) => setConfirmed(v)} />} label={t("hostctl.confirm")} />
-            <Button variant="contained" sx={{ flexShrink: 0 }} disabled={busy || !confirmed || (!!dirty && !applyNode)} onClick={() => void action(async () => {
+            <FormControlLabel control={<Checkbox checked={confirmed} disabled={busy || (currentPanel === "node_permissions" && !associated)} onChange={(_, v) => setConfirmed(v)} />} label={t("hostctl.confirm")} />
+            <Button variant="contained" sx={{ flexShrink: 0 }} disabled={busy || !confirmed || (currentPanel === "node_permissions" && !associated) || (!!dirty && !applyNode)} onClick={() => void action(async () => {
               const parsed = projects.split("\n").filter(s => s.trim()).map(line => { const match = line.trim().match(/^(\S+)\s+(.+)$/); if (!match) throw Error(t("hostctl.projects_hint")); return { name: match[1], directory: match[2] }; });
               await authorizedCall("admin:virtualnet.permissions.save", { ...policy, projects: parsed, confirmed, apply_node: applyNode }); setTicket(""); await load(); setConfirmed(false); setMessage(t(applyNode ? "hostctl.applied" : "hostctl.saved"));
             })}>{t(applyNode ? "hostctl.apply" : "virtualnet.save_settings")}</Button>
           </Stack>
         </Stack>}
-        {tab === 1 && <Stack spacing={2}>
+        {currentPanel === "terminal" && <Stack spacing={2}>
           <Alert severity="info">{t("hostctl.terminal_notice")}</Alert>
           <Button variant="contained" startIcon={<TerminalIcon />} sx={{ alignSelf: "flex-start" }} disabled={busy || !saved?.host_terminal} onClick={() => void action(async () => { const result = await authorizedCall("admin:virtualnet.host.terminal"); setTicket(result.ticket); })}>{t("hostctl.connect")}</Button>
           {ticket && <HostTerminal key={ticket} ticket={ticket} />}
         </Stack>}
-        {tab === 2 && <Paper variant="outlined" sx={sectionCardSx}><Stack spacing={2}>
+        {currentPanel === "files" && <Paper variant="outlined" sx={sectionCardSx}><Stack spacing={2}>
           <Alert severity="info">{t("hostctl.files_notice")}</Alert>
           <TextField size="small" fullWidth label={t("hostctl.path")} value={filePath} sx={monoInputSx} onChange={e => setFilePath(e.target.value)} />
           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
@@ -243,22 +291,23 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
           </Stack>
           <Box sx={{ maxHeight: 300, overflow: "auto", borderRadius: "12px", border: entries.length ? "1px solid" : 0, borderColor: "divider", bgcolor: entries.length ? "var(--md-sys-color-surface-container-low)" : "transparent", p: entries.length ? 0.75 : 0 }}>{entries.map(entry => <Button key={entry.name} fullWidth startIcon={entry.directory ? <FolderIcon fontSize="small" /> : entry.symlink ? <LinkIcon fontSize="small" /> : <FileIcon fontSize="small" />} sx={{ justifyContent: "flex-start", textTransform: "none", borderRadius: "8px" }} onClick={() => setFilePath(`${filePath.replace(/\/$/, "")}/${entry.name}`)}><Box component="span" className="enb-mono" sx={{ overflowWrap: "anywhere" }}>{entry.name} · {entry.size}</Box></Button>)}</Box>
         </Stack></Paper>}
-        {tab === 3 && <Paper variant="outlined" sx={sectionCardSx}><Stack spacing={2}>
+        {currentPanel === "commands" && <Paper variant="outlined" sx={sectionCardSx}><Stack spacing={2}>
           <TextField size="small" fullWidth multiline minRows={3} label={t("hostctl.command")} value={command} onChange={e => setCommand(e.target.value)} sx={monoInputSx} />
           <Button variant="contained" color="warning" startIcon={<PlayArrowIcon />} sx={{ alignSelf: "flex-start" }} disabled={busy || !saved?.host_exec || !command.trim()} onClick={() => void action(async () => { const result = await host({ operation: "exec", command }); setOutput(`${result.output}\nexit=${result.exit_code}${result.truncated ? " (truncated)" : ""}`); setCommand(""); })}>{t("hostctl.execute")}</Button>
         </Stack></Paper>}
-        {tab === 4 && <Paper variant="outlined" sx={sectionCardSx}><Stack spacing={2}>
+        {currentPanel === "docker" && <Paper variant="outlined" sx={sectionCardSx}><Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">日常容器操作请打开「服务管理 → 容器」，新建 Compose 和管理资源请打开「部署与资源」。此处可查看和启停已授权的其他 Compose 项目。</Typography>
           <TextField size="small" fullWidth select label={t("hostctl.project")} value={project} onChange={e => setProject(e.target.value)}><MenuItem value="enb-managed-node">enb-managed-node</MenuItem>{saved?.projects?.map(p => <MenuItem key={p.name} value={p.name}>{p.name} · {p.directory}</MenuItem>)}</TextField>
           <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>{["status", "logs", "start", "restart", "stop"].map(kind => <Button size="small" variant="outlined" key={kind} color={kind === "stop" ? "warning" : "primary"} disabled={busy || !saved?.node_containers || project === "enb-managed-node" || !saved?.projects.some(p => p.name === project)} onClick={() => void action(async () => { const result = await host({ operation: "docker", project, action: kind }); setOutput(`${result.output}\nexit=${result.exit_code}`); })}>{t(`hostctl.${kind}`)}</Button>)}</Stack>
         </Stack></Paper>}
-        {tab === 5 && <NodeUpgrade peerID={peer.id} enabled={!!saved?.node_docker} busy={busy} submit={async (version, image) => {
+        {currentPanel === "upgrade" && <NodeUpgrade peerID={peer.id} enabled={!!saved?.node_docker} busy={busy} submit={async (version, image) => {
           await action(async () => { const result = await authorizedCall("admin:virtualnet.node.update", { version, image, confirmed: true }); setMessage(`Node 更新任务已提交：${result.job.id}。任务在后台运行，请查看进度，不要重复提交。`); });
         }} />}
-        {output && (tab === 3 || tab === 4) && <Box component="pre" sx={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "var(--font-mono)", fontSize: 12.5, lineHeight: 1.6, p: 2, m: 0, borderRadius: "12px", border: "1px solid", borderColor: "divider", bgcolor: "background.paper" }}>{output}</Box>}
+        {output && (currentPanel === "commands" || currentPanel === "docker") && <Box component="pre" sx={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "var(--font-mono)", fontSize: 12.5, lineHeight: 1.6, p: 2, m: 0, borderRadius: "12px", border: "1px solid", borderColor: "divider", bgcolor: "background.paper" }}>{output}</Box>}
       </>}
-    </Stack></DialogContent>
-    <DialogActions><Button variant="outlined" disabled={busy} onClick={onClose}>{t("virtualnet.cancel")}</Button></DialogActions>
+    </Stack>
+  );
+  const riskDialog = (
     <Dialog open={containerRiskOpen} onClose={() => setContainerRiskOpen(false)} maxWidth="sm" fullWidth>
       <DialogTitle>{t("hostctl.node_containers_risk_title")}</DialogTitle>
       <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 0.5 }}>
@@ -268,5 +317,19 @@ export default function NodePermissions({ peer, onClose, initialTab = 0 }: { pee
       </Stack></DialogContent>
       <DialogActions><Button onClick={() => setContainerRiskOpen(false)}>{t("virtualnet.cancel")}</Button><Button variant="contained" disabled={!containerRiskConfirmed || !policy} onClick={() => { if (policy) setPolicy({ ...policy, node_containers: true }); setConfirmed(false); setContainerRiskOpen(false); }}>{t("common.confirm")}</Button></DialogActions>
     </Dialog>
+  );
+  if (embedded) {
+    if (!activePanel) return null;
+    return <>{body}{riskDialog}</>;
+  }
+  return <Dialog open onClose={() => !busy && onClose?.()} maxWidth="md" fullWidth>
+    <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+      <LockIcon sx={{ fontSize: 20, color: "primary.main" }} />
+      <Box component="span">{t("hostctl.title")}</Box>
+      <Chip size="small" color="secondary" className="enb-mono" label={peer.hostname || peer.id} />
+    </DialogTitle>
+    <DialogContent sx={{ overflowY: "auto" }}>{body}</DialogContent>
+    <DialogActions><Button variant="outlined" disabled={busy} onClick={onClose}>{t("virtualnet.cancel")}</Button></DialogActions>
+    {riskDialog}
   </Dialog>;
 }

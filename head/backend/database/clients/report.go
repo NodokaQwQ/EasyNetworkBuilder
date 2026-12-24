@@ -48,28 +48,43 @@ func getClientUUIDByToken(db *gorm.DB, token string, now time.Time) (clientUUID 
 
 // 检查数据防止异常数据导致数据库损坏
 func ReportVerify(report v2.Report) error {
-	// 防止输入不合理范围
-	if report.CPU.Usage < 0 || report.CPU.Usage > 100 {
-		return fmt.Errorf("CPU.Usage must be between 0 and 100")
-	}
-
-	if report.Load.Load1 < 0 || report.Load.Load1 > 1000 {
-		return fmt.Errorf("Load.Load1 must be non-negative, got %.2f", report.Load.Load1)
-	}
-
 	checkFloat64 := func(name string, val float64) error {
+		if math.IsNaN(val) || math.IsInf(val, 0) {
+			return fmt.Errorf("%s must be a finite number: %g", name, val)
+		}
 		if val > math.MaxFloat64-1 || val < -math.MaxFloat64+1 {
 			return fmt.Errorf("%s value exceeds float64 range: %g", name, val)
 		}
 		return nil
 	}
 
-	// [float64] 防止数据溢出
+	// [float64] 防止 NaN/Inf 及数据溢出
 	if err := checkFloat64("CPU.Usage", report.CPU.Usage); err != nil {
 		return err
 	}
 	if err := checkFloat64("Load.Load1", report.Load.Load1); err != nil {
 		return err
+	}
+	if err := checkFloat64("Load.Load5", report.Load.Load5); err != nil {
+		return err
+	}
+	if err := checkFloat64("Load.Load15", report.Load.Load15); err != nil {
+		return err
+	}
+
+	// 防止输入不合理范围
+	if report.CPU.Usage < 0 || report.CPU.Usage > 100 {
+		return fmt.Errorf("CPU.Usage must be between 0 and 100")
+	}
+
+	if report.Load.Load1 < 0 || report.Load.Load1 > 100000 {
+		return fmt.Errorf("Load.Load1 out of range, got %.2f", report.Load.Load1)
+	}
+	if report.Load.Load5 < 0 || report.Load.Load5 > 100000 {
+		return fmt.Errorf("Load.Load5 out of range, got %.2f", report.Load.Load5)
+	}
+	if report.Load.Load15 < 0 || report.Load.Load15 > 100000 {
+		return fmt.Errorf("Load.Load15 out of range, got %.2f", report.Load.Load15)
 	}
 
 	checkInt64 := func(name string, val int64) error {
@@ -83,6 +98,9 @@ func ReportVerify(report v2.Report) error {
 	}
 
 	// [int64] 防止数据溢出
+	if err := checkInt64("Uptime", report.Uptime); err != nil {
+		return err
+	}
 	// Ram 验证
 	if err := checkInt64("Ram.Used", report.Ram.Used); err != nil {
 		return err

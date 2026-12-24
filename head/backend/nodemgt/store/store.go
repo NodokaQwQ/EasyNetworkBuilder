@@ -1297,9 +1297,9 @@ func (s *Store) RecordUserPresence(nodeUUID, userID string, online bool, ips []U
 				if owner.IPsClearedAt != nil && !seen.UTC().After(owner.IPsClearedAt.UTC()) {
 					continue
 				}
-				if !userOnline(&seen, nowAt) {
-					continue
-				}
+				// Use Head's clock for live presence storage so clock skew between
+				// Node and Head neither drops active IPs nor pins them in the future.
+				storedSeen := nowAt
 				var row models.UserIP
 				err := tx.Where("user_id = ? AND ip = ? AND node_uuid = ?", userID, addr, nodeUUID).First(&row).Error
 				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1311,13 +1311,13 @@ func (s *Store) RecordUserPresence(nodeUUID, userID string, online bool, ips []U
 						UserID:    userID,
 						IP:        addr,
 						NodeUUID:  nodeUUID,
-						SeenAt:    seen.UTC(),
+						SeenAt:    storedSeen,
 						CreatedAt: nowAt,
 					}
 					if err := tx.Create(&row).Error; err != nil {
 						return err
 					}
-				} else if err := tx.Model(&models.UserIP{}).Where("id = ?", row.ID).Update("seen_at", seen.UTC()).Error; err != nil {
+				} else if err := tx.Model(&models.UserIP{}).Where("id = ?", row.ID).Update("seen_at", storedSeen).Error; err != nil {
 					return err
 				}
 				if _, ok := held[addr]; !ok {
@@ -2142,8 +2142,12 @@ func (s *Store) MarkCommandSent(operationID string) error {
 		return nil
 	}
 	return s.db.Model(&models.ControlCommand{}).
-		Where("operation_id = ? AND status = ?", operationID, models.CmdPending).
-		Updates(map[string]any{"status": models.CmdSent, "updated_at": now()}).Error
+		Where("operation_id = ? AND status IN ?", operationID, []string{models.CmdPending, models.CmdSent, models.CmdProcessing}).
+		Updates(map[string]any{
+			"status":     models.CmdSent,
+			"attempts":   gorm.Expr("attempts + 1"),
+			"updated_at": now(),
+		}).Error
 }
 
 func (s *Store) LatestCommands() ([]models.ControlCommand, error) {

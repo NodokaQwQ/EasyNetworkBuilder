@@ -88,7 +88,7 @@ func (s *ServerChan3Sender) SendTextMessage(message, title string) error {
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		// 读取响应体用于错误信息打印
-		b, _ := io.ReadAll(resp.Body)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 		msg := strings.TrimSpace(string(b))
 		if msg == "" {
 			return fmt.Errorf("接口返回非 2xx 状态码: %d", resp.StatusCode)

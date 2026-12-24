@@ -114,6 +114,7 @@ func (a *App) addCleanup(name string, fn func(ctx context.Context) error) {
 
 // Bootstrap 初始化基础设施：数据目录、数据库、配置快照。
 func (a *App) Bootstrap() error {
+	configureRuntimeMemory()
 	if err := os.MkdirAll("./data/theme", os.ModePerm); err != nil {
 		return fmt.Errorf("failed to create theme directory: %w", err)
 	}

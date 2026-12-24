@@ -82,6 +82,7 @@ func virtualnetLifecycle(ctx context.Context, req *rpc.JsonRpcRequest, resume bo
 			return true
 		}
 		previousConnection, wasOnline := agent_runtime.ActiveConnectionID(p.NodeUUID)
+		resumeStarted := time.Now().UTC()
 		if e := virtualnet.Lifecycle(ctx, p, resume); e != nil {
 			update("failed", action, e.Error()+"; installation files are preserved")
 			return
@@ -110,7 +111,8 @@ func virtualnetLifecycle(ctx context.Context, req *rpc.JsonRpcRequest, resume bo
 				return
 			case <-ticker.C:
 				connection, online := agent_runtime.ActiveConnectionID(p.NodeUUID)
-				if online && (!wasOnline || !p.Paused || connection != previousConnection) {
+				node, nodeErr := clients.GetClientByUUID(p.NodeUUID)
+				if online && (!wasOnline || connection != previousConnection || (nodeErr == nil && node.UpdatedAt.After(resumeStarted))) {
 					update("succeeded", "online", "")
 					return
 				}

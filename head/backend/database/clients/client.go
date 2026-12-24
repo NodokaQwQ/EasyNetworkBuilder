@@ -213,6 +213,7 @@ func deleteClient(db *gorm.DB, clientUuid string) (bool, error) {
 		return nil
 	})
 	if err == nil {
+		clearClientCapabilityCache(clientUuid)
 		invalidateClientListCache()
 	}
 	return pingTasksChanged, err
@@ -259,6 +260,29 @@ func autoOrderNewClientsEnabled() bool {
 	return enabled
 }
 
+var allowedClientBasicInfoColumns = map[string]struct{}{
+	"cpu_name":               {},
+	"virtualization":         {},
+	"arch":                   {},
+	"cpu_cores":              {},
+	"cpu_physical_cores":     {},
+	"os":                     {},
+	"kernel_version":         {},
+	"gpu_name":               {},
+	"ipv4":                   {},
+	"ipv6":                   {},
+	"region":                 {},
+	"mem_total":              {},
+	"swap_total":             {},
+	"disk_total":             {},
+	"version":                {},
+	"remote_protocol":        {},
+	"remote_control_enabled": {},
+	"remote_permissions":     {},
+	"mcp_full":               {},
+	"mcp_full_version":       {},
+}
+
 func saveClientInfoWithAutoOrder(db *gorm.DB, update map[string]interface{}, autoOrder bool) error {
 	clientUUID, ok := update["uuid"].(string)
 	if !ok || clientUUID == "" {
@@ -270,8 +294,14 @@ func saveClientInfoWithAutoOrder(db *gorm.DB, update map[string]interface{}, aut
 		return fmt.Errorf("no fields to update")
 	}
 
-	delete(update, "remote_control_protected")
-	update["updated_at"] = time.Now().UTC()
+	filtered := make(map[string]interface{}, len(update)+1)
+	for key, value := range update {
+		if _, allowed := allowedClientBasicInfoColumns[key]; allowed {
+			filtered[key] = value
+		}
+	}
+	filtered["updated_at"] = time.Now().UTC()
+	update = filtered
 
 	toFloat64 := func(value interface{}) (float64, bool) {
 		switch typed := value.(type) {
@@ -1306,12 +1336,10 @@ func SetMCPCapability(uuid string, full bool, version int) {
 	next := [2]int{flag, version}
 	mcpCapabilityMu.Lock()
 	prev, exists := mcpCapabilitySeen[uuid]
+	mcpCapabilityMu.Unlock()
 	if exists && prev == next {
-		mcpCapabilityMu.Unlock()
 		return
 	}
-	mcpCapabilitySeen[uuid] = next
-	mcpCapabilityMu.Unlock()
 
 	if err := dbcore.GetDBInstance().Model(&models.Client{}).Where("uuid = ?", uuid).Updates(map[string]any{
 		"mcp_full":         full,
@@ -1320,6 +1348,9 @@ func SetMCPCapability(uuid string, full bool, version int) {
 		logger.Errorf("mcp", "failed to record MCP capability for %s: %v", uuid, err)
 		return
 	}
+	mcpCapabilityMu.Lock()
+	mcpCapabilitySeen[uuid] = next
+	mcpCapabilityMu.Unlock()
 	invalidateClientListCache()
 }
 
@@ -1343,12 +1374,10 @@ func SetFirewallCapability(uuid string, supported bool, version int) {
 	next := [2]int{flag, version}
 	firewallCapabilityMu.Lock()
 	prev, exists := firewallCapabilitySeen[uuid]
+	firewallCapabilityMu.Unlock()
 	if exists && prev == next {
-		firewallCapabilityMu.Unlock()
 		return
 	}
-	firewallCapabilitySeen[uuid] = next
-	firewallCapabilityMu.Unlock()
 
 	if err := dbcore.GetDBInstance().Model(&models.Client{}).Where("uuid = ?", uuid).Updates(map[string]any{
 		"firewall":         supported,
@@ -1357,6 +1386,9 @@ func SetFirewallCapability(uuid string, supported bool, version int) {
 		logger.Errorf("firewall", "failed to record firewall capability for %s: %v", uuid, err)
 		return
 	}
+	firewallCapabilityMu.Lock()
+	firewallCapabilitySeen[uuid] = next
+	firewallCapabilityMu.Unlock()
 	invalidateClientListCache()
 }
 
@@ -1380,12 +1412,10 @@ func SetProtectionCapability(uuid string, supported bool, version int) {
 	next := [2]int{flag, version}
 	protectionCapabilityMu.Lock()
 	prev, exists := protectionCapabilitySeen[uuid]
+	protectionCapabilityMu.Unlock()
 	if exists && prev == next {
-		protectionCapabilityMu.Unlock()
 		return
 	}
-	protectionCapabilitySeen[uuid] = next
-	protectionCapabilityMu.Unlock()
 
 	if err := dbcore.GetDBInstance().Model(&models.Client{}).Where("uuid = ?", uuid).Updates(map[string]any{
 		"service_protection":         supported,
@@ -1394,5 +1424,24 @@ func SetProtectionCapability(uuid string, supported bool, version int) {
 		logger.Errorf("protection", "failed to record protection capability for %s: %v", uuid, err)
 		return
 	}
+	protectionCapabilityMu.Lock()
+	protectionCapabilitySeen[uuid] = next
+	protectionCapabilityMu.Unlock()
 	invalidateClientListCache()
+}
+
+func clearClientCapabilityCache(uuid string) {
+	uuid = strings.TrimSpace(uuid)
+	if uuid == "" {
+		return
+	}
+	mcpCapabilityMu.Lock()
+	delete(mcpCapabilitySeen, uuid)
+	mcpCapabilityMu.Unlock()
+	firewallCapabilityMu.Lock()
+	delete(firewallCapabilitySeen, uuid)
+	firewallCapabilityMu.Unlock()
+	protectionCapabilityMu.Lock()
+	delete(protectionCapabilitySeen, uuid)
+	protectionCapabilityMu.Unlock()
 }

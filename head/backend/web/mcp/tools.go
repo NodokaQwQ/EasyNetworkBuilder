@@ -673,6 +673,8 @@ type mcpDownloadRef struct {
 	ExpiresAt time.Time
 }
 
+const maxMCPDownloadRefs = 1024
+
 var (
 	mcpDLMu sync.Mutex
 	mcpDLs  = map[string]mcpDownloadRef{}
@@ -682,6 +684,14 @@ func downloadKey(leaseID, downloadID string) string {
 	return leaseID + "\n" + downloadID
 }
 
+func pruneDownloadsLocked(now time.Time) {
+	for k, ref := range mcpDLs {
+		if ref.AgentUUID == "" || now.After(ref.ExpiresAt) {
+			delete(mcpDLs, k)
+		}
+	}
+}
+
 func rememberDownload(leaseID, agentUUID, downloadID string, expiresAt time.Time) {
 	leaseID = strings.TrimSpace(leaseID)
 	downloadID = strings.TrimSpace(downloadID)
@@ -689,7 +699,23 @@ func rememberDownload(leaseID, agentUUID, downloadID string, expiresAt time.Time
 	if leaseID == "" || downloadID == "" || agentUUID == "" {
 		return
 	}
+	now := time.Now().UTC()
 	mcpDLMu.Lock()
+	pruneDownloadsLocked(now)
+	for len(mcpDLs) >= maxMCPDownloadRefs {
+		var oldestKey string
+		var oldestExp time.Time
+		for k, ref := range mcpDLs {
+			if oldestKey == "" || ref.ExpiresAt.Before(oldestExp) {
+				oldestKey = k
+				oldestExp = ref.ExpiresAt
+			}
+		}
+		if oldestKey == "" {
+			break
+		}
+		delete(mcpDLs, oldestKey)
+	}
 	mcpDLs[downloadKey(leaseID, downloadID)] = mcpDownloadRef{
 		LeaseID:   leaseID,
 		AgentUUID: agentUUID,
@@ -699,10 +725,16 @@ func rememberDownload(leaseID, agentUUID, downloadID string, expiresAt time.Time
 }
 
 func lookupDownload(leaseID, downloadID string) (mcpDownloadRef, error) {
+	key := downloadKey(leaseID, downloadID)
+	now := time.Now().UTC()
 	mcpDLMu.Lock()
-	ref, ok := mcpDLs[downloadKey(leaseID, downloadID)]
+	ref, ok := mcpDLs[key]
+	if ok && (ref.AgentUUID == "" || now.After(ref.ExpiresAt)) {
+		delete(mcpDLs, key)
+		ok = false
+	}
 	mcpDLMu.Unlock()
-	if !ok || ref.AgentUUID == "" || time.Now().UTC().After(ref.ExpiresAt) {
+	if !ok {
 		return mcpDownloadRef{}, errTool("download session not found")
 	}
 	return ref, nil

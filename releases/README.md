@@ -2,12 +2,12 @@
 
 ## 当前稳定版本（2026-12-24）
 
-当前稳定版本为 Head `0.4.3`、Node `0.4.1`，均为 Linux/amd64。Head 镜像的 canonical registry 是 `docker.io/nodokaqwq/enb`，Node 镜像来自独立的 `EasyNetworkBuilder-Node` 仓库；面板和 Compose 始终使用稳定清单中的 immutable digest。
+当前稳定版本为 Head `0.4.3`、Node `0.4.2`，均为 Linux/amd64。Head 镜像的 canonical registry 是 `docker.io/nodokaqwq/enb`，Node 镜像来自独立的 `EasyNetworkBuilder-Node` 仓库；面板和 Compose 始终使用稳定清单中的 immutable digest。
 
 Head `0.4.3` 已发布 Docker 镜像和原生附件。尤其 `0.3.1`～`0.4.2` 的 Docker 与原生附件 hash 不同，严格校验的原生安装器会拒绝它们。不得将 catalog 中 Docker 的 hash 改成原生附件的 SHA。
 
 - Head `0.4.3`：虚拟内网生命周期、Node 更新事务、镜像中转、迁移和事件确认加固；镜像摘要见 [`head-stable.json`](head-stable.json)。
-- Node `0.4.1`：独立 GPLv3 Node 版本注入修复；镜像摘要见 [`node-stable.json`](node-stable.json)。
+- Node `0.4.2`：独立 GPLv3 Node 控制事件确认和持久化修复；镜像摘要见 [`node-stable.json`](node-stable.json)。
 
 以下为历史版本和验收记录。
 
@@ -87,7 +87,7 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 ## 文件与发现
 
-- 面板当前从 stable 清单读取 Head `0.4.2` / Node `0.4.1` 的适用版本，历史镜像身份与升级路径见对应版本说明。
+- 面板当前从 stable 清单读取 Head `0.4.3` / Node `0.4.2` 的适用版本，历史镜像身份与升级路径见对应版本说明。
 
 - `versions.json.head`：主仓库下一次 Head 发布游标。`node` 为历史参考值，Node 发布游标由独立仓库维护；Node catalog 同步不要求同步推进主仓库的 Node 游标。
 - `head-stable.json` / `node-stable.json`：Head 统一维护的已发布、已验证镜像目录，Node catalog 由 Node 仓库发布工作流自动提交更新。

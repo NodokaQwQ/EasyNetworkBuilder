@@ -3,8 +3,10 @@ package jsonrpc
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/dbcore"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/models"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
 	"github.com/google/uuid"
@@ -32,6 +34,34 @@ func TestNodeUpgradeRequiresExplicitConfirmation(t *testing.T) {
 	_, err := virtualnetNodeUpdate(context.Background(), &rpc.JsonRpcRequest{Params: map[string]any{"confirmed": false}})
 	if err == nil {
 		t.Fatal("accepted unconfirmed upgrade")
+	}
+}
+
+func TestNodeUpdateConfirmationDoesNotRequireNewPresenceConnectionID(t *testing.T) {
+	after := time.Now().UTC().Add(-time.Second)
+	node := models.Client{
+		UpdatedAt:            after.Add(time.Millisecond),
+		Version:              "0.4.0",
+		RemotePermissions:    "terminal,files",
+		RemoteControlEnabled: true,
+	}
+	if !nodeUpdateConfirmed(node, true, after, "0.4.0", "terminal,files", true) {
+		t.Fatal("fresh Node basic info should confirm an update even when HTTP presence reused its connection ID")
+	}
+	if nodeUpdateConfirmed(node, true, after.Add(time.Second), "0.4.0", "terminal,files", true) {
+		t.Fatal("stale Node basic info confirmed an update")
+	}
+	if nodeVersionReportedAfter(node, false, after, "0.4.0") {
+		t.Fatal("offline Node confirmed an update")
+	}
+	if nodeVersionReportedAfter(node, true, after, "0.4.1") {
+		t.Fatal("wrong Node version confirmed an update")
+	}
+	if !nodePermissionsConfirmed(node, "terminal,files", true) {
+		t.Fatal("reported Node permissions did not match")
+	}
+	if nodePermissionsConfirmed(node, "terminal", true) {
+		t.Fatal("different Node permissions matched")
 	}
 }
 

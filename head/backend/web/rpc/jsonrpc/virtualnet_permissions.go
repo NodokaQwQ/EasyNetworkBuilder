@@ -151,7 +151,6 @@ func virtualnetPermissionsSave(ctx context.Context, req *rpc.JsonRpcRequest) (an
 		operationCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		appliedAfter := time.Now().UTC()
-		previousConnection, _ := agent_runtime.ActiveConnectionID(p.NodeUUID)
 		err = virtualnet.ApplyNodePermissions(operationCtx, p, in.Policy)
 		if err == nil {
 			// Container-running is not proof: require the Agent's exact allowlist.
@@ -159,8 +158,8 @@ func virtualnetPermissionsSave(ctx context.Context, req *rpc.JsonRpcRequest) (an
 			defer ticker.Stop()
 			for {
 				node, e := clients.GetClientByUUID(p.NodeUUID)
-				connection, online := agent_runtime.ActiveConnectionID(p.NodeUUID)
-				if e == nil && online && connection != previousConnection && node.UpdatedAt.After(appliedAfter) && node.RemotePermissions == in.NodeAllowlist() && node.RemoteControlEnabled == (in.NodeAllowlist() != "none") {
+				_, online := agent_runtime.ActiveConnectionID(p.NodeUUID)
+				if e == nil && nodeReportedAfter(node, online, appliedAfter) && nodePermissionsConfirmed(node, in.NodeAllowlist(), in.NodeAllowlist() != "none") {
 					break
 				}
 				select {

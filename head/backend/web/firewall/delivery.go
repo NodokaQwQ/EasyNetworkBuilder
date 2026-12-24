@@ -229,6 +229,9 @@ func PushPending(uuid string) {
 			return
 		}
 		for _, row := range rows {
+			if !agent_runtime.IsAgentOnline(row.Client) {
+				continue
+			}
 			pushRow(row, false)
 		}
 		return

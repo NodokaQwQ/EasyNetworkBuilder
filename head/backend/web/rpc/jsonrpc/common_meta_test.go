@@ -58,3 +58,22 @@ func TestIsLoginFromCtxNilMetaIsGuest(t *testing.T) {
 		t.Fatal("nil meta argument must not be treated as admin")
 	}
 }
+
+func TestGetMeAgentReturnsClientUUIDNotToken(t *testing.T) {
+	ctx := rpc.NewContextWithMeta(context.Background(), &rpc.ContextMeta{
+		Principal:   rpc.NewAgentPrincipal("client-uuid-123"),
+		ClientToken: "secret-agent-token",
+	})
+	result, rpcErr := getMe(ctx, &rpc.JsonRpcRequest{})
+	require.Nil(t, rpcErr)
+	raw, err := json.Marshal(result)
+	require.NoError(t, err)
+	var payload struct {
+		LoggedIn bool   `json:"logged_in"`
+		UUID     string `json:"uuid"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &payload))
+	require.True(t, payload.LoggedIn)
+	require.Equal(t, "client-uuid-123", payload.UUID)
+	require.NotEqual(t, "secret-agent-token", payload.UUID)
+}

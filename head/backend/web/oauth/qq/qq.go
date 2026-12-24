@@ -14,6 +14,8 @@ import (
 	"github.com/patrickmn/go-cache"
 )
 
+var qqHTTPClient = &http.Client{Timeout: 15 * time.Second}
+
 func (q *QQ) GetName() string {
 	return "qq"
 }
@@ -36,7 +38,7 @@ func (q *QQ) GetAuthorizationURL(redirectURI string) (string, string) {
 	)
 
 	// 向聚合登录平台发送请求
-	resp, err := http.Get(requestURL)
+	resp, err := qqHTTPClient.Get(requestURL)
 	if err != nil {
 		// 如果请求失败，返回错误信息
 		return "", state
@@ -44,7 +46,7 @@ func (q *QQ) GetAuthorizationURL(redirectURI string) (string, string) {
 	defer resp.Body.Close()
 
 	// 读取响应内容
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return "", state
 	}
@@ -109,7 +111,7 @@ func (q *QQ) OnCallback(ctx *gin.Context, state string, query map[string]string,
 		url.QueryEscape(code),
 	)
 
-	resp, err := http.Get(callbackURL)
+	resp, err := qqHTTPClient.Get(callbackURL)
 	if err != nil {
 		return factory.OidcCallback{}, fmt.Errorf("failed to get user info: %v", err)
 	}
@@ -121,7 +123,7 @@ func (q *QQ) OnCallback(ctx *gin.Context, state string, query map[string]string,
 	}
 
 	// 读取响应
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return factory.OidcCallback{}, fmt.Errorf("failed to read response: %v", err)
 	}

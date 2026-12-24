@@ -63,6 +63,9 @@ func PushPending(st *store.Store, nodeUUID string) error {
 	}
 	var firstErr error
 	for _, cmd := range cmds {
+		if nodeUUID == "" && !agent_runtime.IsAgentOnline(cmd.NodeUUID) {
+			continue
+		}
 		if err := PushCommand(st, cmd); err != nil && firstErr == nil {
 			firstErr = err
 		}

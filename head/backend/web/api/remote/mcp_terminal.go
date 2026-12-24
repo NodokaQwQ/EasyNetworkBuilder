@@ -116,6 +116,9 @@ func WriteMCPTerminal(sessionID string, data []byte) error {
 		return errors.New("terminal is not ready")
 	}
 	session.touch(time.Now())
+	session.agentWriteMu.Lock()
+	defer session.agentWriteMu.Unlock()
+	_ = agent.SetWriteDeadline(time.Now().Add(remoteDataWriteTimeout))
 	return agent.WriteMessage(websocket.BinaryMessage, data)
 }
 
@@ -135,6 +138,9 @@ func ResizeMCPTerminal(sessionID string, cols, rows int) error {
 		return nil
 	}
 	payload, _ := json.Marshal(map[string]any{"type": "resize", "cols": cols, "rows": rows})
+	session.agentWriteMu.Lock()
+	defer session.agentWriteMu.Unlock()
+	_ = agent.SetWriteDeadline(time.Now().Add(remoteDataWriteTimeout))
 	return agent.WriteMessage(websocket.TextMessage, payload)
 }
 
@@ -180,11 +186,26 @@ func CloseMCPTerminal(sessionID string) {
 func appendMCPOutput(session *remoteSession, data []byte) {
 	session.mu.Lock()
 	defer session.mu.Unlock()
-	session.mcpOut = append(session.mcpOut, data...)
-	if len(session.mcpOut) > mcpTerminalOutputLimit {
-		drop := len(session.mcpOut) - mcpTerminalOutputLimit
-		session.mcpOut = append([]byte(nil), session.mcpOut[drop:]...)
+	if len(data) >= mcpTerminalOutputLimit {
+		drop := len(session.mcpOut) + len(data) - mcpTerminalOutputLimit
+		if cap(session.mcpOut) >= mcpTerminalOutputLimit {
+			session.mcpOut = session.mcpOut[:mcpTerminalOutputLimit]
+			copy(session.mcpOut, data[len(data)-mcpTerminalOutputLimit:])
+		} else {
+			session.mcpOut = append([]byte(nil), data[len(data)-mcpTerminalOutputLimit:]...)
+		}
 		session.mcpBase += drop
+		session.LastActivity = time.Now()
+		return
+	}
+	if len(session.mcpOut)+len(data) > mcpTerminalOutputLimit {
+		drop := len(session.mcpOut) + len(data) - mcpTerminalOutputLimit
+		keep := len(session.mcpOut) - drop
+		copy(session.mcpOut[:keep], session.mcpOut[drop:])
+		session.mcpOut = append(session.mcpOut[:keep], data...)
+		session.mcpBase += drop
+	} else {
+		session.mcpOut = append(session.mcpOut, data...)
 	}
 	session.LastActivity = time.Now()
 }

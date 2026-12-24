@@ -6,9 +6,9 @@ const ui = readFileSync("src/pages/admin/NodeUpgrade.tsx", "utf8");
 const permissions = readFileSync("src/pages/admin/NodePermissions.tsx", "utf8");
 const page = readFileSync("src/pages/admin/virtualnet.tsx", "utf8");
 
-test("managed peers have a separate Node upgrade action", () => {
-  assert.match(page, /openPermissions\(nodeManagerPeer,\s*5\)/);
-  assert.match(page, />升级 Node</);
+test("managed peers have a separate Node upgrade tab", () => {
+  assert.match(page, /virtualnet\.tab_node_upgrade/);
+  assert.match(page, /nodeTab === "upgrade" \? "upgrade"/);
   assert.match(permissions, /<Tab label="Node 版本升级"/);
   assert.match(permissions, /admin:virtualnet.node.update/);
   assert.match(permissions, /enabled=\{!!saved\?\.node_docker\}/);

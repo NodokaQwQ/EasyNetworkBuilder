@@ -126,6 +126,13 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 		if err := ingestReport(uuid, params.Report, markPresence); err != nil {
 			return v2.Error(req.ID, -32000, "failed to save report", err.Error())
 		}
+		if !markPresence {
+			agent_runtime.AckV2Events(uuid, params.AckEventIDs)
+			return v2.Success(req.ID, gin.H{
+				"status": "success",
+				"events": []v2.Event{},
+			})
+		}
 		return v2.Success(req.ID, gin.H{
 			"status": "success",
 			"events": agent_runtime.TakeV2Events(uuid, params.AckEventIDs, 8),
@@ -204,6 +211,7 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 			Issuer      string          `json:"issuer"`
 			NotAfter    string          `json:"not_after"`
 			CoreStatus  json.RawMessage `json:"core_status"`
+			EventID     string          `json:"event_id"`
 		}
 		if err := bindV2Params(req.Params, &params); err != nil {
 			return v2.Error(req.ID, -32602, "invalid nodemgt control result", err.Error())
@@ -220,6 +228,9 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 				return v2.Error(req.ID, -32602, "invalid core status", nil)
 			}
 			if params.OperationID == "" {
+				if params.EventID != "" {
+					agent_runtime.AckV2Events(uuid, []string{params.EventID})
+				}
 				return v2.Success(req.ID, gin.H{"status": "success"})
 			}
 		}
@@ -236,6 +247,9 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 			NotAfter:    notAfter,
 		}); err != nil {
 			return v2.Error(req.ID, -32000, "failed to ack nodemgt control", err.Error())
+		}
+		if params.EventID != "" {
+			agent_runtime.AckV2Events(uuid, []string{params.EventID})
 		}
 		return v2.Success(req.ID, gin.H{"status": "success"})
 	case v2.MethodNodemgtUsage:
@@ -304,12 +318,20 @@ func handleV2RPCWithPresence(uuid string, req v2.Request, allowWait, markPresenc
 			_ = control.PushPending(store.New(dbcore.GetDBInstance()), uuid)
 			firewall.PushPending(uuid)
 		}()
+		if !markPresence {
+			agent_runtime.AckV2Events(uuid, params.AckEventIDs)
+			return v2.Success(req.ID, gin.H{
+				"events": []v2.Event{},
+			})
+		}
 		timeout := 0 * time.Second
 		if allowWait {
 			timeout = 25 * time.Second
 		}
+		events := agent_runtime.WaitV2Events(uuid, params.AckEventIDs, timeout)
+		refreshPostPresence(uuid)
 		return v2.Success(req.ID, gin.H{
-			"events": agent_runtime.WaitV2Events(uuid, params.AckEventIDs, timeout),
+			"events": events,
 		})
 	default:
 		return v2.Error(req.ID, -32601, "method not found", req.Method)
@@ -421,6 +443,9 @@ func WebSocketV2RPC(c *gin.Context) {
 			conn.WriteJSON(v2.Error(nil, -32700, "parse error", err.Error()))
 			continue
 		}
+		if req.Method == "" {
+			continue
+		}
 		if req.Method == v2.MethodAgentPull {
 			var params v2.PullParams
 			if bindV2Params(req.Params, &params) == nil {
@@ -444,11 +469,10 @@ func WebSocketV2RPC(c *gin.Context) {
 }
 
 func pushQueuedV2Events(conn *connection.SafeConn, uuid string) bool {
-	events := agent_runtime.TakeV2Events(uuid, nil, 0)
+	events := agent_runtime.PeekV2Events(uuid)
 	if len(events) == 0 {
 		return true
 	}
-	ackIDs := make([]string, 0, len(events))
 	for _, event := range events {
 		payload := v2.Request{JSONRPC: v2.Version, Method: event.Method, Params: event.Params}
 		// Every queued control event needs an idempotency key. Clearing a queue
@@ -456,10 +480,10 @@ func pushQueuedV2Events(conn *connection.SafeConn, uuid string) bool {
 		// disconnects before processing them; the Node reports these IDs back.
 		payload.ID = event.ID
 		if err := conn.WriteJSON(payload); err != nil {
-			agent_runtime.AckV2Events(uuid, ackIDs)
 			logger.Errorf("client-api", "failed to push queued v2 event %s to client %s: %v", event.ID, uuid, err)
 			return false
 		}
+		agent_runtime.MarkV2EventHandedOff(uuid, event.ID)
 		if event.Method == v2.MethodAgentConfig {
 			var config v2.ConfigParams
 			if err := bindV2Params(event.Params, &config); err != nil {
@@ -470,9 +494,7 @@ func pushQueuedV2Events(conn *connection.SafeConn, uuid string) bool {
 				logger.Errorf("client-api", "failed to mark queued config sent for client %s: %v", uuid, err)
 			}
 		}
-		ackIDs = append(ackIDs, event.ID)
 	}
-	agent_runtime.AckV2Events(uuid, ackIDs)
 	return true
 }
 

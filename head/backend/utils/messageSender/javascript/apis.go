@@ -92,7 +92,7 @@ func (j *JavaScriptSender) createFetchFunction() func(goja.FunctionCall) goja.Va
 				return
 			}
 			defer resp.Body.Close()
-			bodyBytes, err := io.ReadAll(resp.Body)
+			bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 			if err != nil {
 				fail(fmt.Sprintf("Failed to read response: %v", err))
 				return
@@ -233,7 +233,7 @@ func (j *JavaScriptSender) createXHRConstructor() func(goja.ConstructorCall) *go
 					return 0, err.Error(), "", true
 				}
 				defer resp.Body.Close()
-				bodyBytes, err := io.ReadAll(resp.Body)
+				bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 				if err != nil {
 					return resp.StatusCode, err.Error(), "", true
 				}

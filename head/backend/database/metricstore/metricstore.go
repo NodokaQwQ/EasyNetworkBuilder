@@ -427,6 +427,7 @@ func Reload(ctx context.Context) error {
 	store = s
 	storeFingerprint = targetFingerprint(cfg)
 	storeMu.Unlock()
+	clearReportTrafficStates()
 	resetRuntimeStatus(s.Driver())
 
 	if old != nil {
