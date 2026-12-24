@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.7",
+      "hash": "bbd5bb23ec3b56e65ea01f9b977f33f7fdb8c30c",
+      "image": "docker.io/nodokaqwq/enb@sha256:1e77e0eabd0a3b1c3cb7a1592f72142458f873604e75d943b3a5f8a70935d76e",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.4.6"
+      ],
+      "published_at": "2026-12-24T13:28:26Z",
+      "notes": "# ENB Head 0.4.7 发布记录\n\n新增登记已有 EasyTier 成员流程。已发现且已有 SSH 凭据的设备可以复用现有 Node/SSH 关联创建 EasyTier Host 管理记录，不会重新部署或修改远端。登记后可在 EasyTier 网络卡片中接管已有实例并使用完整移除流程。\n\n- 源码提交：`bbd5bb23ec3b56e65ea01f9b977f33f7fdb8c30c`\n- Git 标签：`head-v0.4.7`\n- Docker Hub canonical 镜像：`docker.io/nodokaqwq/enb@sha256:1e77e0eabd0a3b1c3cb7a1592f72142458f873604e75d943b3a5f8a70935d76e`\n- 平台：Linux/amd64\n- 升级来源：Head `0.4.6`\n"
+    },
+    {
       "version": "0.4.6",
       "hash": "1e9927676a2f504ff281a380f2b97e830109d0e9",
       "image": "docker.io/nodokaqwq/enb@sha256:f8da94f84e8afbb00b2e8cfbb1a230b5dea73fbe37cfeb694581561ed001d41f",
