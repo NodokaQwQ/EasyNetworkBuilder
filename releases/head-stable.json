@@ -3,6 +3,17 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.11",
+      "hash": "a05ff52bd24443f9eb3444eba2f41e4ba6f26457",
+      "image": "docker.io/nodokaqwq/enb@sha256:a4144c16c90923ee2eedde0ab4ac31f68b15d43e13de5ab452b790a29317a248",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": ["0.4.10"],
+      "published_at": "2026-12-25T00:34:06Z",
+      "notes": "# ENB Head 0.4.11 小修补\n\n本版本修复主机维护导致 EasyTier peer ID 变化且当前 peer 尚无 profile 时，已有 Node 关联无法自动迁移的问题。\n\n- 源码提交：`a05ff52bd24443f9eb3444eba2f41e4ba6f26457`\n- Git 标签：`head-v0.4.11`\n- Docker Hub canonical 镜像：`docker.io/nodokaqwq/enb@sha256:a4144c16c90923ee2eedde0ab4ac31f68b15d43e13de5ab452b790a29317a248`\n- 平台：Linux/amd64\n- 升级来源：Head `0.4.10`\n"
+    },
+    {
       "version": "0.4.10",
       "hash": "8a13eb6a28ee2cf2346bbebeb0cebbbb2d39676a",
       "image": "docker.io/nodokaqwq/enb@sha256:004bd8e80494c56cf5bf28a25cab349918d82341cd2381179d4a5532a1eae062",

@@ -58,7 +58,7 @@ services:
   head:
     # 稳定通道只发布 linux/amd64 镜像。
     platform: linux/amd64
-    image: ${ENB_HEAD_IMAGE:-docker.io/nodokaqwq/enb@sha256:004bd8e80494c56cf5bf28a25cab349918d82341cd2381179d4a5532a1eae062}
+    image: ${ENB_HEAD_IMAGE:-docker.io/nodokaqwq/enb@sha256:a4144c16c90923ee2eedde0ab4ac31f68b15d43e13de5ab452b790a29317a248}
     restart: unless-stopped
     # bridge 网络内容器里的 127.0.0.1 指向 Head 自身；在面板配置「Head 宿主机」SSH 时
     # 应填 host.docker.internal 或实际宿主机网关（见 docs/guide.md）。
