@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.3",
+      "hash": "7c1199cdcf8b510b80d11590c9226e302e81a5a8",
+      "image": "docker.io/nodokaqwq/enb@sha256:a63b688b22274a06bccd2139d384f564356db4960d6b15f96f57c742a5126ffb",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.4.2"
+      ],
+      "published_at": "2026-12-24T07:11:51Z",
+      "notes": "# ENB Head 0.4.3\n\n修复虚拟内网生命周期、Node 镜像中转、更新事务回滚、usage 去重、metrics 迁移、远程操作授权和 v2 控制事件确认路径，并统一 Docker Hub canonical 发布身份。\n\n- Head 镜像：`docker.io/nodokaqwq/enb:head-v0.4.3`。\n- OCI digest：`sha256:a63b688b22274a06bccd2139d384f564356db4960d6b15f96f57c742a5126ffb`。\n- 源码提交：`7c1199cdcf8b510b80d11590c9226e302e81a5a8`。\n"
+    },
+    {
       "version": "0.4.2",
       "hash": "ca6f8e9",
       "image": "docker.io/nodokaqwq/enb@sha256:5834ac1c50b2cbd7c8eba5488496a9759732207dc24dc93106a62a4828bd636c",

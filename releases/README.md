@@ -1,12 +1,12 @@
 # ENB 版本目录
 
-## 当前稳定版本（2026-12-23）
+## 当前稳定版本（2026-12-24）
 
-当前稳定版本为 Head `0.4.2`、Node `0.4.1`，均为 Linux/amd64。Head 镜像的 canonical registry 是 `docker.io/nodokaqwq/enb`，Node 镜像来自独立的 `EasyNetworkBuilder-Node` 仓库；面板和 Compose 始终使用稳定清单中的 immutable digest。
+当前稳定版本为 Head `0.4.3`、Node `0.4.1`，均为 Linux/amd64。Head 镜像的 canonical registry 是 `docker.io/nodokaqwq/enb`，Node 镜像来自独立的 `EasyNetworkBuilder-Node` 仓库；面板和 Compose 始终使用稳定清单中的 immutable digest。
 
-发布审计已确认这些历史 Head 产物不能作为全量上线版本；`0.4.3` 尚未发布。尤其 `0.3.1`～`0.4.2` 的 Docker 与原生附件 hash 不同，严格校验的原生安装器会拒绝它们。不得将 catalog 中 Docker 的 hash 改成原生附件的 SHA。修复后的新装入口应在 `0.4.3` 双产物完成验收并公开后发布，见 [0.4.3 发布准备](0.4.3.md)。
+Head `0.4.3` 已发布 Docker 镜像和原生附件。尤其 `0.3.1`～`0.4.2` 的 Docker 与原生附件 hash 不同，严格校验的原生安装器会拒绝它们。不得将 catalog 中 Docker 的 hash 改成原生附件的 SHA。
 
-- Head `0.4.2`：独立 GPL Node 部署路径的更新器一致性修复；镜像摘要见 [`head-stable.json`](head-stable.json)。
+- Head `0.4.3`：虚拟内网生命周期、Node 更新事务、镜像中转、迁移和事件确认加固；镜像摘要见 [`head-stable.json`](head-stable.json)。
 - Node `0.4.1`：独立 GPLv3 Node 版本注入修复；镜像摘要见 [`node-stable.json`](node-stable.json)。
 
 以下为历史版本和验收记录。
