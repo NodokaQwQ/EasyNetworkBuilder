@@ -3,6 +3,28 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.4.4",
+      "hash": "23ff546b4fff82dcafc446e00a70b2680df4020f",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "deprecated": false,
+      "line": "gpl",
+      "license": "GPL-3.0",
+      "installable": true,
+      "source_tag": "node-v0.4.4",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.4.2",
+        "0.4.2+86e8a989d57bd1c80b57498e7b51e28cc71086a7",
+        "0.4.3",
+        "0.4.3+068bf45dae8d88a7370c0374a56523fe76f8f44e"
+      ],
+      "min_head": "0.4.3",
+      "published_at": "2026-12-24T12:56:48Z",
+      "notes": "独立 GPLv3 Node 修补版本，稳定构建不再把提交 hash 注入上报版本号。\n\n该版本允许以下 Node 来源升级：\nfrom_versions: 0.4.2,0.4.2+86e8a989d57bd1c80b57498e7b51e28cc71086a7,0.4.3,0.4.3+068bf45dae8d88a7370c0374a56523fe76f8f44e\nmin_head: 0.4.3",
+      "image": "docker.io/nodokaqwq/enb-node@sha256:6274efac509ebaadab110504f4efa83a6f0789a3ecf4989db1855a97e0b3ba27"
+    },
+    {
       "version": "0.4.3",
       "hash": "068bf45dae8d88a7370c0374a56523fe76f8f44e",
       "platform": "linux/amd64",
