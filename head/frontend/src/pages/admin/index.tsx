@@ -2461,6 +2461,11 @@ function GenerateCommandButton({ node, settings, initiallyOpen = false, onClose 
     }
     if (installOptions.memoryIncludeCache) {
       args.push("--memory-include-cache");
+    } else {
+      // The Agent's default includes buffer/cache memory. Keep the unchecked
+      // UI state explicit so newly installed Agents use the advertised
+      // available-memory-compatible calculation.
+      args.push("--memory-exclude-bcf");
     }
     if (installOptions.getIpAddrFromNic) {
       args.push("--get-ip-addr-from-nic");

@@ -143,6 +143,13 @@ test("install commands always emit an explicit remote-control flag", () => {
   assert.equal(trueFlagCount, 1);
 });
 
+test("install commands make the memory cache choice explicit", () => {
+  assert.match(
+    source,
+    /if \(installOptions\.memoryIncludeCache\) \{[\s\S]*args\.push\("--memory-include-cache"\);[\s\S]*\} else \{[\s\S]*args\.push\("--memory-exclude-bcf"\);/,
+  );
+});
+
 test("install commands do not emit a separate MCP flag", () => {
   assert.doesNotMatch(source, /enableMCP/);
   assert.doesNotMatch(source, /enable_mcp/);
