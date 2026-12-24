@@ -456,7 +456,7 @@ func AdoptExistingNetworkHost(db *gorm.DB, n Network, h NetworkHost, existing Pr
 		if err := tx.Create(&hostProfile).Error; err != nil {
 			return errors.New("could not copy host SSH credentials")
 		}
-		result := tx.Model(&Profile{}).Where("peer_id = ? AND host_id = ''", existing.PeerID).
+		result := tx.Model(&Profile{}).Where("peer_id = ? AND (host_id = '' OR host_id IS NULL)", existing.PeerID).
 			Updates(map[string]any{"host_id": h.ID, "virtual_ipv4": h.IPv4, "updated_at": now})
 		if result.Error != nil || result.RowsAffected != 1 {
 			return errors.New("could not link the discovered SSH profile")

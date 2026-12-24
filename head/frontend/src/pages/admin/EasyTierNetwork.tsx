@@ -49,6 +49,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
   const [confirmation, setConfirmation] = useState<{ host: Host; check: Check } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [selection, setSelection] = useState<Host | "rpc" | null>(null);
+  const [adoptHostID, setAdoptHostID] = useState<string | null>(null);
   const [forgetHost, setForgetHost] = useState<Host | null>(null);
   const [password, setPassword] = useState("");
   const [otp, setOTP] = useState("");
@@ -149,7 +150,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
       <Typography variant="body2" color="text.secondary" className="enb-mono">可选监听：WS {h.ws_port || "关闭"} · WSS {h.wss_port || "关闭"} · QUIC {h.quic_port || "关闭"} · FakeTCP {h.faketcp_port || "关闭"}</Typography>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
         {h.state !== "configured" && <Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>更新 SSH 凭据（不修改实例）</Button>}
-        {h.state === "configured" ? <><Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>编辑 SSH / 实例配置</Button><Button size="small" variant="contained" color="inherit" disabled={blocked || !h.ssh.has_credentials} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>检查并部署 EasyTier</Button></> : <Button size="small" variant="outlined" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.verify", { host_id: h.id }); await refresh(); })}>重新验证（不重装）</Button>}
+        {h.state === "configured" ? <><Button size="small" variant="outlined" disabled={blocked} onClick={() => editHost(h)}>编辑 SSH / 实例配置</Button><Button size="small" variant="outlined" color="primary" disabled={blocked || !h.ssh.has_credentials} onClick={() => setAdoptHostID(h.id)}>接管已有实例</Button><Button size="small" variant="contained" color="inherit" disabled={blocked || !h.ssh.has_credentials} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>检查并部署 EasyTier</Button></> : <Button size="small" variant="outlined" disabled={blocked} onClick={() => void action(async () => { await mutate("admin:virtualnet.network.verify", { host_id: h.id }); await refresh(); })}>重新验证（不重装）</Button>}
         {h.state === "attempted" && <Button size="small" variant="contained" color="inherit" disabled={blocked} onClick={() => void action(async () => { const check = await mutate("admin:virtualnet.network.inspect", { host_id: h.id }); setConfirmation({ host: h, check }); setConfirmed(false); })}>安全重试（仅目标无安装时）</Button>}
         {(h.state === "joined" || h.state === "seed_ready") && <>
           <Button size="small" variant="outlined" disabled={blocked || network?.observer_host_id === h.id} onClick={() => setSelection(h)}>用此服务器发现设备</Button>
@@ -163,7 +164,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
     </Stack></Paper>)}
     {jobs.map(j => <Alert key={j.id} severity={j.status === "succeeded" ? "success" : j.status === "running" ? "info" : "warning"}>{hosts.find(h => `host:${h.id}` === j.peer_id)?.hostname || j.peer_id} · {taskStatusLabel(j.status)} · {taskStageLabel(j.stage)}{j.error && ` · ${j.error}`}<Box component="details" sx={{ mt: 0.5, fontSize: 12.5, "& summary": { cursor: "pointer", userSelect: "none", fontWeight: 500 } }}><summary>任务详情</summary><Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.25 }}>{j.id} · {j.status} / {j.stage}</Box></Box></Alert>)}
 
-    {network?.name && <EasyTierAdvanced network={network} hosts={hosts} onChanged={async () => { await refresh(); await onChanged(); }} />}
+     {network?.name && <EasyTierAdvanced network={network} hosts={hosts} adoptHostID={adoptHostID} onAdoptHandled={() => setAdoptHostID(null)} onChanged={async () => { await refresh(); await onChanged(); }} />}
 
     <Dialog open={!!networkForm} onClose={() => !busy && setNetworkForm(null)} maxWidth="sm" fullWidth>
       <DialogTitle>{detected ? "托管已发现网络 · 补全配置" : network?.name ? "单一网络配置" : "创建 / 导入 EasyTier 网络"}</DialogTitle>

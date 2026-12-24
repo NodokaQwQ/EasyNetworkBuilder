@@ -25,7 +25,7 @@ async function request(method: string, params: object) {
   return payload.result;
 }
 
-export default function EasyTierAdvanced({ network, hosts, onChanged }: { network: Network; hosts: Host[]; onChanged: () => Promise<void> }) {
+export default function EasyTierAdvanced({ network, hosts, onChanged, adoptHostID, onAdoptHandled }: { network: Network; hosts: Host[]; onChanged: () => Promise<void>; adoptHostID?: string | null; onAdoptHandled?: () => void }) {
   const { call } = useRPC2Call();
   const [topology, setTopology] = useState<MeshTopology>();
   const [plan, setPlan] = useState<Plan>();
@@ -51,6 +51,14 @@ export default function EasyTierAdvanced({ network, hosts, onChanged }: { networ
     void refresh();
     return () => { if (grant.current) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: grant.current }), keepalive: true }); };
   }, [refresh]);
+  useEffect(() => {
+    if (!adoptHostID) return;
+    const host = hosts.find(item => item.id === adoptHostID);
+    if (!host || host.state !== "configured") return;
+    setDraft({ kind: "adopt", host, config: "", digest: "", container_id: "", config_path: "", install_docker: false, open_firewall: false, name: network.name, secret: "", all_members_managed: false });
+    setToken(""); setPreview(""); setConfirmed(false); setError(""); setMessage("");
+    onAdoptHandled?.();
+  }, [adoptHostID, hosts, network.name, onAdoptHandled]);
   async function action(fn: () => Promise<void>) { setBusy(true); setError(""); setMessage(""); try { await fn(); } catch (e) { setError(String(e)); } finally { setBusy(false); } }
   async function authorize(passkey = false) {
     const credentials = passkey ? await confirmAdminPasskey() : { password, otp };
