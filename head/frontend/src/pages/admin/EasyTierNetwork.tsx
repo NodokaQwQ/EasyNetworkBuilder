@@ -6,6 +6,7 @@ import { createRandomId } from "@/utils/randomId";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import EasyTierAdvanced from "./EasyTierAdvanced";
 import RemoveVirtualNetworkHost from "./RemoveVirtualNetworkHost";
+import RemoveVirtualDevice from "./RemoveVirtualDevice";
 import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 
 const HubIcon = materialSymbol("Hub");
@@ -156,6 +157,7 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
         </>}
         <Button size="small" variant="text" color="warning" disabled={blocked || !h.ssh.has_credentials || network?.observer_host_id === h.id || network?.needs_recovery} onClick={() => { setError(""); setForgetHost(h); }}>忘记 SSH 凭据</Button>
         {(h.state === "joined" || h.state === "seed_ready") && <RemoveVirtualNetworkHost host={h} disabled={blocked || network?.observer_host_id === h.id || !!network?.needs_recovery} onRemoved={() => action(async () => { await refresh(); await onChanged(); })} />}
+        <RemoveVirtualDevice device={{ peer_id: `host:${h.id}`, updated_at: h.updated_at, address: h.ssh.address }} disabled={blocked || network?.observer_host_id === h.id || !!network?.needs_recovery} onRemoved={() => action(async () => { await refresh(); await onChanged(); })} />
         {network?.observer_host_id === h.id && <Typography variant="caption" color="text.secondary">删除前请先切换发现来源。</Typography>}
       </Stack>
     </Stack></Paper>)}

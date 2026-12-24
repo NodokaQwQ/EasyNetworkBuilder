@@ -1,10 +1,17 @@
 export type PingSeries = {
   entity_id: string;
   metric_key: "ping.latency_ms" | "ping.loss";
-  tags?: { task_id?: string };
+  tags?: { task_id?: string | number };
   interval_seconds: number;
   points: { time: string; value: number | null; count?: number }[];
 };
+
+function lossForBucket(lossSeries: PingSeries | undefined, time: number, samples: number) {
+  if (!lossSeries || samples <= 0) return samples;
+  const point = lossSeries.points.find((item) => Date.parse(item.time) === time);
+  if (!point || point.value == null || !Number.isFinite(point.value) || point.value < 0) return samples;
+  return Math.max(0, Math.round(samples * (1 - Math.min(1, point.value))));
+}
 
 export type PingWindow = {
   start: string;
@@ -33,22 +40,31 @@ export function pingTrend(window: PingWindow, metric: PingSeries["metric_key"], 
   let sum = 0;
   let count = 0;
   let interval = 0;
+  const lossByKey = new Map<string, PingSeries>();
+  for (const series of window.series) {
+    if (series.metric_key === "ping.loss" && (!server || series.entity_id === server) && (!task || String(series.tags?.task_id) === String(task))) {
+      lossByKey.set(`${series.entity_id}:${series.tags?.task_id ?? ""}`, series);
+    }
+  }
   for (const series of window.series) {
     if (series.metric_key !== metric || (server && series.entity_id !== server) ||
-        (task && series.tags?.task_id !== task)) continue;
+        (task && String(series.tags?.task_id) !== String(task))) continue;
     interval = series.interval_seconds * 1000;
     for (const point of series.points) {
       const samples = point.count ?? 1;
-      if (point.value == null || point.value < 0 || samples <= 0) continue;
+      if (point.value == null || !Number.isFinite(point.value) || point.value < 0 || !Number.isFinite(samples) || samples <= 0) continue;
+      const validSamples = metric === "ping.latency_ms"
+        ? lossForBucket(lossByKey.get(`${series.entity_id}:${series.tags?.task_id ?? ""}`), Date.parse(point.time), samples)
+        : samples;
       const value = metric === "ping.loss" ? Math.min(1, point.value) * 100 : point.value;
       // The first bucket can start before the requested window.
       const time = Math.max(start, Date.parse(point.time));
       const bucket = buckets.get(time) ?? { sum: 0, count: 0 };
-      bucket.sum += value * samples;
-      bucket.count += samples;
+      bucket.sum += value * validSamples;
+      bucket.count += validSamples;
       buckets.set(time, bucket);
-      sum += value * samples;
-      count += samples;
+      sum += value * validSamples;
+      count += validSamples;
     }
   }
 
@@ -58,7 +74,7 @@ export function pingTrend(window: PingWindow, metric: PingSeries["metric_key"], 
     if (previous && interval > 0 && time - previous.time > interval) {
       points.push({ time: previous.time + interval, value: null });
     }
-    points.push({ time, value: bucket.sum / bucket.count });
+    points.push({ time, value: bucket.count ? bucket.sum / bucket.count : null });
   }
   return { start, end, points, average: count ? sum / count : null };
 }

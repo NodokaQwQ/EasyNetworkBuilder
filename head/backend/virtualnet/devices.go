@@ -3,6 +3,7 @@ package virtualnet
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -51,13 +52,26 @@ func StaleDevices(ctx context.Context, db *gorm.DB, p Profile) ([]StaleDevice, e
 // The deployment mutex is held by the caller. Service scans and writes use
 // separate per-host locks, which must span the commit as well.
 func lockDevices(ids ...string) (func(), error) {
+	unique := make(map[string]struct{}, len(ids))
+	ordered := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, ok := unique[id]; ok {
+			continue
+		}
+		unique[id] = struct{}{}
+		ordered = append(ordered, id)
+	}
+	sort.Strings(ordered)
 	var releases []func()
 	unlock := func() {
 		for _, release := range releases {
 			release()
 		}
 	}
-	for _, id := range ids {
+	for _, id := range ordered {
 		release, err := LockServiceHost(id)
 		if err != nil {
 			unlock()
@@ -89,54 +103,99 @@ func RemoveDevice(db *gorm.DB, id string, updated time.Time) ([]string, error) {
 	if id == "" || updated.IsZero() {
 		return nil, errors.New("device and revision required")
 	}
-	ids := []string{id}
 	var parent string
 	var host NetworkHost
+	lockIDs := []string{id}
 	if hostID, managed := strings.CutPrefix(id, "host:"); managed {
 		if hostID == "" || db.First(&host, "id = ?", hostID).Error != nil || !host.UpdatedAt.Equal(updated) {
 			return nil, errors.New("host changed or missing; refresh before deleting")
 		}
 		var linked []string
-		if db.Model(&Profile{}).Where("host_id = ? AND peer_id <> ?", hostID, id).Pluck("peer_id", &linked).Error != nil {
+		if db.Model(&Profile{}).Where("host_id = ? OR peer_id = ?", hostID, id).Pluck("peer_id", &linked).Error != nil {
 			return nil, errors.New("could not read linked devices")
 		}
-		ids = append(ids, linked...)
+		lockIDs = append(lockIDs, linked...)
 	} else {
 		var p Profile
 		if db.First(&p, "peer_id = ?", id).Error != nil || !p.UpdatedAt.Equal(updated) {
 			return nil, errors.New("device changed or missing; refresh before deleting")
 		}
 		parent = p.HostID
+		if parent != "" {
+			lockIDs = append(lockIDs, "host:"+parent)
+		}
 	}
-	locks := ids
-	if parent != "" {
-		locks = append(locks, "host:"+parent)
-	}
-	unlock, err := lockDevices(locks...)
+	unlock, err := lockDevices(lockIDs...)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
+	var removed []string
 	err = db.Transaction(func(tx *gorm.DB) error {
 		if host.ID != "" {
-			if err := checkHostRemoval(tx, host.ID); err != nil {
+			var current NetworkHost
+			if err := tx.First(&current, "id = ?", host.ID).Error; err != nil || !current.UpdatedAt.Equal(updated) {
+				return errors.New("host changed or missing; refresh before deleting")
+			}
+			if err := checkHostRemoval(tx, current.ID); err != nil {
 				return err
 			}
-			if err := tx.Delete(&host).Error; err != nil {
+			if err := tx.Model(&Profile{}).Where("host_id = ? OR peer_id = ?", current.ID, current.ProfileID()).Pluck("peer_id", &removed).Error; err != nil {
+				return errors.New("could not read linked devices")
+			}
+			if len(removed) == 0 {
+				removed = []string{current.ProfileID()}
+			}
+			if err := tx.Where("profile_id IN ?", removed).Delete(&ServicePolicy{}).Error; err != nil {
 				return err
 			}
+			if err := tx.Where("profile_id IN ?", removed).Delete(&ServiceTarget{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("profile_id IN ?", removed).Delete(&ServiceTask{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("profile_id IN ?", removed).Delete(&NginxSync{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("peer_id IN ?", removed).Delete(&Policy{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("peer_id IN ?", removed).Delete(&Profile{}).Error; err != nil {
+				return err
+			}
+			result := tx.Where("id = ? AND updated_at = ?", current.ID, updated).Delete(&NetworkHost{})
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return errors.New("host changed or missing; refresh before deleting")
+			}
+			return nil
 		}
+		var current Profile
+		if err := tx.First(&current, "peer_id = ?", id).Error; err != nil || !current.UpdatedAt.Equal(updated) {
+			return errors.New("device changed or missing; refresh before deleting")
+		}
+		removed = []string{id}
 		for _, model := range []any{&ServiceTarget{}, &ServiceTask{}, &ServicePolicy{}, &NginxSync{}} {
-			if err := tx.Where("profile_id IN ?", ids).Delete(model).Error; err != nil {
+			if err := tx.Where("profile_id IN ?", removed).Delete(model).Error; err != nil {
 				return err
 			}
 		}
-		if err := tx.Where("peer_id IN ?", ids).Delete(&Policy{}).Error; err != nil {
+		if err := tx.Where("peer_id IN ?", removed).Delete(&Policy{}).Error; err != nil {
 			return err
 		}
-		return tx.Where("peer_id IN ?", ids).Delete(&Profile{}).Error
+		result := tx.Where("peer_id = ? AND updated_at = ?", id, updated).Delete(&Profile{})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return errors.New("device changed or missing; refresh before deleting")
+		}
+		return nil
 	})
-	return ids, err
+	return removed, err
 }
 
 // A route ID can change on EasyTier restart. Never infer identity from an IP

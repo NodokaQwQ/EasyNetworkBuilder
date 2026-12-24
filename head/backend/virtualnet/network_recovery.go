@@ -111,6 +111,12 @@ func CommitIdentityJournal(db *gorm.DB, n Network, hosts []NetworkHost) error {
 // EasyTier may generate a new peer ID on restart. Move the explicit host link,
 // not its Node UUID or encrypted SSH credentials, and revoke old host grants.
 func ReconcileHostPeer(db *gorm.DB, h NetworkHost) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		return reconcileHostPeer(tx, h)
+	})
+}
+
+func reconcileHostPeer(db *gorm.DB, h NetworkHost) error {
 	var links []Profile
 	if db.Where("host_id = ?", h.ID).Find(&links).Error != nil {
 		return errors.New("could not read linked Node profiles")
@@ -126,7 +132,8 @@ func ReconcileHostPeer(db *gorm.DB, h NetworkHost) error {
 		if err := movePeerPolicy(db, p.PeerID, h.PeerID); err != nil {
 			return err
 		}
-		if db.Model(&Profile{}).Where("peer_id = ? AND host_id = ?", p.PeerID, h.ID).Updates(map[string]any{"peer_id": h.PeerID, "virtual_ipv4": h.IPv4}).Error != nil {
+		result := db.Model(&Profile{}).Where("peer_id = ? AND host_id = ?", p.PeerID, h.ID).Updates(map[string]any{"peer_id": h.PeerID, "virtual_ipv4": h.IPv4})
+		if result.Error != nil || result.RowsAffected != 1 {
 			return errors.New("could not reconcile restarted peer ID")
 		}
 	}
@@ -146,7 +153,14 @@ func RecoverHostConfig(ctx context.Context, tx ConfigTransaction) error {
 	}
 	defer c.Close()
 	return run(ctx, c, p, "set -eu\n"+transactionDirectory(tx.ID)+`
+exec 9< "$enb_home/enb"
+flock -x 9
 test -d "$enb_tx" || exit 0
 test -f "$enb_tx/rollback.sh" || exit 0
+test ! -e "$enb_tx/rolled-back" || exit 0
+if [ -e "$enb_home/enb/.et-edit-active" ]; then
+  test "$(cat "$enb_home/enb/.et-edit-active")" = "$enb_tx"
+fi
+printf '%s\n' "$enb_tx" > "$enb_home/enb/.et-edit-active"
 rm -f -- "$enb_tx/committed"; sh "$enb_tx/rollback.sh" "$enb_tx"`, "")
 }

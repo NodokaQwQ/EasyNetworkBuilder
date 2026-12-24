@@ -35,6 +35,7 @@ func virtualnetNetworkHostRemove(ctx context.Context, req *rpc.JsonRpcRequest) (
 		return nil, e
 	}
 	var in struct {
+		virtualnetHostAuth
 		HostID    string    `json:"host_id"`
 		UpdatedAt time.Time `json:"updated_at"`
 		Confirmed bool      `json:"confirmed"`
@@ -69,6 +70,10 @@ func virtualnetNetworkHostRemove(ctx context.Context, req *rpc.JsonRpcRequest) (
 	if h.State != "joined" && h.State != "seed_ready" || h.PeerID == "" {
 		return nil, virtualnetError(errors.New("only a verified EasyTier member can be removed from the virtual network"))
 	}
+	grantResult, err := authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+	if err != nil {
+		return nil, virtualnetError(err)
+	}
 	if err := virtualnet.ReconcileHostPeer(db, h); err != nil {
 		return nil, virtualnetError(err)
 	}
@@ -79,14 +84,14 @@ func virtualnetNetworkHostRemove(ctx context.Context, req *rpc.JsonRpcRequest) (
 	if db.First(&hostProfile, "peer_id = ?", h.ProfileID()).Error != nil || !hostProfile.CredentialsPresent() {
 		return nil, virtualnetError(errors.New("managed server SSH credentials are unavailable; removal cannot be completed"))
 	}
-	targetProfile := hostProfile
+	nodeProfile := hostProfile
 	var linkedProfile virtualnet.Profile
 	if db.First(&linkedProfile, "peer_id = ?", h.PeerID).Error == nil && linkedProfile.HostID == h.ID {
 		if linkedProfile.NodeUUID != "" && !linkedProfile.CredentialsPresent() {
 			return nil, virtualnetError(errors.New("managed Node SSH credentials are unavailable; removal cannot be completed"))
 		}
 		if linkedProfile.NodeUUID != "" {
-			targetProfile = linkedProfile
+			nodeProfile = linkedProfile
 		}
 	}
 	var hosts []virtualnet.NetworkHost
@@ -101,70 +106,41 @@ func virtualnetNetworkHostRemove(ctx context.Context, req *rpc.JsonRpcRequest) (
 		}
 		remaining = append(remaining, networkRemovalHost{host: other, profile: profile})
 	}
-	job := virtualnet.Job{ID: uuid.NewString(), PeerID: h.ProfileID(), NodeUUID: targetProfile.NodeUUID, Status: "running", Stage: "easytier_remove_node"}
+	job := virtualnet.Job{ID: uuid.NewString(), PeerID: h.ProfileID(), NodeUUID: nodeProfile.NodeUUID, Status: "running", Stage: "easytier_remove_node"}
 	if db.Create(&job).Error != nil {
 		return nil, virtualnetError(errors.New("could not create EasyTier removal job"))
 	}
 	virtualnetAudit(ctx, "remove EasyTier member, Node and managed server", h.ID)
 	accepted = true
-	go runNetworkHostRemoval(context.Background(), db, n, h, targetProfile, remaining, job)
-	return job, nil
+	go runNetworkHostRemoval(context.Background(), db, n, h, hostProfile, nodeProfile, remaining, job)
+	grantResult["job"] = job
+	return grantResult, nil
 }
 
-func runNetworkHostRemoval(ctx context.Context, db *gorm.DB, n virtualnet.Network, target virtualnet.NetworkHost, targetProfile virtualnet.Profile, remaining []networkRemovalHost, job virtualnet.Job) {
+func runNetworkHostRemoval(ctx context.Context, db *gorm.DB, n virtualnet.Network, target virtualnet.NetworkHost, hostProfile, nodeProfile virtualnet.Profile, remaining []networkRemovalHost, job virtualnet.Job) {
 	defer virtualnetDeployment.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
 	update := func(status, stage, message string) bool {
-		return virtualnet.UpdateJob(db, job.ID, targetProfile.NodeUUID, status, stage, message) == nil
+		return virtualnet.UpdateJob(db, job.ID, nodeProfile.NodeUUID, status, stage, message) == nil
 	}
 	fail := func(stage string, err error) {
 		update("failed", stage, err.Error())
 	}
 
-	if targetProfile.NodeUUID != "" {
+	if nodeProfile.NodeUUID != "" {
 		if !update("running", "easytier_stop_node", "") {
 			return
 		}
-		if !targetProfile.Paused {
-			if err := virtualnet.Lifecycle(ctx, targetProfile, false); err != nil {
+		if !nodeProfile.Paused {
+			if err := virtualnet.Lifecycle(ctx, nodeProfile, false); err != nil {
 				fail("easytier_stop_node", errors.New("could not stop the managed Node; the server was kept"))
 				return
 			}
 		}
-		if err := deleteNetworkNode(targetProfile.NodeUUID); err != nil {
-			fail("easytier_delete_node", err)
-			return
-		}
-	}
-	if !update("running", "easytier_delete_host", "") {
-		return
-	}
-	if _, err := virtualnet.RemoveDevice(db, target.ProfileID(), target.UpdatedAt); err != nil {
-		fail("easytier_delete_host", err)
-		return
-	}
-	hostctl.ClosePeer(target.ProfileID())
-	hostctl.ClosePeer(target.PeerID)
-	var hosts int64
-	if err := db.Model(&virtualnet.NetworkHost{}).Where("id = ?", target.ID).Count(&hosts).Error; err != nil || hosts != 0 {
-		fail("easytier_delete_host", errors.New("Head server removal could not be verified"))
-		return
-	}
-	var profiles int64
-	if err := db.Model(&virtualnet.Profile{}).Where("peer_id = ? OR host_id = ?", target.ProfileID(), target.ID).Count(&profiles).Error; err != nil || profiles != 0 {
-		fail("easytier_delete_host", errors.New("Head server profile removal could not be verified"))
-		return
 	}
 
 	issues := []string{}
-	if peers, changed := virtualnet.RemoveNetworkPeerEntries(n.Peers, target); changed {
-		n.Peers = peers
-		n.Revision++
-		if err := db.Save(&n).Error; err != nil {
-			issues = append(issues, "Head network entry points could not be updated")
-		}
-	}
 	if !update("running", "easytier_clean_peers", "") {
 		return
 	}
@@ -174,7 +150,7 @@ func runNetworkHostRemoval(ctx context.Context, db *gorm.DB, n virtualnet.Networ
 			issues = append(issues, other.host.Hostname+": could not read configuration")
 			continue
 		}
-		candidate, changed, err := virtualnet.RemovePeerFromTOML(text, target)
+		candidate, changed, err := virtualnet.RemovePeerFromTOML(text, target, hostProfile.Address)
 		if err != nil {
 			issues = append(issues, other.host.Hostname+": configuration could not be inspected")
 			continue
@@ -191,16 +167,56 @@ func runNetworkHostRemoval(ctx context.Context, db *gorm.DB, n virtualnet.Networ
 			issues = append(issues, other.host.Hostname+": configuration commit failed")
 		}
 	}
+	// Do not stop or delete the target while another member may still point at
+	// it. A failed remote edit leaves the target and all credentials available
+	// for a later retry; successful edits are idempotent on the next attempt.
+	if len(issues) > 0 {
+		update("failed", "easytier_clean_peers", fmt.Sprintf("peer configuration cleanup needs retry: %s", strings.Join(issues, "; ")))
+		return
+	}
+	if peers, changed := virtualnet.RemoveNetworkPeerEntries(n.Peers, target, hostProfile.Address); changed {
+		result := db.Model(&virtualnet.Network{}).Where("id = ? AND revision = ?", n.ID, n.Revision).
+			Select("Peers", "Revision").Updates(&virtualnet.Network{Peers: peers, Revision: n.Revision + 1})
+		if result.Error != nil || result.RowsAffected != 1 {
+			fail("easytier_remove_network_peer", errors.New("Head network changed; reload and retry member removal"))
+			return
+		}
+	}
 
 	if !update("running", "easytier_stop_target", "") {
 		return
 	}
-	if err := virtualnet.StopNetworkHost(ctx, targetProfile, target); err != nil {
+	if err := virtualnet.StopNetworkHost(ctx, hostProfile, target); err != nil {
 		fail("easytier_stop_target", err)
 		return
 	}
-	if len(issues) > 0 {
-		update("failed", "easytier_removed", fmt.Sprintf("member removed, but some peer configurations need manual review: %s", strings.Join(issues, "; ")))
+	if nodeProfile.NodeUUID != "" {
+		if err := deleteNetworkNode(nodeProfile.NodeUUID); err != nil {
+			// The remote services are already stopped, so retain the Head host and
+			// encrypted profiles. A retry can finish local Node cleanup safely.
+			fail("easytier_delete_node", err)
+			return
+		}
+	}
+	if !update("running", "easytier_delete_host", "") {
+		return
+	}
+	ids, err := virtualnet.RemoveDevice(db, target.ProfileID(), target.UpdatedAt)
+	if err != nil {
+		fail("easytier_delete_host", err)
+		return
+	}
+	for _, id := range ids {
+		hostctl.ClosePeer(id)
+	}
+	var hosts int64
+	if err := db.Model(&virtualnet.NetworkHost{}).Where("id = ?", target.ID).Count(&hosts).Error; err != nil || hosts != 0 {
+		fail("easytier_delete_host", errors.New("Head server removal could not be verified"))
+		return
+	}
+	var profiles int64
+	if err := db.Model(&virtualnet.Profile{}).Where("peer_id = ? OR host_id = ?", target.ProfileID(), target.ID).Count(&profiles).Error; err != nil || profiles != 0 {
+		fail("easytier_delete_host", errors.New("Head server profile removal could not be verified"))
 		return
 	}
 	update("succeeded", "easytier_removed", "")
@@ -218,7 +234,7 @@ func deleteNetworkNode(nodeUUID string) error {
 		return errors.New("could not inspect the Node panel record")
 	}
 	if err := clients.DeleteClient(nodeUUID); err != nil {
-		if _, lookupErr := clients.GetClientByUUID(nodeUUID); lookupErr == nil {
+		if _, lookupErr := clients.GetClientByUUID(nodeUUID); !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
 			return errors.New("could not delete the Node panel record")
 		}
 	}

@@ -53,7 +53,7 @@ type PolicyInput struct {
 	Projects []Project `json:"projects"`
 }
 
-var imageDigest = regexp.MustCompile(`^nodokaqwq/(enb|enb-node)@sha256:[0-9a-f]{64}$`)
+var imageDigest = regexp.MustCompile(`^(docker\.io/)?nodokaqwq/(enb|enb-node)@sha256:[0-9a-f]{64}$`)
 var projectName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 
 func (p PolicyInput) Validate() error {

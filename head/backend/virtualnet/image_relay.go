@@ -58,10 +58,20 @@ func RelayCandidates(peers []Peer, profiles []Profile, policies []Policy, target
 	return result
 }
 
-func imageReadyScript(image string) string {
+func imageReadyScript(image string, localConfigID string) string {
 	return "set -eu\ncommand -v timeout >/dev/null\n" +
-		"if ! docker image inspect " + quote(image) + " >/dev/null 2>&1; then timeout -s TERM -k 2 20 docker pull --platform linux/amd64 " + quote(image) + " >/dev/null 2>&1; fi\n" +
-		"test \"$(docker image inspect -f '{{.Os}}/{{.Architecture}}' " + quote(image) + ")\" = linux/amd64\n"
+		"enb_image=" + quote(image) + "\n" +
+		"if ! docker image inspect \"$enb_image\" >/dev/null 2>&1; then\n" +
+		"if [ -n " + quote(localConfigID) + " ] && docker image inspect " + quote(localConfigID) + " >/dev/null 2>&1; then enb_image=" + quote(localConfigID) + ";\n" +
+		"else timeout -s TERM -k 2 20 docker pull --platform linux/amd64 \"$enb_image\" >/dev/null 2>&1; fi\n" +
+		"fi\n" +
+		`case "$enb_image" in
+  sha256:*) test "$(docker image inspect -f '{{.Id}}' "$enb_image")" = "$enb_image" ;;
+  *) enb_expected_digest=${enb_image##*@}
+     docker image inspect -f '{{join .RepoDigests "\n"}}' "$enb_image" | awk -F@ -v expected="$enb_expected_digest" '$2 == expected { found=1 } END { exit !found }' ;;
+esac
+` +
+		"test \"$(docker image inspect -f '{{.Os}}/{{.Architecture}}' \"$enb_image\")\" = linux/amd64\n"
 }
 
 // EnsureDeploymentImage never stops or recreates a service. A failed fetch
@@ -70,34 +80,51 @@ func EnsureDeploymentImage(ctx context.Context, target Profile, donors []Profile
 	if err := release.Validate("node"); err != nil {
 		return "", err
 	}
-	prepare := func(p Profile) error {
+	prepare := func(p Profile, localConfigID string) (string, error) {
 		attempt, cancel := context.WithTimeout(ctx, 35*time.Second)
 		defer cancel()
 		c, _, err := connect(attempt, p, false)
 		if err != nil {
-			return err
+			return "", err
 		}
 		defer c.Close()
-		return run(attempt, c, p, imageReadyScript(release.Image), "")
-	}
-	if prepare(target) == nil {
+		if err := run(attempt, c, p, imageReadyScript(release.Image, localConfigID), ""); err != nil {
+			return "", err
+		}
+		if localConfigID != "" {
+			var info boundedBuffer
+			info.limit = 128
+			if err := runOutput(attempt, c, p, "docker image inspect -f '{{.Id}}' "+quote(release.Image), "", &info); err != nil {
+				return localConfigID, nil
+			}
+		}
 		return release.Image, nil
+	}
+	if image, err := prepare(target, ""); err == nil {
+		return image, nil
+	}
+	expected, err := publishedConfigID(ctx, release.Image)
+	if err != nil {
+		return "", errors.New("Node image unavailable: published image identity could not be verified")
+	}
+	if image, err := prepare(target, expected); err == nil {
+		return image, nil
 	}
 	for _, donor := range donors {
 		if ctx.Err() != nil {
 			break
 		}
-		if prepare(donor) != nil {
+		if _, err := prepare(donor, expected); err != nil {
 			continue
 		}
-		if image, err := transferDeploymentImage(ctx, donor, target, release); err == nil {
+		if image, err := transferDeploymentImage(ctx, donor, target, release, expected); err == nil {
 			return image, nil
 		}
 	}
 	return "", errors.New("Node image unavailable: direct pull and all authorized relay peers failed; previous deployment unchanged")
 }
 
-func transferDeploymentImage(ctx context.Context, donor, target Profile, release NodeRelease) (string, error) {
+func transferDeploymentImage(ctx context.Context, donor, target Profile, release NodeRelease, expected string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	source, _, err := connect(ctx, donor, false)
@@ -115,21 +142,21 @@ func transferDeploymentImage(ctx context.Context, donor, target Profile, release
 	// by the pinned source and the canonical repository digest after import.
 	var info boundedBuffer
 	info.limit = 256
-	if err = runOutput(ctx, source, donor, "set -eu\ndocker image inspect -f '{{.Id}}' "+quote(release.Image), "", &info); err != nil {
+	if err = runOutput(ctx, source, donor, "set -eu\nenb_image="+quote(release.Image)+"\nif ! docker image inspect \"$enb_image\" >/dev/null 2>&1; then enb_image="+quote(expected)+"; fi\ndocker image inspect -f '{{.Id}}' \"$enb_image\"", "", &info); err != nil {
 		return "", err
 	}
 	id := strings.TrimSpace(info.String())
 	if !configIDPattern.MatchString(id) {
 		return "", errors.New("invalid source image identity")
 	}
-	expected, err := publishedConfigID(ctx, release.Image)
+	expected, err = publishedConfigID(ctx, release.Image)
 	if err != nil || expected != id {
 		return "", errors.New("source image does not match published manifest config")
 	}
 	reader, writer := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		err := runStream(ctx, source, donor, "set -eu\ndocker image save "+quote(release.Image), strings.NewReader(""), writer)
+		err := runStream(ctx, source, donor, "set -eu\nenb_image="+quote(release.Image)+"\nif ! docker image inspect \"$enb_image\" >/dev/null 2>&1; then enb_image="+quote(expected)+"; fi\ndocker image save \"$enb_image\"", strings.NewReader(""), writer)
 		writer.CloseWithError(err)
 		done <- err
 	}()

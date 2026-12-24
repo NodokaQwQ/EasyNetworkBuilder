@@ -136,6 +136,12 @@ func (s *Store) AddUsageLedgerForBatch(nodeUUID, userID, batchID, opID string, b
 }
 
 func (s *Store) compactLegacyUsageDedup() error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		return New(tx).compactLegacyUsageDedupTx()
+	})
+}
+
+func (s *Store) compactLegacyUsageDedupTx() error {
 	var userIDs []string
 	if err := s.db.Model(&models.QuotaLedger{}).
 		Where("reason = ? AND usage_node IS NULL", ledgerReasonUsageDedup).
@@ -176,7 +182,12 @@ func (s *Store) compactLegacyUsageDedup() error {
 			return err
 		}
 	}
-	return s.db.Where("reason = ? AND usage_node IS NULL", ledgerReasonUsageDedup).Delete(&models.QuotaLedger{}).Error
+	for _, ids := range chunkStrings(userIDs, sqliteChunkSize) {
+		if err := s.db.Where("user_id IN ? AND reason = ? AND usage_node IS NULL", ids, ledgerReasonUsageDedup).Delete(&models.QuotaLedger{}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) ackedUsageOps(nodeUUID string, userIDs []string) ([]string, error) {

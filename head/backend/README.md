@@ -1,6 +1,6 @@
 # ENB Head 后端
 
-Head 提供管理 API、数据库、监控任务、代理配置、订阅，以及经授权的 SSH 运维连接。管理前端位于 [`../frontend/`](../frontend/)，Node 位于 [`../../node/`](../../node/)。
+Head 提供管理 API、数据库、监控任务、代理配置、订阅，以及经授权的 SSH 运维连接。管理前端位于 [`../frontend/`](../frontend/)，Node 位于独立的 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 仓库。
 
 安装与使用见[项目 README](../../README.md)和[使用指南](../../docs/guide.md)，版本与兼容升级路径见[发布目录](../../releases/README.md)。
 

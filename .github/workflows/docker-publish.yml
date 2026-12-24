@@ -1,18 +1,19 @@
-# ENB Docker 镜像自动发布（GHCR）
+# ENB Head Docker 镜像自动发布（Docker Hub canonical + GHCR mirror）
 #
 # 触发：推送 Head 版本标签 head-vX.Y.Z。
 # 构建：复用官方发布 Dockerfile（与 scripts/release.py 相同入口）——
 #   Head: deploy/easytier/Dockerfile（内嵌 head/frontend 管理前端与 enb-theme，需 EASYTIER_IMAGE）
 #   Node images are built and published by the standalone EasyNetworkBuilder-Node repository.
-# 推送：ghcr.io/<owner>/enb，标签保留 Git 标签原样（head-v0.2.21）并附加
-#   head-0.2.21 形式；遵循仓库约定不移动 latest。平台仅 linux/amd64。
+# 推送：docker.io/nodokaqwq/enb 是 stable catalog 和 Compose 使用的 canonical registry；
+#   GHCR mirror 在包权限可用时尽力同步，但不阻断 canonical release。
+#   标签，遵循仓库约定不移动 latest。平台仅 linux/amd64。
 #
-# 权限：使用内置 GITHUB_TOKEN（packages: write），无需配置任何 secrets。
-# 注意：GHCR 首次推送创建的包默认私有，如需公开请在
-#   https://github.com/users/<owner>/packages/container/enb/settings 中调整可见性。
+# 权限：GHCR 使用内置 GITHUB_TOKEN；Docker Hub 需要仓库 secrets
+#   DOCKERHUB_USERNAME / DOCKERHUB_TOKEN，Token 必须能推送 nodokaqwq/enb。
+# GHCR 包权限或可见性问题不得阻断 Docker Hub 正式发布。
 #
 # 发布后固定 digest 使用示例（配合根目录 docker-compose.yaml）：
-#   export ENB_HEAD_IMAGE="ghcr.io/<owner>/enb@$(docker buildx imagetools inspect ghcr.io/<owner>/enb:head-v0.2.21 --format '{{.Manifest.Digest}}')"
+#   export ENB_HEAD_IMAGE="docker.io/nodokaqwq/enb@$(docker buildx imagetools inspect docker.io/nodokaqwq/enb:head-v0.2.21 --format '{{.Manifest.Digest}}')"
 #   docker compose up -d
 
 name: Publish ENB Docker images
@@ -20,20 +21,24 @@ name: Publish ENB Docker images
 on:
   push:
     tags:
-      - 'head-v*'
+      - "head-v*"
 
 permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: enb-head-image-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
-  REGISTRY: ghcr.io
+  DOCKERHUB_IMAGE: docker.io/nodokaqwq/enb
   # 与 scripts/release.py 的 EASYTIER 固定 digest 保持一致；升级时两处同步。
   EASYTIER_IMAGE: easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20
 
 jobs:
   head:
-    if: startsWith(github.ref, 'refs/tags/head-v')
+    if: github.repository == 'NodokaQwQ/EasyNetworkBuilder' && startsWith(github.ref, 'refs/tags/head-v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,28 +49,73 @@ jobs:
           TAG: ${{ github.ref_name }}
           OWNER: ${{ github.repository_owner }}
         run: |
+          python3 scripts/release.py validate
           version="${TAG#head-v}"
           if ! printf '%s' "$version" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
             echo "::error::Invalid Head version in tag '$TAG'; expected head-vMAJOR.MINOR.PATCH"
             exit 1
           fi
-          image="$REGISTRY/$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')/enb"
+          catalog_version="$(jq -er .head releases/versions.json)"
+          if [ "$version" != "$catalog_version" ]; then
+            echo "::error::Head tag $version must match the next-release cursor $catalog_version"
+            exit 1
+          fi
+          if jq -e --arg version "$version" '.releases[] | select(.version == $version)' releases/head-stable.json >/dev/null; then
+            echo "::error::Head version $version already exists in the stable catalog"
+            exit 1
+          fi
           {
             echo "version=$version"
             echo "tags<<EOF"
-            echo "$image:head-v$version"
-            echo "$image:head-$version"
+            echo "$DOCKERHUB_IMAGE:head-v$version"
+            echo "$DOCKERHUB_IMAGE:head-$version"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GHCR
+      - name: Require Docker Hub credentials
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$DOCKERHUB_USERNAME" || { echo "::error::DOCKERHUB_USERNAME repository secret is required"; exit 1; }
+          test -n "$DOCKERHUB_TOKEN" || { echo "::error::DOCKERHUB_TOKEN repository secret is required"; exit 1; }
+
+      - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Log in to GHCR (optional mirror)
+        continue-on-error: true
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse to overwrite version tags
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            if output=$(docker buildx imagetools inspect "$image" 2>&1); then
+              echo "::error::Refusing to overwrite existing image tag $image"
+              exit 1
+            fi
+            if ! grep -Eiq 'manifest unknown|not found|name unknown|404' <<<"$output"; then
+              echo "::error::Could not prove that image tag $image is absent"
+              echo "$output" >&2
+              exit 1
+            fi
+          done <<<"$TAGS"
 
       - name: Build and push Head image
         id: build
@@ -76,6 +126,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          provenance: false
+          sbom: false
           build-args: |
             ENB_VERSION=${{ steps.meta.outputs.version }}
             ENB_REVISION=${{ github.sha }}
@@ -86,12 +138,16 @@ jobs:
       - name: Smoke test and export the Head image
         env:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.meta.outputs.version }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          image="$REGISTRY/${OWNER,,}/enb@$IMAGE_DIGEST"
+          set -euo pipefail
+          image="$DOCKERHUB_IMAGE@$IMAGE_DIGEST"
           docker pull --platform linux/amd64 "$image"
-          python3 deploy/easytier/smoke-images.py head "$image"
-          docker tag "$image" enb-head-release:verified
+          python3 deploy/easytier/smoke-images.py head "$image" --version "$VERSION" --hash "$GITHUB_SHA"
+          canonical_digest="$(docker buildx imagetools inspect "$DOCKERHUB_IMAGE:head-v$VERSION" --format '{{.Manifest.Digest}}')"
+           test "$canonical_digest" = "$IMAGE_DIGEST"
+           docker tag "$image" enb-head-release:verified
           docker save enb-head-release:verified | gzip -1 > "$RUNNER_TEMP/enb-head-image.tar.gz"
 
       - uses: actions/upload-artifact@v4
@@ -101,6 +157,19 @@ jobs:
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
+
+      - name: Best-effort GHCR mirror
+        continue-on-error: true
+        env:
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -u
+          mirror="ghcr.io/${OWNER,,}/enb"
+          docker buildx imagetools create \
+            --tag "$mirror:head-v$VERSION" \
+            --tag "$mirror:head-$VERSION" \
+            "$DOCKERHUB_IMAGE:head-v$VERSION"
 
       - name: Append digest to job summary
         env:

@@ -21,6 +21,9 @@ func TestCommandsOptIn(t *testing.T) {
 		t.Fatal("legacy notification-only setting rejected or enabled commands")
 	}
 	for _, bad := range []string{
+		`{"endpoint":"https://[invalid/bot"}`,
+		`{"endpoint":"http://api.telegram.org/bot"}`,
+		`{"endpoint":"https://user@example.org/bot"}`,
 		`{"commands_enabled":true,"chat_id":"@channel","bot_token":"test"}`,
 		`{"commands_enabled":true,"chat_id":"1","message_thread_id":"-2","bot_token":"test"}`,
 		`{"commands_enabled":true,"chat_id":"1"}`,

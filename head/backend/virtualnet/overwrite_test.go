@@ -42,10 +42,14 @@ func TestOverwriteDeploymentBoundaries(t *testing.T) {
 				"ip": "#!/bin/sh\nif [ \"$TEST_MODE\" = nic-fails ]; then exit 1; fi\necho 'default via 192.0.2.1 dev ens3'\n",
 				"docker": `#!/bin/sh
 case "$*" in
+ "image inspect -f {{join .RepoDigests"*) printf 'docker.io/nodokaqwq/enb@sha256:%064d\n' 0;;
+ "image inspect -f {{.Os}}/{{.Architecture}}"*) echo linux/amd64;;
+ "image inspect -f {{.Id}}"*|"inspect -f {{.Image}}"*) printf 'sha256:%064d\n' 0;;
  *"inspect -f"*) case "$*" in *'project.working_dir'*) if [ "$TEST_MODE" = other-project ]; then printf '/other/project\n'; else printf '%s\n' "$TEST_TARGET"; fi;; *) echo enb-managed-node;; esac;;
  *"ps -aq"*|*"ps -q"*) printf 'owned-container\n';;
  *"ps -a --format"*) printf 'enb-managed-node-node-1 enb-managed-node\n';;
  *" config --quiet"*) printf 'validate\n' >> "$TEST_LOG";;
+ *" config --images"*) printf 'docker.io/nodokaqwq/enb@sha256:%064d\n' 0;;
  *" pull"*) test "$TEST_MODE" != pull-fails;;
  *" down --remove-orphans"*) printf 'down\n' >> "$TEST_LOG"; test "$TEST_MODE" != down-fails;;
  *" up -d"*) printf 'up\n' >> "$TEST_LOG";;
@@ -131,6 +135,14 @@ func TestOverwriteRealCompose(t *testing.T) {
 	cmd := exec.Command("docker", "compose", "-p", project, "-f", file, "up", "-d")
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("fixture start: %v %s", err, b)
+	}
+	image, err := exec.Command("docker", "image", "inspect", "-f", "{{.Id}}", "alpine:3.23").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	compose = strings.ReplaceAll(compose, "alpine:3.23", strings.TrimSpace(string(image)))
+	if err := os.WriteFile(file, []byte(compose), 0600); err != nil {
+		t.Fatal(err)
 	}
 	t.Cleanup(func() { exec.Command("docker", "compose", "-p", project, "-f", file, "down").Run() })
 	os.WriteFile(filepath.Join(target, "old"), []byte("old"), 0600)

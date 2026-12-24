@@ -22,7 +22,7 @@ Node 功能独立选择；MCP 还需对应终端、文件或命令权限。Node 
 
 1. 先升级 Head，再选择支持所需功能的 Node。宿主机容器管理要求 Head / Node 0.2.0 或后续兼容版本。
 2. 勾选所需 Node 权限；启用容器管理时确认提示。
-3. 勾选「通过 SSH 应用 Node 权限并重建容器」。镜像摘要留空会保留受管项目当前生效的不可变镜像（包括 `node-version.yaml` 覆盖）；转运导入的 `sha256:<config-id>` 也会保留。也可填写 `nodokaqwq/enb@sha256:<digest>` 固定摘要。
+3. 勾选「通过 SSH 应用 Node 权限并重建容器」。镜像摘要留空会保留受管项目当前生效的不可变镜像（包括 `node-version.yaml` 覆盖）；转运导入的 `sha256:<config-id>` 也会保留。指定独立 Node 镜像时，填写 `docker.io/nodokaqwq/enb-node@sha256:<digest>`，可省略 `docker.io/`。
 4. 确认保存。Head 检查受管 `~/enb/node` 项目、启动参数与镜像能力，再写入 `permissions.yaml` 并重建 Node。镜像必须是受信仓库的完整 SHA256 摘要或已在目标机存在的转运镜像 ID；标签、格式异常和不明仓库会被拒绝。
 5. 等待 Node 回连，核对最新权限上报和操作结果。重建会短暂中断节点与代理连接。
 

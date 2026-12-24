@@ -10,6 +10,7 @@ import (
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/database/dbcore"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
+	logger "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/log"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/hostctl"
 	"github.com/google/uuid"
@@ -343,10 +344,30 @@ func virtualnetNetworkVerify(ctx context.Context, req *rpc.JsonRpcRequest) (any,
 	return startNetworkJob(ctx, n, h, p, false)
 }
 
+func recoverStaleNetworkJob(db *gorm.DB, peerID string) error {
+	var jobs []virtualnet.Job
+	if err := db.Where("peer_id = ? AND status = ?", peerID, "running").Find(&jobs).Error; err != nil {
+		return errors.New("could not inspect unfinished deployment tasks")
+	}
+	for _, job := range jobs {
+		if !strings.HasPrefix(job.Stage, "easytier_") || job.UpdatedAt.IsZero() || time.Since(job.UpdatedAt) <= 30*time.Minute {
+			return errors.New("unfinished deployment task requires inspection before another network operation")
+		}
+		if err := virtualnet.UpdateJob(db, job.ID, job.NodeUUID, "failed", "easytier_interrupted", "Head stopped during EasyTier operation; inspect the retained remote installation"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Caller owns virtualnetDeployment. All network mutations and existing Node
 // mutations use this same mutex, including observer selection and SSH edits.
 func startNetworkJob(ctx context.Context, n virtualnet.Network, h virtualnet.NetworkHost, p virtualnet.Profile, deploy bool) (any, *rpc.JsonRpcError) {
 	db := dbcore.GetDBInstance()
+	if err := recoverStaleNetworkJob(db, p.PeerID); err != nil {
+		virtualnetDeployment.Unlock()
+		return nil, virtualnetError(err)
+	}
 	job := virtualnet.Job{ID: uuid.NewString(), PeerID: p.PeerID, Status: "running", Stage: "easytier_preflight"}
 	if db.Create(&job).Error != nil {
 		virtualnetDeployment.Unlock()
@@ -358,7 +379,11 @@ func startNetworkJob(ctx context.Context, n virtualnet.Network, h virtualnet.Net
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		defer cancel()
 		update := func(status, stage, message string) bool {
-			return virtualnet.UpdateJob(db, job.ID, "", status, stage, message) == nil
+			if err := virtualnet.UpdateJob(db, job.ID, "", status, stage, message); err != nil {
+				logger.Errorf("virtualnet", "EasyTier job %s status persistence failed at %s", job.ID, stage)
+				return false
+			}
+			return true
 		}
 		if deploy {
 			if err := virtualnet.InspectNetworkHost(ctx, p, h, n); err != nil {
@@ -368,7 +393,8 @@ func startNetworkJob(ctx context.Context, n virtualnet.Network, h virtualnet.Net
 			if !update("running", "easytier_install", "") {
 				return
 			}
-			if db.Model(&h).Update("state", "attempted").Error != nil {
+			state := db.Model(&h).Where("id = ?", h.ID).Update("state", "attempted")
+			if state.Error != nil || state.RowsAffected != 1 {
 				update("failed", "easytier_install", "could not save host state; deployment stopped")
 				return
 			}
@@ -500,7 +526,9 @@ func saveVerifiedHost(db *gorm.DB, h virtualnet.NetworkHost, link *virtualnet.Pr
 		if err := virtualnet.ReconcileHostPeer(tx, h); err != nil {
 			return err
 		}
-		if err := tx.Save(&h).Error; err != nil {
+		result := tx.Model(&virtualnet.NetworkHost{}).Where("id = ? AND updated_at = ?", h.ID, h.UpdatedAt).
+			Select("State", "PeerID").Updates(&h)
+		if result.Error != nil || result.RowsAffected != 1 {
 			return errors.New("could not save verified instance")
 		}
 		if link == nil {

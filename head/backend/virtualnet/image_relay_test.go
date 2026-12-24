@@ -50,6 +50,7 @@ func TestImageAcquisitionShellCacheAndFailure(t *testing.T) {
 		dir := t.TempDir()
 		fake := `#!/bin/sh
 case "$*" in
+"image inspect -f {{join .RepoDigests"*) echo 'docker.io/nodokaqwq/enb-node@sha256:` + strings.Repeat("a", 64) + `';;
 "image inspect -f"*) echo linux/amd64;;
 "image inspect"*) test "$CACHED" = yes;;
 "pull"*) echo pull >> "$LOG"; exit 1;;
@@ -62,7 +63,7 @@ esac
 		if cached {
 			cache = "yes"
 		}
-		cmd := exec.Command("sh", "-c", imageReadyScript(testNodeRelease().Image))
+		cmd := exec.Command("sh", "-c", imageReadyScript(testNodeRelease().Image, ""))
 		cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "CACHED="+cache, "LOG="+filepath.Join(dir, "log"))
 		b, err := cmd.CombinedOutput()
 		if cached && err != nil {
@@ -82,7 +83,7 @@ esac
 }
 
 func TestImagePullTimeoutAndCache(t *testing.T) {
-	script := imageReadyScript(testNodeRelease().Image)
+	script := imageReadyScript(testNodeRelease().Image, "")
 	for _, want := range []string{"if ! docker image inspect", "timeout -s TERM -k 2 20 docker pull", "--platform linux/amd64"} {
 		if !strings.Contains(script, want) {
 			t.Fatal("missing", want)
@@ -90,5 +91,31 @@ func TestImagePullTimeoutAndCache(t *testing.T) {
 	}
 	if strings.Contains(script, " stop ") || strings.Contains(script, " down ") {
 		t.Fatal("image fetch changes running service")
+	}
+}
+
+func TestImageAcquisitionUsesVerifiedLocalConfigID(t *testing.T) {
+	dir := t.TempDir()
+	localID := "sha256:" + strings.Repeat("b", 64)
+	fake := `#!/bin/sh
+case "$*" in
+"image inspect -f {{join .RepoDigests"*) exit 1;;
+"image inspect -f {{.Os}}/{{.Architecture}}"*) echo linux/amd64;;
+"image inspect -f {{.Id}} sha256:"*) echo '` + localID + `';;
+"image inspect sha256:"*) exit 0;;
+"image inspect"*) exit 1;;
+"pull"*) echo unexpected-pull >> "$LOG"; exit 1;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(fake), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", imageReadyScript(testNodeRelease().Image, localID))
+	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "LOG="+filepath.Join(dir, "log"))
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("local config ID was not accepted: %v %s", err, output)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "log")); !os.IsNotExist(err) {
+		t.Fatal("local config ID triggered a registry pull")
 	}
 }

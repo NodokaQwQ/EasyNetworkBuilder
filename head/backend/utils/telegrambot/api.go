@@ -9,12 +9,11 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/messageSender/telegram"
 )
 
-var client = &http.Client{
-	Timeout:       40 * time.Second,
-	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-}
+var client = telegram.NewAPIClient(40 * time.Second)
 
 type apiError struct {
 	method     string

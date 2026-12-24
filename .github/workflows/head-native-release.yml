@@ -11,6 +11,8 @@ on:
       - 'deploy/easytier/Dockerfile'
       - 'deploy/native/**'
       - 'deploy/updater/**'
+      - 'releases/**'
+      - 'scripts/release.py'
       - 'enb-theme/**'
       - 'head/**'
       - 'LICENSE'
@@ -33,11 +35,16 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
+          python3 scripts/release.py validate
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             version=${TAG#head-v}
             [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           else
             version=$(jq -er .head releases/versions.json)
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]] && [[ "$version" != "$(jq -er .head releases/versions.json)" ]]; then
+            echo "::error::Head tag $version must match releases/versions.json next-release cursor"
+            exit 1
           fi
           printf 'version=%s\nrevision=%s\n' "$version" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -71,7 +78,7 @@ jobs:
           python3 -m unittest discover -s deploy/updater -p 'test_*.py' -v
           # Hosted runners can ship /opt as 0777. Match the managed install layout.
           sudo chmod 0755 /opt
-          sudo python3 scripts/smoke-native-install.py "$RUNNER_TEMP/assets" "$VERSION"
+          sudo python3 scripts/smoke-native-install.py "$RUNNER_TEMP/assets" "$VERSION" "$REVISION"
 
       - uses: actions/upload-artifact@v4
         with:

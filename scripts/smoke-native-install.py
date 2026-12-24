@@ -17,15 +17,29 @@ def main():
         raise RuntimeError("This smoke check requires a disposable root Linux CI runner")
     assets = Path(sys.argv[1]).resolve()
     version = sys.argv[2]
+    revision = sys.argv[3]
     for path in ("/opt/enb-head", "/var/lib/enb-head", "/etc/systemd/system/enb-head.service",
                  "/etc/systemd/system/enb-native-updater.service", "/var/lib/enb-native-updater", "/run/enb-updater"):
         if os.path.lexists(path):
             raise RuntimeError("Existing installation found; refusing CI installation")
     with tempfile.TemporaryDirectory(prefix="enb-install-fixture-", dir="/opt") as temporary:
+        # A tag build must pass before its assets can be released or catalogued.
+        # Serve the candidate identity only to this isolated installer's curl.
+        catalog = Path(temporary) / "head-stable.json"
+        candidate = {"version": version, "hash": revision, "channel": "stable", "platform": "linux/amd64",
+                     "rollback": "restore-data-v1"}
+        catalog.write_text(json.dumps({"schema": 1, "component": "head", "releases": [candidate]}))
         wrapper = Path(temporary) / "curl"
         wrapper.write_text('''#!/usr/bin/python3
 import os, pathlib, shutil, sys
 args = sys.argv[1:]
+if 'https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/head-stable.json' in args:
+    catalog = pathlib.Path(__file__).with_name('head-stable.json')
+    if '-o' in args:
+        shutil.copyfile(catalog, args[args.index('-o') + 1])
+    else:
+        sys.stdout.buffer.write(catalog.read_bytes())
+    sys.exit(0)
 base = 'https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/download/head-v' + os.environ['ENB_SMOKE_VERSION'] + '/'
 for name in ('enb-head-linux-amd64.tar.gz', 'enb-head-linux-amd64.tar.gz.sha256'):
     if base + name in args:
@@ -36,10 +50,10 @@ os.execv('/usr/bin/curl', ['/usr/bin/curl', *args])
         wrapper.chmod(0o755)
         environment = dict(os.environ, PATH=str(wrapper.parent) + ":" + os.environ["PATH"],
                            ENB_SMOKE_ASSETS=str(assets), ENB_SMOKE_VERSION=version)
-        command = ["bash", str(assets / "install-head.sh"), "--version", version]
+        command = ["bash", str(assets / "install-head.sh")]
         subprocess.run(command, env=environment, check=True)
         # Same-version retry must retain the database and both services.
-        subprocess.run(command, env=environment, check=True)
+        subprocess.run(command + ["--version", version], env=environment, check=True)
 
     origin = "http://127.0.0.1:28777"
     request = urllib.request.Request(origin + "/api/install/complete", data=json.dumps({
@@ -60,7 +74,7 @@ os.execv('/usr/bin/curl', ['/usr/bin/curl', *args])
         if time.monotonic() > deadline:
             raise RuntimeError("Native Head did not become ready")
         time.sleep(0.2)
-    assert ready["deployment"] == "linux" and ready["version"] == version
+    assert ready["deployment"] == "linux" and ready["version"] == version and ready["hash"] == revision
 
     # Check the same DynamicUser + supplementary group access used by Head.
     probe = """import http.client, socket

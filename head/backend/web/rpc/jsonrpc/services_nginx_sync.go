@@ -65,11 +65,9 @@ func servicesNginxConfig(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		result["sync"] = state
 		return result, nil
 	}
-	if in.Action != "sync" {
-		result, err = authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
-		if err != nil {
-			return nil, virtualnetError(err)
-		}
+	result, err = authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+	if err != nil {
+		return nil, virtualnetError(err)
 	}
 	unlock, err := virtualnet.LockServiceHost(p.PeerID)
 	if err != nil {

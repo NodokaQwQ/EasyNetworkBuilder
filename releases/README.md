@@ -1,5 +1,16 @@
 # ENB 版本目录
 
+## 当前稳定版本（2026-12-23）
+
+当前稳定版本为 Head `0.4.2`、Node `0.4.1`，均为 Linux/amd64。Head 镜像的 canonical registry 是 `docker.io/nodokaqwq/enb`，Node 镜像来自独立的 `EasyNetworkBuilder-Node` 仓库；面板和 Compose 始终使用稳定清单中的 immutable digest。
+
+发布审计已确认这些历史 Head 产物不能作为全量上线版本；`0.4.3` 尚未发布。尤其 `0.3.1`～`0.4.2` 的 Docker 与原生附件 hash 不同，严格校验的原生安装器会拒绝它们。不得将 catalog 中 Docker 的 hash 改成原生附件的 SHA。修复后的新装入口应在 `0.4.3` 双产物完成验收并公开后发布，见 [0.4.3 发布准备](0.4.3.md)。
+
+- Head `0.4.2`：独立 GPL Node 部署路径的更新器一致性修复；镜像摘要见 [`head-stable.json`](head-stable.json)。
+- Node `0.4.1`：独立 GPLv3 Node 版本注入修复；镜像摘要见 [`node-stable.json`](node-stable.json)。
+
+以下为历史版本和验收记录。
+
 ## Head 0.3.0 Preview（2026-12-21）
 
 可选预览版，支持 **Head 0.2.24 → 0.3.0**。新增监测概览、Telegram 查询与小程序入口、设备档案清理和版本选择，调整服务管理选机。默认安装仍为 0.2.24，详见[发布说明](0.3.0.md)。
@@ -76,9 +87,9 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 ## 文件与发现
 
-- 当前版本为 Head `0.2.24` / Node `0.2.21`。面板从 stable 清单读取适用版本，历史镜像身份与升级路径见对应版本说明。
+- 面板当前从 stable 清单读取 Head `0.4.2` / Node `0.4.1` 的适用版本，历史镜像身份与升级路径见对应版本说明。
 
-- `versions.json`：主仓库下一次 Head 构建版本；Node 源码仓库递增 Node 版本后，由发布工作流同步 Head 的 Node catalog。
+- `versions.json.head`：主仓库下一次 Head 发布游标。`node` 为历史参考值，Node 发布游标由独立仓库维护；Node catalog 同步不要求同步推进主仓库的 Node 游标。
 - `head-stable.json` / `node-stable.json`：Head 统一维护的已发布、已验证镜像目录，Node catalog 由 Node 仓库发布工作流自动提交更新。
 - 默认 HTTPS：`https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/<head|node>-stable.json`。
 - 首次安装与历史测试版本迁移见 [0.0.1.md](0.0.1.md)。受管部署使用 `~/enb/node`；旧 `~/enb-test` 请按迁移说明处理。
@@ -92,38 +103,35 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 Head 源码目录为 `head/backend/`、`head/frontend/`，Node 源码位于独立的 `EasyNetworkBuilder-Node` 仓库。Head 使用 MITNC-1.0，Node 使用 GPLv3，第三方依赖遵循各自许可证，详见[许可说明](../docs/licensing.md)。发布前核对第三方许可；分发 Node 时提供精确构建对应的源码、依赖源码、构建／安装材料和许可证。
 
-1. 完成开发、测试与审阅，更新 `versions.json` 和源码默认版本后提交。只递增本次变更的组件版本；已发布版本与 digest 保持不变。正式镜像通过构建参数写入版本和提交 ID。
+1. 完成开发、测试与审阅，同步 `versions.json.head`、源码 `CurrentVersion` 和 Dockerfile `ENB_VERSION` 后干净提交。将 `head-vX.Y.Z` 直接打在该源码提交上；Docker 与原生构建均注入同一完整 40 位提交 SHA。已发布版本与 digest 保持不变。
 2. 运行 `python3 scripts/release.py validate` 检查 Head 和 Node catalog。Node 源码仓库的发布工作流负责构建镜像并自动提交 Node catalog 更新。
-3. 构建对应镜像，默认要求干净Git，hash为完整提交ID：
+3. Head 的官方 tag 工作流要求推送的 `head-vX.Y.Z` 与 `versions.json.head` 完全一致；推送 tag 后，Docker Hub 镜像和原生附件工作流并行运行。等待两条工作流完成并核对 Docker Hub canonical digest 后，再更新 stable catalog；不要先发布 catalog。
+
+本地手工发布镜像时使用下面的命令；它与 tag 工作流二选一，不能对同一版本重复推送：
 
 ```sh
 python3 scripts/release.py build head
+python3 scripts/release.py push head
 ```
 
 Head 镜像标签为 `docker.io/nodokaqwq/enb:head-v<版本>`。Node 镜像在独立仓库中构建并发布为 `docker.io/nodokaqwq/enb-node:node-v<版本>`。当前平台为 Linux/amd64，Head 包含固定版本的 EasyTier CLI。测试工作区构建可使用 `--allow-dirty --hash <带 dirty 的构建标识>`；正式发布使用干净提交。
 
 4. 验证镜像启动、版本、权限、代理配置、允许来源的迁移和失败回滚。Head 原生附件必须包含 updater 及其 unit；通过原生安装 / 动态用户 Socket 检查、容器更新器真实 Compose 升级 / 回滚，并检查原生程序升级和失败恢复后再开放对应来源版本。参照 `deploy/easytier/smoke-images.py`、`scripts/smoke-native-install.py`、`scripts/smoke-compose-updater.py` 和 `deploy/updater/` 文档，记录实际条件与结果。
-5. 单独显式推送版本镜像并取得远端digest：
-
-```sh
-python3 scripts/release.py push head
-```
-
-6. 完成验证并核对远端镜像身份后生成记录。将以下占位参数替换为本次提交、镜像 digest 和已验证的升级来源：
+5. 完成验证并核对 Docker Hub canonical 镜像身份后生成记录。自动 tag 发布先拉取已推送的版本 tag；本地发布则使用 `release.py push` 输出的 digest。将以下占位参数替换为本次提交、镜像 digest 和已验证的升级来源：
 
 ```sh
 python3 scripts/release.py record head --hash HEAD_COMMIT_ID --digest sha256:HEAD_64_HEX_DIGEST \
   --from-version PREVIOUS_VERSION --notes PATH_TO_PANEL_NOTES.md --verified
 ```
 
-`--notes` 指向为面板准备的简短说明：写明功能变化、适用版本及操作步骤。构建身份、测试环境与验证记录写在 `releases/<版本>.md`。脚本核对远端版本标签的 manifest digest；使用 `--verified` 确认已完成该升级路径的验收。
+`--notes` 指向为面板准备的简短说明：写明功能变化、适用版本及操作步骤。构建身份、测试环境与验证记录写在 `releases/<版本>.md`。脚本核对远端版本标签的 manifest digest，并下载已公开的原生附件核对 checksum、bundled updater 和 version/hash；Draft Release 必须先正式 Publish。使用 `--verified` 确认已完成该升级路径的验收。需要撤回旧目标时用 `--withdraw-version X.Y.Z`，该版本必须同时列为已验收 `--from-version`；旧客户端不认识 `deprecated`，不能只靠该字段撤回。
 
-7. 审阅生成的 diff，提交并推送 `releases/` 到 master。GitHub 原始文件更新后，面板点击「立即检查」或等待周期检查发现新版。
-8. 验证稳定后，可手动更新 `head-latest` / `node-latest` 标签。面板升级使用清单中的固定 digest。
+6. `record` 后同步 Compose 默认 digest，并将 Head 游标、源码与 Dockerfile 默认版本推进到下一候选版本；运行 `release.py validate`，审阅生成的 diff，再提交并推送。安装页工作流会再次校验 stable Head 的原生附件；GitHub 原始文件更新后，面板点击「立即检查」或等待周期检查发现新版。
+7. 不移动可变 `latest` 标签；面板升级只使用清单中的固定 digest。需要镜像搬运时也必须保留同一 digest。
 
 ### Node 发布
 
-Node 的源码、镜像和 GitHub Release 在 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 中完成；`node-stable.json` 由 Head 统一维护。Node 发布说明必须显式声明 `from_versions` 和 `min_head`，发布工作流在镜像完成后自动把新记录提交到 Head 仓库。
+Node 的源码、镜像和 GitHub Release 在 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 中完成；`node-stable.json` 由独立 Node 发布流程维护并同步到此仓库。Node 发布说明必须显式声明 `from_versions` 和 `min_head`；独立 Node 发布不要求推进此仓库的 `versions.json.node` 游标，也不触发 Head 发布。
 
 ### Head 原生附件
 

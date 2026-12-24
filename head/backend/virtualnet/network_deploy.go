@@ -296,13 +296,19 @@ tar -xf - -C "$enb_stage" --no-same-owner
 chmod 600 "$enb_stage/compose.yaml" "$enb_stage/network.toml"
 docker compose -p enb-managed-easytier -f "$enb_stage/compose.yaml" config --quiet || exit 83
 timeout -s TERM -k 5 180 docker compose -p enb-managed-easytier -f "$enb_stage/compose.yaml" pull || exit 83
-timeout -s TERM -k 5 30 docker run --rm --network none --log-driver none --entrypoint /usr/local/bin/easytier-core -v "$enb_stage/network.toml:/config/network.toml:ro" ` + EasyTierImage + ` --config-file /config/network.toml --disable-env-parsing --check-config || exit 83
+` + pinnedImageGuard(EasyTierImage) + `
+timeout -s TERM -k 5 30 docker run --rm --platform linux/amd64 --network none --log-driver none --entrypoint /usr/local/bin/easytier-core -v "$enb_stage/network.toml:/config/network.toml:ro" ` + EasyTierImage + ` --config-file /config/network.toml --disable-env-parsing --check-config || exit 83
 # Keep the directory even if startup/verification fails. Never overwrite on retry.
 test ! -e "$enb_target"
 mv -T -n "$enb_stage" "$enb_target"
 test ! -e "$enb_stage" || exit 81
 trap - EXIT
 timeout -s TERM -k 5 60 docker compose -p enb-managed-easytier -f "$enb_target/compose.yaml" up -d --pull never || exit 84
+enb_id=$(docker compose -p enb-managed-easytier -f "$enb_target/compose.yaml" ps --status running -q easytier)
+test -n "$enb_id"
+test "$(docker inspect -f '{{.Config.Image}}' "$enb_id")" = ` + quote(EasyTierImage) + `
+test "$(docker inspect -f '{{.Image}}' "$enb_id")" = "$(docker image inspect -f '{{.Id}}' ` + quote(EasyTierImage) + `)"
+` + pinnedImageGuard(EasyTierImage) + `
 `
 }
 

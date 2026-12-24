@@ -11,6 +11,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 OLD = "sha256:" + "a" * 64
+OLD_REF = "docker.io/nodokaqwq/enb@" + OLD
 NEW = "docker.io/nodokaqwq/enb@sha256:" + "b" * 64
 
 
@@ -58,22 +59,25 @@ class TransactionTests(unittest.TestCase):
                 raise RuntimeError("pull failed")
             return ""
         if args[1:3] == ["image", "inspect"]:
-            return json.dumps([{"Os": "linux", "Architecture": "amd64", "Id": "sha256:" + "c" * 64}])
+            return json.dumps([{"Os": "linux", "Architecture": "amd64", "Id": "sha256:" + "c" * 64,
+                                "RepoDigests": [NEW]}])
         if args[1] == "inspect":
             return json.dumps([{"State": {"Running": self.running}, "Image": self.current_image,
+                                "Config": {"Image": OLD_REF if self.current_image == OLD else NEW},
                                 "HostConfig": {"Privileged": False}, "Mounts": [
                                     {"Destination": "/app/data", "Type": "bind", "RW": True,
                                      "Source": str(self.updater.data)},
                                     {"Destination": "/run/enb-updater", "Type": "bind", "RW": False}]}])
         if "config" in args:
-            return json.dumps({"services": {"head": {"image": OLD}}})
+            return json.dumps({"services": {"head": {"image": OLD_REF}}})
         if "ps" in args:
             return "container-id\n"
         if "stop" in args:
             self.running = False
         if "up" in args:
             self.running = True
-            self.current_image = json.loads(self.updater.override.read_text())["services"]["head"]["image"]
+            image = json.loads(self.updater.override.read_text())["services"]["head"]["image"]
+            self.current_image = OLD if image == OLD_REF else image
             if self.current_image == NEW:
                 (self.updater.data / "lite.db").write_text("new migrated database")
         return ""
@@ -192,6 +196,64 @@ class TransactionTests(unittest.TestCase):
                    dict(self.release, channel="test"), dict(self.release, rollback="none")]
         with patch.object(module, "read_json_url", return_value={"schema": 1, "component":"head", "releases": invalid + [self.release]}):
             self.assertEqual(self.updater.releases(), [self.release])
+
+    def test_feed_filters_withdrawn_and_noninstallable_targets(self):
+        invalid = [dict(self.release, deprecated=True), dict(self.release, installable=False)]
+        with patch.object(module, "read_json_url", return_value={"schema": 1, "component": "head", "releases": invalid + [self.release]}):
+            self.assertEqual(self.updater.releases(), [self.release])
+
+    def test_docker_hub_short_repo_digest_is_accepted(self):
+        original = self.updater.runner
+        def runner(args):
+            result = original(args)
+            if args[1:3] == ["image", "inspect"]:
+                info = json.loads(result)
+                info[0]["RepoDigests"] = [NEW.removeprefix("docker.io/")]
+                return json.dumps(info)
+            return result
+        self.updater.runner = runner
+        self.updater.prepare_release()
+        self.assertEqual(self.updater.task["target_image"], NEW)
+
+    def test_wrong_repository_with_same_digest_is_rejected(self):
+        with patch.object(self.updater, "runner", return_value=json.dumps([{
+                "Os": "linux", "Architecture": "amd64", "Id": OLD,
+                "RepoDigests": [NEW.replace("nodokaqwq/enb", "other/enb")]}])):
+            with self.assertRaises(ValueError):
+                self.updater.prepare_release()
+
+    def test_legacy_local_override_must_match_running_image(self):
+        self.updater.override.write_text(json.dumps({"services": {"head": {"image": OLD}}}))
+        original = self.updater.runner
+        def runner(args):
+            result = original(args)
+            if "config" in args:
+                return json.dumps({"services": {"head": {"image": OLD}}})
+            if args[1] == "inspect":
+                info = json.loads(result)
+                info[0]["Config"]["Image"] = OLD
+                return json.dumps(info)
+            return result
+        self.updater.runner = runner
+        self.updater.preflight()
+        self.assertEqual(self.updater.task["old_image_ref"], OLD)
+        self.current_image = "sha256:" + "d" * 64
+        with self.assertRaises(ValueError):
+            self.updater.preflight()
+
+    def test_legacy_journal_without_image_ref_can_restore(self):
+        self.updater.task["old_image"] = OLD
+        self.updater.restore_runtime()
+        self.assertEqual(json.loads(self.updater.override.read_text())["services"]["head"]["image"], OLD)
+
+    def test_atomic_json_ignores_legacy_temp_symlink(self):
+        target = self.updater.state / "task.json"
+        victim = self.updater.state / "victim"
+        victim.write_text("preserve")
+        target.with_suffix(".tmp").symlink_to(victim)
+        module.atomic_json(target, {"saved": True})
+        self.assertEqual(victim.read_text(), "preserve")
+        self.assertEqual(json.loads(target.read_text()), {"saved": True})
 
     def test_lock_prevents_second_process(self):
         with self.assertRaises(BlockingIOError):

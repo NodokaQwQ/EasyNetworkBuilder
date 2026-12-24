@@ -11,6 +11,22 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
+# Exercise the checkout's catalog even on pull requests. Only catalog I/O is
+# stubbed; the updater still pulls the real digest and checks the running Head.
+UPDATER_ENTRY = """
+import importlib.util, json, os, pathlib
+spec = importlib.util.spec_from_file_location('updater', '/usr/local/lib/enb-updater/enb-updater.py')
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+feed_url = module.container_config()['release_url']
+fetch = module.read_json_url
+def read(url, *args, **kwargs):
+    if url == feed_url:
+        return json.loads((pathlib.Path(os.environ['ENB_PROJECT_DIR']) / 'head-stable.json').read_text())
+    return fetch(url, *args, **kwargs)
+module.read_json_url = read
+module.main()
+"""
 SOCKET_HTTP = """
 import http.client, json, socket, sys
 request = json.load(sys.stdin)
@@ -65,9 +81,13 @@ def smoke(target, old, fail_health):
         model = json.loads(run(["docker", "compose", "-f", str(ROOT / "docker-compose.yaml"),
                                 "config", "--format", "json"], env=environment))
         shutil.copytree(ROOT / "deploy/updater", project / "deploy/updater")
+        shutil.copyfile(ROOT / "releases/head-stable.json", project / "head-stable.json")
         model["services"]["updater"]["build"]["context"] = str(project / "deploy/updater")
+        model["services"]["updater"]["entrypoint"] = ["python3", "-c", UPDATER_ENTRY]
+        model["services"]["updater"]["command"] = ["--container"]
         head = model["services"]["head"]
-        head["volumes"][0]["source"] = str(project / "data")
+        data_mount, = [mount for mount in head["volumes"] if mount["target"] == "/app/data"]
+        data_mount["source"] = str(project / "data")
         head["healthcheck"].update(interval="1s", timeout="2s", retries=1, start_period="1s")
         if fail_health:
             # The new version really starts and migrates; only its health fails.
@@ -126,7 +146,11 @@ def main():
         raise RuntimeError("Run this isolated smoke check as root on a Linux CI runner")
     releases = json.loads((ROOT / "releases/head-stable.json").read_text())["releases"]
     target = releases[0]
-    old = next(r for r in releases if r["version"] in target["from_versions"])
+    old = next((r for r in releases if r["version"] in target["from_versions"]
+                and r["version"] != target["version"] and not r.get("prerelease")
+                and not r.get("deprecated") and r.get("installable", True)), None)
+    if not old:
+        raise RuntimeError("No published stable source for the selected Head upgrade")
     smoke(target, old, False)
     smoke(target, old, True)
 

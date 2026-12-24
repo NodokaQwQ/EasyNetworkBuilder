@@ -86,7 +86,8 @@ func virtualnetLifecycle(ctx context.Context, req *rpc.JsonRpcRequest, resume bo
 			update("failed", action, e.Error()+"; installation files are preserved")
 			return
 		}
-		if e := db.Model(&virtualnet.Profile{}).Where("peer_id = ?", p.PeerID).Update("paused", !resume).Error; e != nil {
+		state := db.Model(&virtualnet.Profile{}).Where("peer_id = ?", p.PeerID).Update("paused", !resume)
+		if state.Error != nil || state.RowsAffected != 1 {
 			update("failed", action, "remote operation completed but deployment state could not be saved")
 			return
 		}

@@ -139,6 +139,7 @@ export default function ServiceManagement() {
   }
   const containersVisible = useRef(showContainers);
   const grant = useRef(""), pageID = useRef(createRandomId()), currentHost = useRef(hostID), active = useRef(""), paused = useRef(false);
+  const [grantVersion, setGrantVersion] = useState(0);
   containersVisible.current = showContainers;
   currentHost.current = hostID;
   paused.current = busy || !!selected;
@@ -279,7 +280,7 @@ export default function ServiceManagement() {
     const credentials = passkey ? await confirmAdminPasskey() : { password, otp }; setPassword(""); setOTP("");
     const response = await fetch("/api/admin/client/remote/authorize", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...credentials, scope: "remote", page_id: pageID.current }) });
     const data = await response.json(); if (!response.ok || !data.data?.grant) throw Error(data.message || "身份验证失败");
-    grant.current = data.data.grant; setAuth(false);
+    grant.current = data.data.grant; setGrantVersion(value => value + 1); setAuth(false);
     if (queuedPending.current) {
       setPending(queuedPending.current);
       queuedPending.current = undefined;
@@ -313,7 +314,7 @@ export default function ServiceManagement() {
       const result = await callViaHTTP<unknown, NginxConfigResult>("admin:services.nginx_config", {
         ...operation.config, confirmed: true, grant: grant.current, page_id: pageID.current,
       }, { timeout: 100_000 });
-      if (result.next_grant) grant.current = result.next_grant;
+       if (result.next_grant) { grant.current = result.next_grant; setGrantVersion(value => value + 1); }
       operation.complete(result);
       if (result.error) throw Error(result.error);
       if (operation.config.action !== "read") setNotice(`${operation.label}成功`);
@@ -328,7 +329,7 @@ export default function ServiceManagement() {
         const result = await callViaHTTP<unknown, NginxResult>("admin:services.nginx", {
           ...input, profile_id: hostID, confirmed: true, grant: grant.current, page_id: pageID.current,
         }, { timeout: proxy ? 70_000 : 40_000 });
-        if (result.next_grant) grant.current = result.next_grant;
+         if (result.next_grant) { grant.current = result.next_grant; setGrantVersion(value => value + 1); }
         if (result.error) throw Error(result.error);
         if (proxy) setProxySaved(n => n + 1);
         if (operation.nginx !== "install") setNotice([`${operation.label}成功`, result.warning].filter(Boolean).join("\n"));
@@ -604,7 +605,7 @@ export default function ServiceManagement() {
             />
           )}
           {tab === 2 && (hostID ? (
-            <NginxManager key={hostID} hostID={hostID} busy={busy} refresh={nginxRefresh} proxySaved={proxySaved} onAction={confirmNginx} onConfig={confirmConfig} />
+            <NginxManager key={hostID} hostID={hostID} busy={busy} refresh={nginxRefresh} proxySaved={proxySaved} grantVersion={grantVersion} grant={grant.current} pageID={pageID.current} onGrant={next => { grant.current = next; setGrantVersion(value => value + 1); }} onAction={confirmNginx} onConfig={confirmConfig} />
           ) : <Alert severity="info">请先在虚拟内网配置服务器的 SSH 连接。</Alert>)}
         </Stack>
       </Box>

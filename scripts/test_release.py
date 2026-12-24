@@ -50,6 +50,22 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 module.version_tuple(value)
 
+    def test_candidate_versions_must_be_newer_than_catalog(self):
+        catalogs = {"head": {"releases": [{"version": "0.4.2"}]},
+                    "node": {"releases": [{"version": "0.4.1"}]}}
+        with self.assertRaises(ValueError):
+            module.validate_versions({"head": "0.4.2", "node": "0.4.2"}, catalogs)
+        module.validate_versions({"head": "0.4.3", "node": "0.4.2"}, catalogs)
+
+    def test_node_catalog_requires_standalone_metadata(self):
+        node = dict(self.release, component=None, image=module.NODE_REPO + "@sha256:" + "a" * 64,
+                    line="gpl", license="GPL-3.0", installable=True,
+                    source_tag="node-v0.0.1", min_head="0.0.1",
+                    rollback="restore-nodemgt-v1")
+        module.validate({"schema": 1, "component": "node", "releases": [node]}, "node")
+        with self.assertRaises(ValueError):
+            module.validate({"schema": 1, "component": "node", "releases": [dict(node, prerelease=True)]}, "node")
+
 
 if __name__ == "__main__":
     unittest.main()

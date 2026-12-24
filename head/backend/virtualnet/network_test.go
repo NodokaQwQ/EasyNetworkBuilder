@@ -210,6 +210,12 @@ case "$*" in
   'ps -aq '*) exit 0;;
   'ps -a '*) if [ "$ENB_TEST_MODE" = existing-service ]; then echo 'easytier/easytier old'; fi; exit 0;;
   *' config --quiet') exit 0;;
+  *' config --images') echo 'easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20';;
+  *' ps --status running -q easytier') if [ "$ENB_TEST_MODE" = up-fail ]; then exit 0; else echo easytier-container; fi;;
+  'inspect -f {{.Config.Image}} '* ) echo 'easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20';;
+  'image inspect -f {{join .RepoDigests'* ) echo 'easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20';;
+  'image inspect -f {{.Os}}/{{.Architecture}} '* ) echo linux/amd64;;
+  'image inspect -f {{.Id}} '*|'inspect -f {{.Image}} '* ) printf 'sha256:%064d\n' 0;;
   *' pull') test "$ENB_TEST_MODE" != pull-fail; exit;;
   run*) test "$ENB_TEST_MODE" != check-fail; exit;;
   *' up -d --pull never') test "$ENB_TEST_MODE" != up-fail; exit;;

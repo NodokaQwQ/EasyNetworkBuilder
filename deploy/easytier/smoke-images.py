@@ -16,7 +16,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("kind", choices=["head", "node"])
     parser.add_argument("image")
+    parser.add_argument("--version")
+    parser.add_argument("--hash")
     args = parser.parse_args()
+    platform = docker("image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", args.image).strip()
+    assert platform == "linux/amd64", f"unexpected image platform: {platform}"
     if args.kind == "node":
         help_text = docker("run", "--rm", "--platform", "linux/amd64", "--network", "none", "--read-only", args.image, "--help")
         assert "--remote-permissions" in help_text
@@ -31,6 +35,10 @@ def main():
         return
     name = "enb-head-smoke-" + uuid.uuid4().hex[:12]
     try:
+        if args.version or args.hash:
+            assert args.version and args.hash, "both --version and --hash are required"
+            version = docker("run", "--rm", "--platform", "linux/amd64", args.image, "/app/head", "version").strip()
+            assert version == f"{args.version} ({args.hash})", f"unexpected Head identity: {version}"
         docker("run", "-d", "--name", name, "--platform", "linux/amd64", "-p", "127.0.0.1::28777", args.image, "/app/head", "server", "--listen", "0.0.0.0:28777")
         docker("exec", name, "sh", "-c", "i=0; until wget -q -O /dev/null http://127.0.0.1:28777/ping; do i=$((i+1)); test $i -lt 30 || exit 1; sleep 1; done")
         info = json.loads(docker("inspect", name))[0]

@@ -15,9 +15,10 @@ export default function RemoveVirtualDevice({ device, disabled, onRemoved }: {
   const [target, setTarget] = useState<Device>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const label = t(device.host_id ? "virtualnet.unlink_device" : "virtualnet.remove_device");
+  const isHost = device.peer_id.startsWith("host:");
+  const label = t(isHost ? "virtualnet.remove_local_records" : device.host_id ? "virtualnet.unlink_device" : "virtualnet.remove_device");
   async function remove() {
-    if (!target) return;
+    if (!target || disabled || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -43,7 +44,8 @@ export default function RemoveVirtualDevice({ device, disabled, onRemoved }: {
           <Typography variant="body2" className="enb-mono" sx={{ overflowWrap: "anywhere" }}>{target?.address} · {target?.peer_id}{target?.node_uuid && <><br />Node: {target.node_uuid}</>}</Typography>
         </Box>
         <Alert severity="warning">{t(target?.host_id ? "virtualnet.unlink_notice" : target?.peer_id.startsWith("host:") ? "virtualnet.remove_host_notice" : "virtualnet.remove_device_notice")}</Alert>
-        <Typography variant="body2" color="text.secondary">{t("virtualnet.remove_local_only")}</Typography>
+        <Typography variant="body2" color="text.secondary">{t(isHost ? "virtualnet.remove_host_local_only" : "virtualnet.remove_local_only")}</Typography>
+        {isHost && <Alert severity="warning">{t("virtualnet.remove_host_local_warning")}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
       </Stack></DialogContent>
       <DialogActions>

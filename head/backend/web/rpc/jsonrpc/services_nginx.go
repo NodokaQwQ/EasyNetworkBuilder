@@ -84,7 +84,7 @@ func servicesNginx(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Json
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return fail(errors.New("could not read Nginx installation status"))
 		}
-	} else if in.Action != "proxy-list" {
+	} else {
 		if !in.Confirmed {
 			return nil, virtualnetError(errors.New("explicit Nginx operation confirmation required"))
 		}

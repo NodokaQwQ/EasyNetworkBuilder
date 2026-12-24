@@ -4,11 +4,38 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
+	"time"
 
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/messageSender/factory"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/messageSender/outboundhttp"
 )
+
+func APIEndpoint(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "https://api.telegram.org/bot", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") || u.Path == "" {
+		return "", errors.New("invalid Telegram API endpoint; include the /bot path")
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && net.ParseIP(u.Hostname()).IsLoopback()) {
+		return "", errors.New("Telegram API endpoint requires HTTPS except on loopback")
+	}
+	return raw, nil
+}
+
+func NewAPIClient(timeout time.Duration) *http.Client {
+	c := outboundhttp.NewClient(timeout)
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return c
+}
+
+var sendClient = NewAPIClient(30 * time.Second)
 
 type TelegramSender struct {
 	Addition
@@ -42,7 +69,11 @@ func (t *TelegramSender) SendTextMessage(message, title string) error {
 		return errors.New("message is empty")
 	}
 
-	endpoint := t.Addition.Endpoint + t.Addition.BotToken + "/sendMessage"
+	base, err := APIEndpoint(t.Addition.Endpoint)
+	if err != nil {
+		return err
+	}
+	endpoint := base + t.Addition.BotToken + "/sendMessage"
 
 	data := url.Values{}
 	data.Set("chat_id", t.Addition.ChatID)
@@ -54,9 +85,9 @@ func (t *TelegramSender) SendTextMessage(message, title string) error {
 		data.Set("message_thread_id", t.Addition.MessageThreadID)
 	}
 
-	resp, err := http.PostForm(endpoint, data)
+	resp, err := sendClient.PostForm(endpoint, data)
 	if err != nil {
-		return fmt.Errorf("failed to send message: %v", err)
+		return errors.New("Telegram sendMessage: connection failed")
 	}
 	defer resp.Body.Close()
 

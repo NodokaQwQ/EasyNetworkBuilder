@@ -1,9 +1,9 @@
 name: Validate ENB release catalogs
 on:
   push:
-    paths: ['releases/head-stable.json', 'releases/node-stable.json', 'releases/versions.json', 'scripts/**', 'head/**', 'deploy/easytier/Dockerfile', 'enb-theme/script/package-theme.mjs', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
+    paths: ['releases/head-stable.json', 'releases/node-stable.json', 'releases/versions.json', 'docker-compose.yaml', 'scripts/**', 'head/**', 'deploy/easytier/Dockerfile', 'enb-theme/script/package-theme.mjs', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
   pull_request:
-    paths: ['releases/head-stable.json', 'releases/node-stable.json', 'releases/versions.json', 'scripts/**', 'head/**', 'deploy/easytier/Dockerfile', 'enb-theme/script/package-theme.mjs', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
+    paths: ['releases/head-stable.json', 'releases/node-stable.json', 'releases/versions.json', 'docker-compose.yaml', 'scripts/**', 'head/**', 'deploy/easytier/Dockerfile', 'enb-theme/script/package-theme.mjs', 'LICENSE', 'LICENSES/**', '.github/workflows/release-catalog.yml']
 permissions:
   contents: read
 jobs:

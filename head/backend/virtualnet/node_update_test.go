@@ -24,19 +24,19 @@ func TestNodeReleaseAllowlist(t *testing.T) {
 
 func TestComposeSelectedRelease(t *testing.T) {
 	release := testNodeRelease()
-	release.Image = "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("b", 64)
+	release.Image = "docker.io/nodokaqwq/enb-node@sha256:" + strings.Repeat("b", 64)
 	compose, err := ComposeRelease("isolated-token", Settings{ControlURL: "https://head.example.test"}, release)
 	if err != nil || !strings.Contains(compose, "image: "+release.Image) || strings.Contains(compose, "image: "+NodeImage) {
 		t.Fatalf("selected digest not used: %s %v", compose, err)
 	}
-	release.Image = "docker.io/nodokaqwq/enb:node-latest"
+	release.Image = "docker.io/nodokaqwq/enb-node:node-latest"
 	if _, err := ComposeRelease("isolated-token", Settings{ControlURL: "https://head.example.test"}, release); err == nil {
 		t.Fatal("accepted unpinned release")
 	}
 }
 
 func testNodeRelease() NodeRelease {
-	return NodeRelease{Version: "0.0.1", Hash: "abcdef123", Image: "docker.io/" + NodeImage, Platform: "linux/amd64", Channel: "stable", Rollback: "restore-nodemgt-v1", MinHead: "0.0.1", FromVersions: []string{"0.2.1-enb-test"}, PublishedAt: "2026-11-27T00:00:00Z"}
+	return NodeRelease{Version: "0.0.1", Hash: "abcdef123", Image: "docker.io/nodokaqwq/enb-node@sha256:" + strings.Repeat("a", 64), Platform: "linux/amd64", Channel: "stable", Rollback: "restore-nodemgt-v1", MinHead: "0.0.1", FromVersions: []string{"0.2.1-enb-test"}, PublishedAt: "2026-11-27T00:00:00Z"}
 }
 
 func TestNodeUpgradeScriptsPreserveAndRollback(t *testing.T) {
@@ -68,18 +68,20 @@ case "$*" in
 *"config --services"*) echo node;;
 *"config --images"*) echo '` + NodeImage + `';;
 *"ps --status running"*) if [ ! -f "$TEST_HOME/stopped" ]; then echo container-id; fi;;
+"image inspect -f {{join .RepoDigests"*) echo 'docker.io/nodokaqwq/enb-node@sha256:` + strings.Repeat("a", 64) + `';;
 "inspect -f {{.Image}}"*) echo sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;;
-"inspect -f {{.State.Running}}"*) echo false;;
+"inspect -f {{.State.Running}}"*) if [ -f "$TEST_HOME/stopped" ]; then echo false; else echo true; fi;;
 "inspect -f {{range .Mounts}}"*) if [ "$TEST_MODE" = extra-mount ]; then echo extra; else echo "bind $TEST_HOME/enb/node/nodemgt /app/nodemgt"; fi;;
 "pull"*) if [ "$TEST_MODE" = pull-failed ]; then exit 1; fi;;
 "image inspect -f {{.Os}}/{{.Architecture}}"*) echo linux/amd64;;
 "image inspect -f {{.Id}}"*) echo sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;;
+"image inspect "*) test "$TEST_MODE" != pull-failed;;
 "run"*) echo --remote-permissions;;
 *"stop -t 30 node"*) touch "$TEST_HOME/stopped";;
 *"up -d"*) rm -f "$TEST_HOME/stopped"; echo new > nodemgt/state; echo up >> "$TEST_HOME/log";;
 esac
 `
-			for name, body := range map[string]string{"docker": fake, "sync": "#!/bin/sh\nexit 0\n", "uname": "#!/bin/sh\necho x86_64\n"} {
+			for name, body := range map[string]string{"docker": fake, "nohup": "#!/bin/sh\nexit 0\n", "sync": "#!/bin/sh\nexit 0\n", "uname": "#!/bin/sh\necho x86_64\n"} {
 				_ = os.WriteFile(filepath.Join(bin, name), []byte(body), 0700)
 			}
 			runScript := func(action string) error {

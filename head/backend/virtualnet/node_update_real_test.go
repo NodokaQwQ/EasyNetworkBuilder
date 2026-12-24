@@ -22,7 +22,7 @@ func TestNodePermissionsMigrationRealCompose(t *testing.T) {
 	project := "enb-migration-" + filepath.Base(home)
 	project = strings.ToLower(strings.ReplaceAll(project, "_", "-"))
 	release := testNodeRelease()
-	release.Image = "docker.io/nodokaqwq/enb@sha256:04f716e274957d78ce4bfef155b82ccbb9ca1ab70eaae4d80ae3f3a47cc24d6b"
+	release.Image = "docker.io/nodokaqwq/enb-node@sha256:095dd2b397cffc5ff4228b3c1fa65c90f7ea36704eb4773f9b16dce24ae9ca31"
 	release.FromVersions = []string{"0.2.1-enb-permissions.1"}
 	// Explicit immutable images let release acceptance exercise a new pair
 	// without changing the historical migration fixture or any live deployment.

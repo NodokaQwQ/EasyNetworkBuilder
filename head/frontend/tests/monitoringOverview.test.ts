@@ -34,3 +34,25 @@ test("route slices count active tasks without double counting blocked nodes", ()
   assert.deepEqual(routeDistribution({ active: 10, healthy: 4, switched: 2, abnormal: 1, suspected_blocked: 2 }),
     { healthy: 4, switched: 2, abnormal: 1, other: 3 });
 });
+
+test("numeric task tags match the string selection", () => {
+  const data: PingWindow = { start, end, series: [{ entity_id: "a", tags: { task_id: 7 }, metric_key: "ping.latency_ms", interval_seconds: 60, points: [{ time: start, value: 30 }] }] };
+  assert.equal(pingTrend(data, "ping.latency_ms", "a", "7").average, 30);
+  assert.equal(pingTrend(data, "ping.latency_ms", "a", "8").average, null);
+});
+
+test("all-lost buckets are gaps and do not lower the latency average", () => {
+  const times = [start, "2026-01-01T00:01:00Z", "2026-01-01T00:02:00Z"];
+  const data: PingWindow = { start, end, series: [
+    { entity_id: "a", tags: { task_id: "1" }, metric_key: "ping.latency_ms", interval_seconds: 60,
+      points: times.map((time, i) => ({ time, value: [20, 0, 100][i], count: 10 })) },
+    { entity_id: "a", tags: { task_id: "1" }, metric_key: "ping.loss", interval_seconds: 60,
+      points: times.map((time, i) => ({ time, value: [0, 1, 0.5][i], count: 10 })) },
+  ] };
+  const result = pingTrend(data, "ping.latency_ms", "", "1");
+  assert.deepEqual(result.points.map(p => p.value), [20, null, 100]);
+  assert.equal(result.average, (20 * 10 + 100 * 5) / 15);
+  data.series.forEach(s => { s.points = [s.points[1]]; });
+  assert.equal(pingTrend(data, "ping.latency_ms", "a", "1").average, null);
+  assert.equal(pingTrend(data, "ping.loss", "a", "1").average, 100);
+});

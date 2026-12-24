@@ -259,10 +259,12 @@ func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		return nil, e
 	}
 	var q struct {
-		PeerID string `json:"peer_id"`
+		PeerID    string    `json:"peer_id"`
+		UpdatedAt time.Time `json:"updated_at"`
+		Confirmed bool      `json:"confirmed"`
 	}
-	if e := req.BindParams(&q); e != nil || q.PeerID == "" || strings.HasPrefix(q.PeerID, "host:") {
-		return nil, virtualnetError(errors.New("invalid request"))
+	if e := req.BindParams(&q); e != nil || q.PeerID == "" || q.UpdatedAt.IsZero() || !q.Confirmed || strings.HasPrefix(q.PeerID, "host:") {
+		return nil, virtualnetError(errors.New("explicit credential removal confirmation and revision required"))
 	}
 	if !virtualnetDeployment.TryLock() {
 		return nil, virtualnetError(errors.New("a deployment is in progress"))
@@ -273,6 +275,9 @@ func virtualnetDelete(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 	forget := func() error { return virtualnet.ForgetCredentials(db, q.PeerID) }
 	if db.First(&linked, "peer_id = ?", q.PeerID).Error != nil {
 		return nil, virtualnetError(errors.New("SSH profile not found"))
+	}
+	if !linked.UpdatedAt.Equal(q.UpdatedAt) {
+		return nil, virtualnetError(errors.New("SSH profile changed; refresh before removing credentials"))
 	}
 	if linked.HostID != "" {
 		forget = func() error { return virtualnet.ForgetNetworkHost(db, linked.HostID) }
@@ -433,7 +438,8 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 		p.NodeUUID = id
 		// Persist the association before touching the remote host. Retain it on failure for investigation;
 		// never create a second token or silently overwrite a partial installation on retry.
-		if e := db.Model(&virtualnet.Profile{}).Where("peer_id = ?", p.PeerID).Update("node_uuid", id).Error; e != nil {
+		association := db.Model(&virtualnet.Profile{}).Where("peer_id = ?", p.PeerID).Update("node_uuid", id)
+		if association.Error != nil || association.RowsAffected != 1 {
 			update("failed", "registration", "could not save Node association")
 			return
 		}
@@ -451,7 +457,8 @@ func virtualnetDeploy(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.J
 			update("failed", "compose", e.Error()+"; partial installation is preserved; inspect enb/node in the SSH login user's home before retrying")
 			return
 		}
-		if e := db.Model(&virtualnet.Profile{}).Where("peer_id = ?", p.PeerID).Update("paused", false).Error; e != nil {
+		state := db.Model(&virtualnet.Profile{}).Where("peer_id = ?", p.PeerID).Update("paused", false)
+		if state.Error != nil || state.RowsAffected != 1 {
 			update("failed", "compose", "container started but deployment state could not be saved")
 			return
 		}

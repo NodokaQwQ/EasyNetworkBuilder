@@ -28,8 +28,12 @@ type LibraryCertificate = { id: string; domain: string; not_after?: string; stat
 type ProxyPreview = { site: NginxProxy; config: string };
 const emptySite: NginxProxy = { domain: "", upstream: "", tls: "off" };
 
-export default function NginxProxyManager({ hostID, refresh, disabled, onAction }: {
+export default function NginxProxyManager({ hostID, refresh, grantVersion, grant, pageID, onGrant, disabled, onAction }: {
   hostID: string;
+  grantVersion: number;
+  grant: string;
+  pageID: string;
+  onGrant: (grant: string) => void;
   refresh: number;
   disabled: boolean;
   onAction: (action: NginxProxyOperation) => void;
@@ -52,15 +56,21 @@ export default function NginxProxyManager({ hostID, refresh, disabled, onAction 
     setLoading(true);
     setListReady(false);
     setError("");
-    void callViaHTTP<unknown, NginxResult>("admin:services.nginx", { profile_id: hostID, action: "proxy-list" }, { timeout: 70_000 }).then(result => {
+    if (!grant) {
+      setError("请先完成远程管理授权");
+      setLoading(false);
+      return () => { live = false; };
+    }
+    void callViaHTTP<unknown, NginxResult>("admin:services.nginx", { profile_id: hostID, action: "proxy-list", confirmed: true, grant, page_id: pageID }, { timeout: 70_000 }).then(result => {
       if (result.error) throw Error(result.error);
+      if (result.next_grant) onGrant(result.next_grant);
       if (live) {
         setSites(result.sites ?? []);
         setListReady(true);
       }
     }).catch(e => { if (live) setError(String(e)); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [callViaHTTP, hostID, refresh]);
+  }, [callViaHTTP, hostID, refresh, grantVersion, grant, pageID, onGrant]);
 
   useEffect(() => {
     if (site.tls !== "library") return;

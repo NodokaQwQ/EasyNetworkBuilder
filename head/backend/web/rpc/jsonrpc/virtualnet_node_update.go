@@ -11,6 +11,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/releasefeed"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils"
+	logger "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/utils/log"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
 	agent_runtime "github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/agent"
 	"github.com/google/uuid"
@@ -85,6 +86,17 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		return nil, virtualnetError(errors.New("associated running managed Node required"))
 	}
 	db := dbcore.GetDBInstance()
+	var runningJobs []virtualnet.Job
+	if err := db.Where("peer_id = ? AND status = ?", p.PeerID, "running").Find(&runningJobs).Error; err != nil {
+		return nil, virtualnetError(errors.New("could not inspect unfinished deployment tasks"))
+	}
+	for _, running := range runningJobs {
+		if strings.HasPrefix(running.Stage, "node_update_") && !running.UpdatedAt.IsZero() && time.Since(running.UpdatedAt) > 30*time.Minute {
+			if err := virtualnet.UpdateJob(db, running.ID, p.NodeUUID, "rollback_failed", "node_update_interrupted", "Head stopped during Node update; inspect the remote transaction before retrying"); err != nil {
+				return nil, virtualnetError(err)
+			}
+		}
+	}
 	policy, err := virtualnet.LoadPolicy(db, p.PeerID)
 	if err != nil {
 		return nil, virtualnetError(err)
@@ -144,7 +156,30 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 			return virtualnet.UpdateJob(db, id, p.NodeUUID, status, stage, message)
 		}
 		started := time.Now().UTC()
-		err := virtualnet.NodeUpdate(operation, p, release, id, "prepare")
+		var donors []virtualnet.Profile
+		var profiles []virtualnet.Profile
+		var policies []virtualnet.Policy
+		if db.Find(&profiles).Error == nil && db.Find(&policies).Error == nil {
+			if discovery, discoveryErr := virtualnet.Discover(operation); discoveryErr == nil {
+				donors = virtualnet.RelayCandidates(discovery.Peers, profiles, policies, p.PeerID)
+			}
+		}
+		preparedImage, imageErr := virtualnet.EnsureDeploymentImage(operation, p, donors, release)
+		prepared := release
+		if imageErr == nil {
+			prepared.Image = preparedImage
+		}
+		err := imageErr
+		if err == nil {
+			err = update("running", "node_update_prepared_image", "")
+		}
+		if err != nil {
+			if update("failed", "node_update_prepared_image", err.Error()) != nil {
+				logger.Errorf("virtualnet", "Node update %s image preparation failure could not be saved", id)
+			}
+			return
+		}
+		err = virtualnet.NodeUpdate(operation, p, prepared, id, "prepare")
 		if err == nil {
 			err = update("running", "node_update_awaiting_agent", "")
 		}
@@ -154,15 +189,20 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 			done()
 		}
 		if err == nil {
-			err = virtualnet.NodeUpdate(operation, p, release, id, "commit")
+			err = virtualnet.NodeUpdate(operation, p, prepared, id, "commit")
 		}
 		if err == nil {
 			// Preserve every permission; only record the successfully verified image.
-			if e := db.Model(&virtualnet.Policy{}).Where("peer_id = ?", p.PeerID).Updates(map[string]any{"node_image": policyImage, "revision": policy.Revision + 1}).Error; e != nil {
-				_ = update("failed", "node_update_state", "Node upgraded but policy image state could not be saved; inspect before changing permissions")
+			result := db.Model(&virtualnet.Policy{}).Where("peer_id = ? AND revision = ?", p.PeerID, policy.Revision).Updates(map[string]any{"node_image": policyImage, "revision": policy.Revision + 1})
+			if result.Error != nil || result.RowsAffected != 1 {
+				if update("rollback_failed", "node_update_state", "Node upgraded but policy image state could not be saved; inspect before changing permissions") != nil {
+					logger.Errorf("virtualnet", "Node %s upgraded but policy state persistence failed", id)
+				}
 				return
 			}
-			_ = update("succeeded", "node_update_complete", "")
+			if update("succeeded", "node_update_complete", "") != nil {
+				logger.Errorf("virtualnet", "Node update %s completed but final status persistence failed", id)
+			}
 			return
 		}
 		_ = update("running", "node_update_rollback", "Upgrade not confirmed; attempting previous image and snapshot")
@@ -170,7 +210,7 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 		defer done()
 		before, _ := agent_runtime.ActiveConnectionID(p.NodeUUID)
 		after := time.Now().UTC()
-		if e := virtualnet.NodeUpdate(rollback, p, release, id, "rollback"); e != nil {
+		if e := virtualnet.NodeUpdate(rollback, p, prepared, id, "rollback"); e != nil {
 			_ = update("rollback_failed", "node_update_manual_recovery", "SSH rollback failed; installation/transaction backups retained; host inspection required")
 			return
 		}
@@ -182,7 +222,7 @@ func virtualnetNodeUpdate(ctx context.Context, req *rpc.JsonRpcRequest) (any, *r
 				return
 			}
 		}
-		if e := virtualnet.NodeUpdate(rollback, p, release, id, "finish_rollback"); e != nil {
+		if e := virtualnet.NodeUpdate(rollback, p, prepared, id, "finish_rollback"); e != nil {
 			_ = update("rollback_failed", "node_update_manual_recovery", "Could not finalize rollback marker")
 			return
 		}

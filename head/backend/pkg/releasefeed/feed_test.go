@@ -10,14 +10,14 @@ import (
 )
 
 func validRelease() Release {
-	return Release{Version: "0.0.1", Hash: "abcdef123", Image: "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("a", 64), Platform: "linux/amd64", Channel: "stable", Rollback: "restore-nodemgt-v1", MinHead: "0.0.1", FromVersions: []string{"0.2.1-enb-test"}, PublishedAt: "2026-11-27T00:00:00Z"}
+	return Release{Version: "0.0.1", Hash: "abcdef123", Image: "docker.io/nodokaqwq/enb-node@sha256:" + strings.Repeat("a", 64), Platform: "linux/amd64", Channel: "stable", Rollback: "restore-nodemgt-v1", MinHead: "0.0.1", FromVersions: []string{"0.2.1-enb-test"}, PublishedAt: "2026-11-27T00:00:00Z"}
 }
 
 func TestLatestNodeForInstall(t *testing.T) {
 	old := validRelease()
 	newer := old
 	newer.Version = "0.0.9"
-	newer.Image = "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("b", 64)
+	newer.Image = "docker.io/nodokaqwq/enb-node@sha256:" + strings.Repeat("b", 64)
 	future := old
 	future.Version = "0.0.10"
 	future.MinHead = "0.0.3"
@@ -51,7 +51,7 @@ func TestDeprecatedNodeReleaseIsNotSelected(t *testing.T) {
 	deprecated := Release{
 		Version:      "0.9.0",
 		Hash:         "abcdef123",
-		Image:        "docker.io/nodokaqwq/enb@sha256:" + strings.Repeat("a", 64),
+		Image:        "docker.io/nodokaqwq/enb-node@sha256:" + strings.Repeat("a", 64),
 		Platform:     "linux/amd64",
 		Channel:      "stable",
 		Deprecated:   true,
@@ -163,13 +163,23 @@ func TestStandaloneNodeReleaseMigration(t *testing.T) {
 }
 
 func TestStrictCatalogAndImmutableImages(t *testing.T) {
-	for _, mode := range []string{"valid", "mutable", "duplicate", "component", "version", "timestamp", "head"} {
+	for _, mode := range []string{"valid", "mutable", "duplicate", "component", "version", "timestamp", "head", "tag", "preview", "line", "installable"} {
 		t.Run(mode, func(t *testing.T) {
 			r := validRelease()
+			installable := true
+			r.Line, r.License, r.SourceTag, r.Installable = "gpl", "GPL-3.0", "node-v"+r.Version, &installable
 			c := Catalog{Schema: 1, Component: "node", Releases: []Release{r}}
 			switch mode {
+			case "tag":
+				c.Releases[0].SourceTag = "node-v0.0.2"
+			case "preview":
+				c.Releases[0].Prerelease = true
+			case "line":
+				c.Releases[0].Line = "mit"
+			case "installable":
+				c.Releases[0].Installable = nil
 			case "mutable":
-				c.Releases[0].Image = "docker.io/nodokaqwq/enb:node-latest"
+				c.Releases[0].Image = "docker.io/nodokaqwq/enb-node:node-latest"
 			case "duplicate":
 				c.Releases = append(c.Releases, r)
 			case "component":
@@ -187,6 +197,32 @@ func TestStrictCatalogAndImmutableImages(t *testing.T) {
 				t.Fatal("unexpected validation", err)
 			}
 		})
+	}
+}
+
+func TestReleaseImageRepositoryIsBoundToComponent(t *testing.T) {
+	node := validRelease()
+	head := node
+	head.Rollback = "restore-data-v1"
+	head.Image = strings.Replace(node.Image, "/enb-node@", "/enb@", 1)
+	if err := node.Validate("node"); err != nil {
+		t.Fatal(err)
+	}
+	if err := head.Validate("head"); err != nil {
+		t.Fatal(err)
+	}
+	for _, component := range []string{"node", "head"} {
+		wrong := node
+		if component == "head" {
+			wrong = head
+		}
+		wrong.Image = strings.Replace(wrong.Image, "/enb-node@", "/enb@", 1)
+		if component == "head" {
+			wrong.Image = strings.Replace(wrong.Image, "/enb@", "/enb-node@", 1)
+		}
+		if err := wrong.Validate(component); err == nil {
+			t.Fatal("accepted release image from another component", component)
+		}
 	}
 }
 

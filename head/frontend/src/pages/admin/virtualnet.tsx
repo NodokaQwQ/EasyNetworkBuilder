@@ -382,7 +382,7 @@ export default function VirtualNetwork() {
       </Stack></DialogContent>
       <DialogActions>
         <Button disabled={busy} onClick={() => setForgetConfirm(null)}>{t("virtualnet.cancel")}</Button>
-        <Button variant="contained" color="warning" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => forgetConfirm && void action(async () => { await call("admin:virtualnet.delete", { peer_id: forgetConfirm.id }); setForgetConfirm(null); await refresh(); })}>{t("virtualnet.forget")}</Button>
+        <Button variant="contained" color="warning" disabled={busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined} onClick={() => forgetConfirm && void action(async () => { const profile = profiles.find(item => item.peer_id === forgetConfirm.id); if (!profile) throw Error("设备记录已变化，请刷新后重试"); await call("admin:virtualnet.delete", { peer_id: forgetConfirm.id, updated_at: profile.updated_at, confirmed: true }); setForgetConfirm(null); await refresh(); })}>{t("virtualnet.forget")}</Button>
       </DialogActions>
     </Dialog>
     <Box />

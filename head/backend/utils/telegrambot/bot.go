@@ -46,22 +46,19 @@ func ParseConfig(raw string) (telegram.Addition, error) {
 			return cfg, errors.New("Telegram admin user ID must be a positive integer")
 		}
 	}
+	endpoint, err := telegram.APIEndpoint(cfg.Endpoint)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Endpoint = endpoint
 	if !cfg.CommandsEnabled {
 		return cfg, nil
 	}
 	cfg.ChatID = strings.TrimSpace(cfg.ChatID)
 	cfg.MessageThreadID = strings.TrimSpace(cfg.MessageThreadID)
 	cfg.BotToken = strings.TrimSpace(cfg.BotToken)
-	cfg.Endpoint = strings.TrimSpace(cfg.Endpoint)
 	if cfg.BotToken == "" {
 		return cfg, errors.New("Telegram commands require a bot token")
-	}
-	if cfg.Endpoint == "" {
-		cfg.Endpoint = "https://api.telegram.org/bot"
-	}
-	u, err := url.Parse(cfg.Endpoint)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.RawQuery != "" || u.Fragment != "" {
-		return cfg, errors.New("invalid Telegram API endpoint")
 	}
 	if id, err := strconv.ParseInt(cfg.ChatID, 10, 64); err != nil || id == 0 || strconv.FormatInt(id, 10) != cfg.ChatID {
 		return cfg, errors.New("Telegram commands require a numeric chat ID")

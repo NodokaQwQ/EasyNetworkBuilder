@@ -188,11 +188,11 @@ func ReadHostTOML(ctx context.Context, p Profile, h NetworkHost) (string, error)
 // belong to the removed managed host. Matching is deliberately limited to the
 // host's planned address/name and listener ports; arbitrary peer URIs are never
 // treated as aliases for a different server.
-func RemoveNetworkPeerEntries(peers []string, h NetworkHost) ([]string, bool) {
+func RemoveNetworkPeerEntries(peers []string, h NetworkHost, aliases ...string) ([]string, bool) {
 	result := make([]string, 0, len(peers))
 	changed := false
 	for _, peer := range peers {
-		if networkPeerMatchesHost(peer, h) {
+		if networkPeerMatchesHost(peer, h, aliases...) {
 			changed = true
 			continue
 		}
@@ -204,7 +204,7 @@ func RemoveNetworkPeerEntries(peers []string, h NetworkHost) ([]string, bool) {
 // RemovePeerFromTOML removes every matching entry point from a managed host's
 // current file. It keeps all other supported fields, including local identity
 // and ACL settings, and validates the generated candidate before returning it.
-func RemovePeerFromTOML(text string, h NetworkHost) (string, bool, error) {
+func RemovePeerFromTOML(text string, h NetworkHost, aliases ...string) (string, bool, error) {
 	doc, err := DecodeNetworkTOML(text)
 	if err != nil {
 		return "", false, err
@@ -221,7 +221,7 @@ func RemovePeerFromTOML(text string, h NetworkHost) (string, bool, error) {
 			return "", false, errors.New("invalid EasyTier peer entry")
 		}
 		uri, ok := peer["uri"].(string)
-		if ok && networkPeerMatchesHost(uri, h) {
+		if ok && networkPeerMatchesHost(uri, h, aliases...) {
 			changed = true
 			continue
 		}
@@ -241,7 +241,7 @@ func RemovePeerFromTOML(text string, h NetworkHost) (string, bool, error) {
 	return candidate, true, nil
 }
 
-func networkPeerMatchesHost(raw string, h NetworkHost) bool {
+func networkPeerMatchesHost(raw string, h NetworkHost, aliases ...string) bool {
 	u, err := url.Parse(strings.TrimSuffix(strings.TrimSpace(raw), "/"))
 	if err != nil || u.Hostname() == "" || u.Port() == "" {
 		return false
@@ -257,11 +257,76 @@ func networkPeerMatchesHost(raw string, h NetworkHost) bool {
 		return false
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	return host == strings.TrimSuffix(strings.ToLower(h.Hostname), ".") || host == strings.ToLower(h.IPv4)
+	if host == strings.TrimSuffix(strings.ToLower(h.Hostname), ".") || host == strings.ToLower(h.IPv4) {
+		return true
+	}
+	for _, alias := range aliases {
+		alias = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(alias)), ".")
+		if alias != "" && host == alias {
+			return true
+		}
+		peerIP, peerErr := netip.ParseAddr(host)
+		aliasIP, aliasErr := netip.ParseAddr(alias)
+		if peerErr == nil && aliasErr == nil && peerIP.Unmap() == aliasIP.Unmap() {
+			return true
+		}
+	}
+	return false
 }
 
-// StopNetworkHost is intentionally a final, non-transactional action. The
-// caller has already removed the Head record and cleaned surviving members.
+// networkStopScript is deliberately idempotent. A lost SSH response after a
+// successful stop must not make the second removal attempt impossible because
+// the owned container is no longer running.
+func networkStopScript(h NetworkHost) string {
+	if h.ContainerID != "" {
+		if !containerIDPattern.MatchString(h.ContainerID) || !safeConfigPath(h.ConfigPath) {
+			return "exit 1\n"
+		}
+		return `set -eu
+enb_id=` + quote(h.ContainerID) + `
+if ! docker inspect "$enb_id" >/dev/null 2>&1; then exit 0; fi
+test "$(docker inspect -f '{{.Config.Image}}' "$enb_id")" = ` + quote(EasyTierImage) + `
+test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$enb_id")" = host
+test "$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' "$enb_id")" = none
+test "$(docker inspect -f ` + quote(`{{range .Mounts}}{{if eq .Source `+strconv.Quote(h.ConfigPath)+`}}{{.Destination}}{{end}}{{end}}`) + ` "$enb_id")" = /config/network.toml
+if [ "$(docker inspect -f '{{.State.Running}}' "$enb_id")" = true ]; then
+  docker stop "$enb_id" >/dev/null 2>&1 || true
+fi
+test "$(docker inspect -f '{{.State.Running}}' "$enb_id")" = false
+`
+	}
+	return `set -eu
+case "$1" in /*) ;; *) exit 1;; esac
+enb_home=$(cd -P "$1" && pwd)
+test ! -L "$enb_home/enb"
+enb_target="$enb_home/enb/easytier"
+test ! -L "$enb_target"
+enb_ids=$(docker ps -aq --filter label=com.docker.compose.project=enb-managed-easytier)
+for enb_id in $(docker ps -aq --filter label=com.docker.compose.project); do
+  enb_dir=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$enb_id")
+  enb_project=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$enb_id")
+  if [ "$enb_dir" = "$enb_target" ] && [ "$enb_project" != enb-managed-easytier ]; then exit 1; fi
+done
+for enb_id in $enb_ids; do
+  test "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$enb_id")" = "$enb_target"
+  test "$(docker inspect -f '{{.Config.Image}}' "$enb_id")" = ` + quote(EasyTierImage) + `
+done
+if [ ! -e "$enb_target" ]; then
+  for enb_id in $enb_ids; do docker rm -f "$enb_id" >/dev/null 2>&1 || exit 1; done
+  test -z "$(docker ps -aq --filter label=com.docker.compose.project=enb-managed-easytier)"
+  exit 0
+fi
+test -f "$enb_target/compose.yaml"
+test ! -L "$enb_target/compose.yaml"
+if [ -z "$enb_ids" ]; then exit 0; fi
+test "$(docker compose -p enb-managed-easytier -f "$enb_target/compose.yaml" config --services)" = easytier
+docker compose -p enb-managed-easytier -f "$enb_target/compose.yaml" down --remove-orphans
+test -z "$(docker ps -aq --filter label=com.docker.compose.project=enb-managed-easytier)"
+`
+}
+
+// StopNetworkHost is intentionally the last remote action. Its caller keeps
+// the Head records and credentials until this idempotent stop succeeds.
 func StopNetworkHost(ctx context.Context, p Profile, h NetworkHost) error {
 	p, err := BootstrapProfile(ctx, p)
 	if err != nil {
@@ -272,19 +337,7 @@ func StopNetworkHost(ctx context.Context, p Profile, h NetworkHost) error {
 		return err
 	}
 	defer c.Close()
-	script := networkContainerScript(h)
-	if h.ContainerID != "" {
-		script += `
-docker stop "$enb_id" >/dev/null 2>&1 || true
-test "$(docker inspect -f '{{.State.Running}}' "$enb_id")" = false
-`
-	} else {
-		script += `
-docker compose -p enb-managed-easytier -f "$enb_target/compose.yaml" down --remove-orphans
-test -z "$(docker ps -aq --filter label=com.docker.compose.project=enb-managed-easytier)"
-`
-	}
-	if err := run(ctx, c, p, script, ""); err != nil {
+	if err := run(ctx, c, p, networkStopScript(h), ""); err != nil {
 		return errors.New("could not stop the managed EasyTier instance; verify the target manually")
 	}
 	return nil
@@ -299,7 +352,7 @@ type ConfigTransaction struct {
 }
 
 func transactionDirectory(id string) string {
-	if _, err := uuid.Parse(id); err != nil {
+	if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
 		return "exit 1\n"
 	}
 	return `case "$1" in /*) ;; *) exit 1;; esac
@@ -347,6 +400,8 @@ mkdir "$enb_tx"
 exec 9< "$enb_home/enb"
 flock -n 9
 test ! -e "$enb_home/enb/.et-edit-active"
+enb_tx_ready=no
+trap 'if [ "$enb_tx_ready" = no ]; then rm -rf -- "$enb_tx"; fi' EXIT
 test "$(sha256sum "$enb_config" | cut -d' ' -f1)" = ` + quote(expected) + `
 cat > "$enb_tx/candidate.toml"
 test "$(stat -c %s "$enb_tx/candidate.toml")" -le 65536
@@ -355,19 +410,21 @@ cp -p -- "$enb_config" "$enb_tx/previous.toml"
 chmod 600 "$enb_tx/previous.toml" "$enb_tx/candidate.toml"
 printf '%s\n' "$enb_config" > "$enb_tx/path"
 printf '%s\n' "$enb_id" > "$enb_tx/container"
-printf '%s\n' "$enb_tx" > "$enb_home/enb/.et-edit-active"
 cat > "$enb_tx/rollback.sh" <<'ENB_ROLLBACK'
 #!/bin/sh
 set -eu
 tx=$1
-exec 8< "$tx"
-flock -x 8
 test ! -e "$tx/committed" || exit 0
 test ! -e "$tx/rolled-back" || exit 0
+test "$(cat "$(dirname "$tx")/.et-edit-active")" = "$tx"
 config=$(cat "$tx/path")
 id=$(cat "$tx/container")
 test -f "$config"; test ! -L "$config"
-timeout -k 5 20 docker stop "$id" >/dev/null 2>&1
+test "$(docker inspect -f '{{.Config.Image}}' "$id")" = ` + quote(EasyTierImage) + `
+test "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config/network.toml"}}{{.Source}}{{end}}{{end}}' "$id")" = "$config"
+if docker inspect -f '{{.State.Running}}' "$id" >/dev/null 2>&1; then
+  timeout -k 5 20 docker stop "$id" >/dev/null 2>&1 || test "$(docker inspect -f '{{.State.Running}}' "$id")" = false
+fi
 cat "$tx/previous.toml" > "$config"
 chmod 600 "$config"
 timeout -k 5 30 docker start "$id" >/dev/null 2>&1
@@ -375,7 +432,10 @@ touch "$tx/rolled-back"
 rm -f -- "$(dirname "$tx")/.et-edit-active"
 ENB_ROLLBACK
 chmod 700 "$enb_tx/rollback.sh"
-nohup sh -c 'sleep 900; exec sh "$1/rollback.sh" "$1"' enb "$enb_tx" </dev/null >/dev/null 2>&1 9>&- &
+nohup sh -c 'sleep 900; exec 9< "$1/.."; flock -x 9; exec sh "$1/rollback.sh" "$1"' enb "$enb_tx" </dev/null >/dev/null 2>&1 9>&- &
+printf '%s\n' "$enb_tx" > "$enb_home/enb/.et-edit-active"
+enb_tx_ready=yes
+trap - EXIT
 timeout -k 5 20 docker stop "$enb_id" >/dev/null
 # Keep the inode: replacing a bind-mounted file would leave the old inode mounted.
 cat "$enb_tx/candidate.toml" > "$enb_config"
@@ -396,12 +456,18 @@ func FinishHostConfig(ctx context.Context, tx ConfigTransaction, commit bool) er
 		return err
 	}
 	defer c.Close()
-	script := "set -eu\n" + transactionDirectory(tx.ID)
+	script := "set -eu\n" + transactionDirectory(tx.ID) + `exec 9< "$enb_home/enb"; flock -x 9
+`
 	if commit {
+		script = "set -eu\n" + networkConfigGuard(tx.Host) + transactionDirectory(tx.ID) + `exec 9< "$enb_home/enb"; flock -x 9
+`
 		script += `exec 8< "$enb_tx"; flock -x 8
 test ! -e "$enb_tx/rolled-back"
 test -f "$enb_tx/previous.toml"
 test -f "$enb_tx/candidate.toml"
+test "$(cat "$enb_home/enb/.et-edit-active")" = "$enb_tx"
+test "$(sha256sum "$enb_config" | cut -d' ' -f1)" = "$(sha256sum "$enb_tx/candidate.toml" | cut -d' ' -f1)"
+test "$(docker inspect -f '{{.State.Running}}' "$enb_id")" = true
 touch "$enb_tx/committed"
 rm -f -- "$enb_home/enb/.et-edit-active"
 `

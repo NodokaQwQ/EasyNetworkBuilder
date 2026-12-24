@@ -294,12 +294,7 @@ const NodeImage = "nodokaqwq/enb@sha256:218003521e37d3b7bab117532447cbcd040f9a86
 const LegacyNodeImage = "nodokaqwq/enb@sha256:f54d72ae95071ffde78118248e5dce868c8e02ae50682689e318d1ddddc7ae96"
 
 func managedBaseImageGuard() string {
-	return `enb_base_image=$(docker compose -p enb-managed-node -f compose.yaml config --images)
-test -n "$enb_base_image"
-printf '%s\n' "$enb_base_image" | awk '
-  NF != 1 || $0 !~ /^((docker[.]io\/)?nodokaqwq\/(enb|enb-node)@)?sha256:[0-9a-f]{64}$/ { exit 1 }
-'
-`
+	return managedComposeImageGuard("docker compose -p enb-managed-node -f compose.yaml")
 }
 
 // Only the host's default-route public IPv6 is advertised, not overlay/bridge IPs.
@@ -403,7 +398,7 @@ func DeployPrepared(ctx context.Context, p Profile, compose string, overwrite bo
 	}
 	defer c.Close()
 	script := deploymentScript(overwrite)
-	script = strings.Replace(script, `docker compose --env-file "$enb_stage/.env" -p enb-managed-node -f "$enb_stage/compose.yaml" pull || exit 75`, "", 1)
+	script = strings.Replace(script, `timeout -s TERM -k 5 180 docker compose --env-file "$enb_stage/.env" -p enb-managed-node -f "$enb_stage/compose.yaml" pull || exit 75`, "", 1)
 	script = strings.Replace(script, "enb-managed-node up -d", "enb-managed-node up -d --pull never", 1)
 	return run(ctx, c, p, script, compose)
 }
@@ -424,6 +419,7 @@ test "$(uname -s)" = Linux
 case "$(uname -m)" in x86_64|amd64) ;; *) exit 1;; esac
 docker compose version >/dev/null
 docker info >/dev/null
+command -v timeout >/dev/null
 ` + managedProjectGuard + `
 umask 077
 mkdir -p "$enb_parent"
@@ -439,8 +435,9 @@ cat > "$enb_stage/compose.yaml"
 ` + hostIPv6Report + hostNICReport + `
 )
 docker compose --env-file "$enb_stage/.env" -p enb-managed-node -f "$enb_stage/compose.yaml" config --quiet || exit 74
-docker compose --env-file "$enb_stage/.env" -p enb-managed-node -f "$enb_stage/compose.yaml" pull || exit 75
-`
+` + managedComposeImageGuard("docker compose --env-file \"$enb_stage/.env\" -p enb-managed-node -f \"$enb_stage/compose.yaml\"") + `
+timeout -s TERM -k 5 180 docker compose --env-file "$enb_stage/.env" -p enb-managed-node -f "$enb_stage/compose.yaml" pull || exit 75
+` + managedImageReadyGuard()
 	if overwrite {
 		script += `
 # Validate ownership again immediately before the destructive operation.
@@ -473,7 +470,9 @@ if ! docker compose -p enb-managed-node up -d; then
   docker compose -p enb-managed-node stop || true
   exit 76
 fi
-test -n "$(docker compose -p enb-managed-node ps --status running -q node)" || exit 76
+enb_id=$(docker compose -p enb-managed-node ps --status running -q node)
+test -n "$enb_id" || exit 76
+test "$(docker inspect -f '{{.Image}}' "$enb_id")" = "$(docker image inspect -f '{{.Id}}' "$enb_images")" || exit 76
 `
 	return script
 }
@@ -495,12 +494,14 @@ func lifecycleScript(resume bool) string {
 test "$(uname -s)" = Linux
 docker compose version >/dev/null
 docker info >/dev/null
+command -v timeout >/dev/null
 test -d "$enb_target"
 test -f "$enb_target/compose.yaml"
 test ! -L "$enb_target/compose.yaml"
 test ! -L "$enb_target/.env"
 test ! -L "$enb_target/permissions.yaml"
 test ! -L "$enb_target/node-version.yaml"
+test ! -e "$enb_target/.enb-update-active"
 ` + managedProjectGuard + `
 command -v flock >/dev/null
 exec 9< "$enb_parent"
@@ -522,9 +523,16 @@ if [ -f permissions.yaml ]; then set -- "$@" -f permissions.yaml; fi
 if [ -f node-version.yaml ]; then set -- "$@" -f node-version.yaml; fi
 docker compose "$@" config --quiet
 test "$(docker compose "$@" config --services)" = node
-docker compose "$@" pull node
-docker compose "$@" up -d --no-deps node
-test -n "$(docker compose "$@" ps --status running -q node)"
+` + managedComposeImageGuard("docker compose \"$@\"") + `
+case "$enb_images" in
+  sha256:*) docker image inspect "$enb_images" >/dev/null 2>&1 ;;
+  *) timeout -s TERM -k 5 180 docker compose "$@" pull node ;;
+esac
+` + managedImageReadyGuard() + `
+docker compose "$@" up -d --no-deps --pull never node
+enb_id=$(docker compose "$@" ps --status running -q node)
+test -n "$enb_id"
+test "$(docker inspect -f '{{.Image}}' "$enb_id")" = "$(docker image inspect -f '{{.Id}}' "$enb_images")"
 `
 	} else {
 		script += `

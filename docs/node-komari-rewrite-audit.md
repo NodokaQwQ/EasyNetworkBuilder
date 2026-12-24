@@ -1,5 +1,8 @@
 # Node 与 Komari Agent 重写审计
 
+> 历史记录：本文记录独立拆仓前的 Node/Komari 迁移评估，不描述当前
+> `EasyNetworkBuilder-Node` 仓库的最新实现或发布状态。
+
 核查日期：2026-12-23。对比当前 `node/`、上游 Lite-Plus-agent 结构和
 `komari-monitor/komari-agent` main `90ce9ce28c7481ebeaef94fca7fa66030675911d`。
 本文件是工程迁移结论，不是完整法律意见或依赖许可证审计。

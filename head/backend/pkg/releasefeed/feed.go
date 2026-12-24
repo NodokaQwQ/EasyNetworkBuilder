@@ -77,7 +77,11 @@ func Compare(a, b string) (int, bool) {
 func (r Release) Validate(component string) error {
 	_, validVersion := Compare(r.Version, r.Version)
 	_, validHead := Compare(r.MinHead, r.MinHead)
-	if !validVersion || !hashPattern.MatchString(r.Hash) || !imagePattern.MatchString(r.Image) ||
+	repository := "docker.io/nodokaqwq/enb-node"
+	if component == "head" {
+		repository = "docker.io/nodokaqwq/enb"
+	}
+	if !validVersion || !hashPattern.MatchString(r.Hash) || !imagePattern.MatchString(r.Image) || !strings.HasPrefix(r.Image, repository+"@") ||
 		r.Platform != "linux/amd64" || r.Channel != "stable" || len(r.FromVersions) == 0 ||
 		(component == "head" && r.Rollback != "restore-data-v1") ||
 		(component == "node" && (r.Rollback != "restore-nodemgt-v1" || !validHead)) ||
@@ -163,13 +167,22 @@ func Decode(data []byte, component string) ([]Release, error) {
 	if err := json.Unmarshal(data, &catalog); err != nil {
 		return nil, err
 	}
-	if catalog.Schema != 1 || catalog.Component != component || catalog.Releases == nil || len(catalog.Releases) > 200 {
+	if catalog.Schema != 1 || catalog.Component != component || len(catalog.Releases) == 0 || len(catalog.Releases) > 200 {
 		return nil, errors.New("invalid ENB catalog")
 	}
 	seen := map[string]bool{}
 	for _, r := range catalog.Releases {
 		if err := r.Validate(component); err != nil {
 			return nil, err
+		}
+		// Published catalogs must identify the standalone Node line. The
+		// lower-level image checks also serve existing managed installations.
+		if component == "node" && (r.Prerelease || r.Line != "gpl" || r.License != "GPL-3.0" ||
+			r.SourceTag != "node-v"+r.Version || r.Installable == nil || (r.Deprecated && *r.Installable)) {
+			return nil, errors.New("invalid standalone Node release metadata")
+		}
+		if component == "head" && (r.MinHead != "" || r.Line != "" || r.License != "" || r.SourceTag != "") {
+			return nil, errors.New("unexpected Node metadata in Head catalog")
 		}
 		key := r.Version + "/" + r.Platform
 		if seen[key] {
@@ -219,11 +232,14 @@ func Fetch(ctx context.Context, component string, force bool) ([]Release, time.T
 	defer cache.Unlock()
 	key := component + address
 	entry, ok := cache.entries[key]
-	if ok && ((!force && time.Since(entry.checked) < TTL && entry.err == nil) || (entry.err != nil && time.Since(entry.checked) < 30*time.Second)) {
+	if ok && !force && ((time.Since(entry.checked) < TTL && entry.err == nil) || (entry.err != nil && time.Since(entry.checked) < 30*time.Second)) {
 		return entry.releases, entry.checked, entry.err
 	}
 	checked := time.Now().UTC()
 	releases, err := fetchCatalog(ctx, address, component)
+	if ctx.Err() != nil {
+		return nil, checked, ctx.Err()
+	}
 	cache.entries[key] = cacheEntry{releases: releases, checked: checked, err: err}
 	return releases, checked, err
 }

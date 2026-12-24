@@ -720,6 +720,7 @@ var versionID string
 // 用于区分“全新安装”与“从旧版升级（无版本标记）”。在 doInitialize 打开数据库
 // 之前采集。
 var dbFileExistedAtStartup bool
+var upgradeBackupPrepared bool
 
 // SetVersionID 设置当前构建的版本标识（通常为 CurrentVersion+"-"+VersionHash），
 // 用于版本升级检测与自动备份。应在 Initialize() 之前调用；为空则跳过升级备份。
@@ -752,8 +753,14 @@ func resolveDatabaseFile() string {
 // 备份失败不阻止启动，但打印明确错误；备份成功（或无需备份）后写入/更新版本。
 // 新的 upgrade-*.zip 写完之后，只保留这一份。写失败或文件为空时不删已有备份。
 // 回滚用的 self-update 目录不在这里清理。
-func backupOnVersionUpgrade() {
+func backupOnVersionUpgrade(markVersion bool) {
 	if versionID == "" {
+		return
+	}
+	if upgradeBackupPrepared {
+		if markVersion {
+			writeVersionMarker()
+		}
 		return
 	}
 
@@ -763,12 +770,16 @@ func backupOnVersionUpgrade() {
 
 	// 版本未变化，无需备份。
 	if versionRecorded && prevVersion == versionID {
+		upgradeBackupPrepared = true
 		return
 	}
 
 	// 全新安装：配置中无版本且启动前无数据库文件，直接写版本不备份。
 	if !versionRecorded && !dbFileExistedAtStartup {
-		writeVersionMarker()
+		upgradeBackupPrepared = true
+		if markVersion {
+			writeVersionMarker()
+		}
 		return
 	}
 
@@ -796,8 +807,10 @@ func backupOnVersionUpgrade() {
 	}
 	logger.Infof("dbcore", "[upgrade-backup] ./data backed up to %s before upgrade (from %q to %q)", bakPath, prevVersion, versionID)
 	pruneUpgradeBackups("./backup", bakPath)
-
-	writeVersionMarker()
+	upgradeBackupPrepared = true
+	if markVersion {
+		writeVersionMarker()
+	}
 }
 
 // pruneUpgradeBackups removes older upgrade-*.zip files after the new archive
@@ -1001,17 +1014,17 @@ func doInitialize() error {
 	default:
 		return fmt.Errorf("unsupported database type: %s (supported: %s)", flags.DatabaseType, flags.SupportedDatabaseTypes())
 	}
+	config.SetDb(instance)
+	// Snapshot before any legacy migration mutates or drops old tables. The
+	// version marker is written only after migrations succeed below.
+	backupOnVersionUpgrade(false)
 	if err := migrations.Run(migrations.Context{DB: instance}); err != nil {
 		return fmt.Errorf("failed to run startup migrations: %w", err)
 	}
-	config.SetDb(instance)
+	backupOnVersionUpgrade(true)
 	if err := preserveLegacyHTTPSListen(); err != nil {
 		return fmt.Errorf("failed to preserve legacy HTTPS listen: %w", err)
 	}
-
-	// 配置库就绪后、执行后续 AutoMigrate 与一次性 metrics 迁移之前：
-	// 基于配置中的版本标记检测升级并自动备份 ./data，便于回滚。
-	backupOnVersionUpgrade()
 
 	// 自动迁移模型
 	//

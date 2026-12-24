@@ -451,9 +451,10 @@ func pushQueuedV2Events(conn *connection.SafeConn, uuid string) bool {
 	ackIDs := make([]string, 0, len(events))
 	for _, event := range events {
 		payload := v2.Request{JSONRPC: v2.Version, Method: event.Method, Params: event.Params}
-		if event.Method == v2.MethodAgentConfig {
-			payload.ID = event.ID
-		}
+		// Every queued control event needs an idempotency key. Clearing a queue
+		// immediately after a successful socket write loses events if the Node
+		// disconnects before processing them; the Node reports these IDs back.
+		payload.ID = event.ID
 		if err := conn.WriteJSON(payload); err != nil {
 			agent_runtime.AckV2Events(uuid, ackIDs)
 			logger.Errorf("client-api", "failed to push queued v2 event %s to client %s: %v", event.ID, uuid, err)
@@ -468,7 +469,6 @@ func pushQueuedV2Events(conn *connection.SafeConn, uuid string) bool {
 			if _, err := clients.MarkDeploymentConfigSent(uuid, config.Revision); err != nil {
 				logger.Errorf("client-api", "failed to mark queued config sent for client %s: %v", uuid, err)
 			}
-			continue
 		}
 		ackIDs = append(ackIDs, event.ID)
 	}

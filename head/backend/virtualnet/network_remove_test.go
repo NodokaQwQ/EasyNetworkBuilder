@@ -40,8 +40,11 @@ func TestRemoveNetworkPeerEntriesMatchesConfiguredHostAndPort(t *testing.T) {
 		"wss://10.144.0.2:11011/",
 		"tcp://10.144.0.9:11010",
 		"tcp://server-b:22000",
-	}, host)
-	if !changed || len(peers) != 2 || peers[0] != "tcp://10.144.0.9:11010" || peers[1] != "tcp://server-b:22000" {
+		"tcp://203.0.113.4:11010",
+		"udp://[2001:db8::4]:11010",
+		"tcp://203.0.113.4:22000",
+	}, host, "203.0.113.4", "2001:0db8:0:0:0:0:0:4")
+	if !changed || len(peers) != 3 || peers[0] != "tcp://10.144.0.9:11010" || peers[1] != "tcp://server-b:22000" || peers[2] != "tcp://203.0.113.4:22000" {
 		t.Fatalf("unexpected remaining peers: changed=%v peers=%v", changed, peers)
 	}
 }

@@ -18,7 +18,7 @@
 #   # 远程初始化请使用 SSH 隧道，对外服务由管理员配置 HTTPS 反向代理。
 #
 # ENB_HEAD_IMAGE / ENB_TZ 也可写入同目录 .env 文件（已被 gitignore）。
-# 下方默认 digest 为当前稳定版 Head 0.2.24（releases/head-stable.json），升级时请同步。
+# 下方默认 digest 为当前稳定版 Head 0.4.2（releases/head-stable.json），升级时请同步。
 
 name: enb-head
 
@@ -58,7 +58,7 @@ services:
   head:
     # 稳定通道只发布 linux/amd64 镜像。
     platform: linux/amd64
-    image: ${ENB_HEAD_IMAGE:-docker.io/nodokaqwq/enb@sha256:46a62060cae7e0dd9866a8f5ed2f4103c135ccf472e234b50c31163f76caa1c0}
+    image: ${ENB_HEAD_IMAGE:-docker.io/nodokaqwq/enb@sha256:5834ac1c50b2cbd7c8eba5488496a9759732207dc24dc93106a62a4828bd636c}
     restart: unless-stopped
     # bridge 网络内容器里的 127.0.0.1 指向 Head 自身；在面板配置「Head 宿主机」SSH 时
     # 应填 host.docker.internal 或实际宿主机网关（见 docs/guide.md）。

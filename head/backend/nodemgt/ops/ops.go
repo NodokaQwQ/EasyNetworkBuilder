@@ -381,7 +381,7 @@ func (s *Service) RecordUsageFromNode(nodeUUID, userID string, bytes int64, batc
 		if strings.TrimSpace(nodeUUID) != "" && before.LastUsageOp == dedupOp {
 			return nil
 		}
-		if err := inner.AddLedger(userID, "usage_dedup", dedupOp, bytes); errors.Is(err, store.ErrConflict) {
+		if err := inner.AddUsageLedgerForBatch(nodeUUID, userID, batchID, dedupOp, bytes); errors.Is(err, store.ErrConflict) {
 			return nil
 		} else if err != nil {
 			return err

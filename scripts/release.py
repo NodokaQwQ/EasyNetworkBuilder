@@ -4,10 +4,13 @@ import argparse
 import hashlib
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "docker.io/nodokaqwq/enb"
@@ -39,50 +42,122 @@ def load(component):
 
 
 def validate(catalog, component):
-    if catalog.get("schema") != 1 or catalog.get("component") != component or not isinstance(catalog.get("releases"), list):
+    if (not isinstance(catalog, dict) or catalog.get("schema") != 1
+            or catalog.get("component") != component or not isinstance(catalog.get("releases"), list)
+            or not catalog["releases"]):
         raise ValueError("invalid release catalog")
     seen = set()
     for index, release in enumerate(catalog["releases"]):
+        if not isinstance(release, dict):
+            raise ValueError("release entries must be objects")
         if not isinstance(release.get("prerelease", False), bool):
             raise ValueError("prerelease must be a boolean")
         if not isinstance(release.get("deprecated", False), bool):
             raise ValueError("deprecated must be a boolean")
+        version = release.get("version")
+        version_tuple(version)
         line = release.get("line", "")
         license_name = release.get("license", "")
-        if component == "head" and (line or license_name):
+        if component == "head" and any(release.get(field) not in (None, "", False)
+                                       for field in ("line", "license", "installable", "source_tag", "min_head")):
             raise ValueError("Head catalog cannot contain standalone Node metadata")
-        if component == "node" and (line != "gpl" or license_name != "GPL-3.0"):
-            raise ValueError("Node catalog requires the GPLv3 release line")
+        if component == "node":
+            if line != "gpl" or license_name != "GPL-3.0":
+                raise ValueError("Node catalog requires the GPLv3 release line")
+            if release.get("prerelease"):
+                raise ValueError("Node stable catalog cannot contain previews")
+            if release.get("source_tag") != f"node-v{release.get('version')}":
+                raise ValueError("Node source_tag must match the component and version")
+            if "min_head" not in release:
+                raise ValueError("Node catalog requires min_head")
+            version_tuple(release["min_head"])
         if "installable" in release and not isinstance(release["installable"], bool):
             raise ValueError("installable must be a boolean")
-        if release.get("installable") and (release.get("deprecated") or line == "lite"):
-            raise ValueError("deprecated or Lite releases cannot be installable")
-        if "source_tag" in release and release["source_tag"] != f"{component}-v{release['version']}":
+        if component == "node" and "installable" not in release:
+            raise ValueError("Node catalog requires installable metadata")
+        if release.get("installable") and release.get("deprecated"):
+            raise ValueError("deprecated releases cannot be installable")
+        if release.get("source_tag") and release["source_tag"] != f"{component}-v{release['version']}":
             raise ValueError("source_tag must match the component and version")
         if release.get("prerelease") and (index == 0 or component != "head"):
             raise ValueError("Head previews cannot be the default installation")
-        version_tuple(release["version"])
-        key = (release["version"], release["platform"])
+        platform = release.get("platform")
+        key = (version, platform)
         if key in seen:
             raise ValueError("duplicate version/platform")
         seen.add(key)
         repository = REPO if component == "head" else NODE_REPO
-        if (release["platform"] != "linux/amd64" or release["channel"] != "stable"
-                or not HASH.fullmatch(release["hash"])
-                or not release["image"].startswith(repository + "@")
-                or not DIGEST.fullmatch(release["image"].split("@", 1)[1])
-                or release["rollback"] != ("restore-data-v1" if component == "head" else "restore-nodemgt-v1")
-                or not release["from_versions"] or not all(isinstance(v, str) and 0 < len(v) <= 100 for v in release["from_versions"])):
+        from_versions = release.get("from_versions")
+        image = release.get("image", "")
+        if (platform != "linux/amd64" or release.get("channel") != "stable"
+                or not HASH.fullmatch(release.get("hash", ""))
+                or image.count("@") != 1
+                or not image.startswith(repository + "@")
+                or not DIGEST.fullmatch(image.split("@", 1)[1])
+                or release.get("rollback") != ("restore-data-v1" if component == "head" else "restore-nodemgt-v1")
+                or not isinstance(from_versions, list)
+                or not from_versions
+                or not all(isinstance(v, str) and 0 < len(v) <= 100 and not any(c in v for c in "\r\n\x00") for v in from_versions)):
             raise ValueError("invalid release metadata")
-        datetime.fromisoformat(release["published_at"].replace("Z", "+00:00"))
-        if component == "node":
-            version_tuple(release["min_head"])
+        published_text = release.get("published_at")
+        if not isinstance(published_text, str):
+            raise ValueError("published_at must be an RFC3339 string")
+        published_at = datetime.fromisoformat(published_text.replace("Z", "+00:00"))
+        if published_at.tzinfo is None or published_at.utcoffset() is None:
+            raise ValueError("published_at must include a timezone")
+
+    default = catalog["releases"][0]
+    if default.get("prerelease") or default.get("deprecated") or default.get("installable") is False:
+        raise ValueError("catalog default must be an active stable release")
+    default_version = version_tuple(default["version"])
+    if any(not release.get("prerelease") and version_tuple(release["version"]) > default_version
+           for release in catalog["releases"]):
+        raise ValueError("catalog default must be the newest stable release")
+
+
+def validate_versions(versions, catalogs):
+    if not isinstance(versions, dict) or any(component not in versions for component in CATALOG_COMPONENTS):
+        raise ValueError("versions.json must contain Head and Node version cursors")
+    for component in CATALOG_COMPONENTS:
+        candidate = version_tuple(versions[component])
+        published = [version_tuple(release["version"]) for release in catalogs[component]["releases"]]
+        # Node's release cursor belongs to its standalone repository. The main
+        # repository may receive new Node catalog entries independently.
+        if component == "head" and candidate <= max(published):
+            raise ValueError(f"{component} versions.json must be newer than every published release")
+
+
+def validate_layout(versions, catalogs):
+    source = (ROOT / "head/backend/utils/version.go").read_text()
+    match = re.search(r'CurrentVersion\s*=\s*"([^"]+)"', source)
+    if not match or match[1] != versions["head"]:
+        raise ValueError("Head source version must match versions.json.head")
+    dockerfile = (ROOT / "deploy/easytier/Dockerfile").read_text()
+    match = re.search(r'^ARG ENB_VERSION=([^\s]+)', dockerfile, re.MULTILINE)
+    if not match or match[1] != versions["head"]:
+        raise ValueError("Head Dockerfile default must match versions.json.head")
+    compose = (ROOT / "docker-compose.yaml").read_text()
+    match = re.search(r'\$\{ENB_HEAD_IMAGE:-([^}]+)\}', compose)
+    if not match or match[1] != catalogs["head"]["releases"][0]["image"]:
+        raise ValueError("Compose fallback image must match the default stable Head")
 
 
 def write(path, data):
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    temporary.replace(path)
+    # Unique exclusive sibling: concurrent invocations cannot share a temp file,
+    # and a stale/symlink .tmp can never redirect the catalog write.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, prefix="." + path.name + ".",
+                                         suffix=".tmp", delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def inspect_local_image(tag, component, version, revision):
@@ -97,6 +172,43 @@ def inspect_local_image(tag, component, version, revision):
     if any(labels.get(key) != value for key, value in expected.items()):
         raise ValueError("local image labels do not match the requested release metadata")
     return expected, image["Id"]
+
+
+def verify_native_assets(version, revision):
+    # A draft Release is not downloadable through this public URL. Verify the
+    # public native identity before making a target discoverable to installers.
+    name = "enb-head-linux-amd64.tar.gz"
+    base = f"https://github.com/NodokaQwQ/EasyNetworkBuilder/releases/download/head-v{version}"
+    with tempfile.TemporaryDirectory(prefix="enb-release-") as temporary:
+        root = Path(temporary)
+        for asset in (name, name + ".sha256"):
+            subprocess.run(["curl", "--proto", "=https", "--proto-redir", "=https", "-fsSL",
+                            "--max-time", "180", "--max-filesize", str(256 * 1024 * 1024),
+                            base + "/" + asset, "-o", str(root / asset)], check=True)
+        checksum = re.fullmatch(r"([0-9a-f]{64})[ \t]+enb-head-linux-amd64\.tar\.gz\s*",
+                                (root / (name + ".sha256")).read_text())
+        with (root / name).open("rb") as stream:
+            hasher = hashlib.sha256()
+            while chunk := stream.read(1024 * 1024):
+                hasher.update(chunk)
+            digest = hasher.hexdigest()
+        if not checksum or digest != checksum[1]:
+            raise ValueError("public native archive checksum mismatch")
+        required = {"enb-head", "enb-head.service", "enb-updater.py", "enb-native-updater.service"}
+        with tarfile.open(root / name, "r:gz") as archive:
+            members = archive.getmembers()
+            for required_name in required:
+                matches = [m for m in members if m.name == required_name]
+                if len(matches) != 1 or not matches[0].isreg() or matches[0].size > 256 * 1024 * 1024:
+                    raise ValueError("public native archive is missing a unique regular payload")
+            binary = root / "enb-head"
+            with archive.extractfile("enb-head") as source, binary.open("xb") as destination:
+                while chunk := source.read(1024 * 1024):
+                    destination.write(chunk)
+        binary.chmod(0o755)
+        actual = subprocess.check_output([str(binary), "version"], cwd=root, text=True, timeout=15).strip()
+        if actual != f"{version} ({revision})":
+            raise ValueError("public native executable version/hash does not match the Docker release")
 
 
 def main():
@@ -115,11 +227,20 @@ def main():
             item.add_argument("--notes", type=Path, required=True)
             item.add_argument("--preview", action="store_true", help="Offer a Head preview without changing the default installer version")
             item.add_argument("--verified", action="store_true", help="Operator attests image, migrations and rollback have passed isolated acceptance")
+            item.add_argument("--withdraw-version", action="append", default=[],
+                              help="Withdraw an old discoverable Head target after replacement acceptance; never removes it from the new source allowlist")
     args = parser.parse_args()
     versions = json.loads((ROOT / "releases/versions.json").read_text())
+    catalogs = {}
     for component in CATALOG_COMPONENTS:
-        version_tuple(versions[component])
-        validate(load(component)[1], component)
+        catalogs[component] = load(component)[1]
+        validate(catalogs[component], component)
+    validate_versions(versions, catalogs)
+    validate_layout(versions, catalogs)
+    head_max = max(version_tuple(release["version"]) for release in catalogs["head"]["releases"])
+    for release in catalogs["node"]["releases"]:
+        if version_tuple(release["min_head"]) > head_max:
+            raise ValueError("Node min_head cannot require a future Head release")
     if args.action == "validate":
         print("ENB release catalogs valid")
         return
@@ -158,13 +279,21 @@ def main():
         subprocess.run(["docker", "buildx", "imagetools", "inspect", tag], cwd=ROOT, check=True)
         print("Copy the verified remote digest into record after acceptance. latest unchanged.")
     elif args.action == "record":
-        if not args.hash or not HASH.fullmatch(args.hash):
-            raise ValueError("record requires an exact build hash")
+        if not args.hash or not re.fullmatch(r"[0-9a-f]{40}", args.hash):
+            raise ValueError("Head record requires the full 40-character source commit hash")
+        if command(["git", "rev-parse", f"head-v{version}^{{commit}}"]) != args.hash:
+            raise ValueError("Head release tag must point directly to the recorded source commit")
         if not args.verified or not args.digest or not DIGEST.fullmatch(args.digest):
             raise ValueError("remote record requires --verified and an immutable --digest")
         path, catalog = load(args.component)
         if any(version_tuple(r["version"]) >= version_tuple(version) for r in catalog["releases"]):
             raise ValueError("bump versions.json first; released versions cannot be overwritten")
+        withdrawn = set(args.withdraw_version)
+        known = {r["version"] for r in catalog["releases"]}
+        if withdrawn - known or not withdrawn.issubset(set(args.from_version)):
+            raise ValueError("withdrawn targets must exist and be accepted upgrade sources for the replacement")
+        if args.preview and withdrawn:
+            raise ValueError("a preview cannot withdraw stable upgrade targets")
         # The updater compares /api/version with the release hash. Verify the
         # image that was built and pushed carries the exact same identity.
         inspect_local_image(tag, args.component, version, args.hash)
@@ -172,6 +301,7 @@ def main():
         raw_bytes = subprocess.check_output(["docker", "buildx", "imagetools", "inspect", "--raw", tag], cwd=ROOT)
         if "sha256:" + hashlib.sha256(raw_bytes).hexdigest() != args.digest:
             raise ValueError("remote version tag does not match supplied digest")
+        verify_native_assets(version, args.hash)
         release = {"version": version, "hash": args.hash, "image": REPO + "@" + args.digest,
                    "platform": "linux/amd64", "channel": "stable", "rollback": "restore-data-v1",
                    "from_versions": args.from_version, "published_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -179,10 +309,11 @@ def main():
         # Existing installers use the first item. Updaters sort compatible versions themselves.
         if args.preview:
             release["prerelease"] = True
+        catalog["releases"] = [r for r in catalog["releases"] if r["version"] not in withdrawn]
         catalog["releases"].insert(1 if args.preview else 0, release)
         validate(catalog, args.component)
         write(path, catalog)
-        print(f"Recorded {path.relative_to(ROOT)}. Review and commit/push the catalog to publish discovery. No Git push performed.")
+        print(f"Recorded {path.relative_to(ROOT)}. Before validate/commit, advance the Head cursor and source/Dockerfile defaults together, and sync Compose to the default stable digest. No Git push performed.")
 
 
 if __name__ == "__main__":

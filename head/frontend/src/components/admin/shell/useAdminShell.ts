@@ -143,7 +143,7 @@ export function useAdminShell() {
         "Docker：",
         "",
         "```",
-        "docker pull docker.io/nodokaqwq/enb:latest",
+        "docker compose up -d",
         "```",
         "",
         "预览填充段落，用来把说明撑出滚动条：",

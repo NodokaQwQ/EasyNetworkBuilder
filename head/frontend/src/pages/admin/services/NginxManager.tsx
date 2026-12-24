@@ -29,11 +29,15 @@ function serviceStateColor(state: string): "success" | "warning" | "error" | "de
   return "default";
 }
 
-export default function NginxManager({ hostID, busy, refresh, proxySaved, onAction, onConfig }: {
+export default function NginxManager({ hostID, busy, refresh, proxySaved, grantVersion, grant, pageID, onGrant, onAction, onConfig }: {
   hostID: string;
   busy: boolean;
   refresh: number;
   proxySaved: number;
+  grantVersion: number;
+  grant: string;
+  pageID: string;
+  onGrant: (grant: string) => void;
   onAction: (action: NginxAction | NginxProxyOperation) => void;
   onConfig: (operation: NginxConfigOperation, complete: (result: NginxConfigResult) => void) => void;
 }) {
@@ -124,7 +128,7 @@ export default function NginxManager({ hostID, busy, refresh, proxySaved, onActi
       <NginxSyncManager hostID={hostID} busy={disabled} canSync={status?.can_manage === true} canApply={status?.service === "active"} onConfig={onConfig} />
     )}
     {status?.package === "apt" && (
-      <NginxProxyManager key={proxySaved} hostID={hostID} refresh={refresh} disabled={disabled || !status.can_manage || status.service !== "active"} onAction={onAction} />
+      <NginxProxyManager key={proxySaved} hostID={hostID} refresh={refresh} grantVersion={grantVersion} grant={grant} pageID={pageID} onGrant={onGrant} disabled={disabled || !status.can_manage || status.service !== "active"} onAction={onAction} />
     )}
   </Stack>);
 }

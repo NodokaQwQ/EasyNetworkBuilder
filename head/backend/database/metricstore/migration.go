@@ -15,12 +15,16 @@ import (
 // （例如默认 SQLite ./data/metrics.db 切换到 MySQL/PostgreSQL）。旧 lite.db
 // 监控表导入属于一次性迁移，见 pkg/migrations.RunMetricStoreMigrations。
 
-// targetFingerprint 返回当前 metrics 目标库的指纹（driver + 归一化 DSN），
+// targetFingerprint 返回当前 metrics 目标库的指纹（driver + 归一化 DSN + 表前缀），
 // 用于判断 metrics 存储后端是否发生变化（例如从 SQLite 切换到 MySQL/PostgreSQL）。
 func targetFingerprint(cfg *MetricStoreConfig) string {
 	driver := ResolveDriverFromConfig(cfg.Driver, cfg.DSN)
 	dsn := strings.TrimSpace(cfg.DSN)
-	return fmt.Sprintf("%s|%s", driver, dsn)
+	prefix := strings.TrimSpace(cfg.TablePrefix)
+	if prefix == "" {
+		prefix = "metric_"
+	}
+	return fmt.Sprintf("%s|%s|%s", driver, dsn, prefix)
 }
 
 // RunStartupMigration 在服务启动时检查 metrics 存储后端是否发生变化，

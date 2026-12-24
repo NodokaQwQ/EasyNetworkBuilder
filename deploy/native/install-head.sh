@@ -26,7 +26,7 @@ version=${2:-}
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || fail 'Supported platform: Linux/amd64.'
 [[ $EUID == 0 ]] || fail 'Run with sudo.'
 [[ -d /run/systemd/system ]] || fail 'This installer requires systemd.'
-for tool in curl flock sha256sum systemctl tar python3 getent groupadd; do
+for tool in curl flock sha256sum systemctl python3 getent groupadd; do
     command -v "$tool" >/dev/null || fail "Required command missing: $tool"
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || fail 'The bundled updater requires Python 3.10 or later.'
@@ -35,10 +35,19 @@ if [[ -z $version ]]; then
     command -v python3 >/dev/null || fail 'Automatic version selection requires Python 3; alternatively pass --version X.Y.Z.'
     version=$(curl --proto '=https' --proto-redir '=https' -fLSs --retry 3 --max-time 30 \
         https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/head-stable.json | python3 -c '
-import json, sys
+import json, re, sys
 catalog = json.load(sys.stdin)
 assert catalog["schema"] == 1 and catalog["component"] == "head"
-print(catalog["releases"][0]["version"])
+pattern = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+releases = [item for item in catalog["releases"]
+            if isinstance(item, dict) and item.get("channel") == "stable" and item.get("platform") == "linux/amd64"
+            and not item.get("prerelease") and not item.get("deprecated")
+            and item.get("installable", True) is not False
+            and pattern.fullmatch(item.get("version", ""))]
+assert releases
+releases.sort(key=lambda item: tuple(map(int, item["version"].split("."))), reverse=True)
+assert len({item["version"] for item in releases}) == len(releases)
+print(releases[0]["version"])
 ') || fail 'Could not read the stable Head release catalog.'
     [[ $version =~ $version_pattern ]] || fail 'Invalid stable Head version.'
 fi
@@ -72,7 +81,8 @@ start_head() {
     systemctl daemon-reload
     systemctl enable --now "$unit"
     for ((attempt = 0; attempt < 30; attempt++)); do
-        if systemctl is-active --quiet "$unit" && curl -fsS --noproxy '*' --max-time 2 -o /dev/null "$url/api/install/status"; then
+        if systemctl is-active --quiet "$unit" && \
+            curl -fsS --noproxy '*' --max-time 2 "$url/api/install/status" -o /dev/null; then
             start_updater
             printf 'ENB Head %s is running at %s\nUpdater: %s\nLogs: journalctl -u %s -u %s\n' "$version" "$url" "$updater_unit" "$unit" "$updater_unit"
             return
@@ -83,7 +93,7 @@ start_head() {
 }
 
 load_state=$(systemctl show --property=LoadState --value "$unit")
-if [[ -d $install_dir && ! -L $install_dir && -x $install_dir/enb-head && -f $install_dir/.installed-version && -f $unit_file && ! -L $unit_file && -f $updater_unit_file && ! -L $updater_unit_file ]] &&
+if [[ -d $install_dir && ! -L $install_dir && -x $install_dir/enb-head && -f $install_dir/.installed-version && -f $install_dir/enb-updater.py && -f $install_dir/$updater_unit && -f $unit_file && ! -L $unit_file && -f $updater_unit_file && ! -L $updater_unit_file ]] &&
     cmp -s "$install_dir/enb-head.service" "$unit_file" && cmp -s "$install_dir/$updater_unit" "$updater_unit_file"; then
     [[ $(<"$install_dir/.installed-version") == "$version" ]] || fail 'Another version is installed. Back up the data and upgrade manually.'
     start_head
@@ -132,10 +142,81 @@ checksum_pattern='^([0-9a-f]{64})[[:blank:]]+enb-head-linux-amd64\.tar\.gz$'
 [[ $checksum =~ $checksum_pattern ]] || fail 'Invalid release checksum file.'
 printf '%s  %s\n' "${BASH_REMATCH[1]}" "$download/$archive" | sha256sum --check --status || fail 'Archive checksum does not match.'
 
+curl --proto '=https' --proto-redir '=https' -fLSs --retry 3 --max-time 30 \
+    https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/master/releases/head-stable.json \
+    -o "$download/head-stable.json" || fail 'Could not read the stable Head release catalog.'
+expected_hash=$(python3 - "$download/head-stable.json" "$version" <<'PY'
+import json, re, sys
+catalog = json.loads(open(sys.argv[1], encoding="utf-8").read())
+pattern = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+hash_pattern = re.compile(r"^[A-Za-z0-9._-]{7,100}$")
+assert catalog.get("schema") == 1 and catalog.get("component") == "head"
+matches = [item for item in catalog.get("releases", [])
+           if isinstance(item, dict) and item.get("channel") == "stable"
+           and item.get("platform") == "linux/amd64"
+           and not item.get("prerelease") and not item.get("deprecated")
+           and item.get("installable", True) is not False
+           and item.get("version") == sys.argv[2]
+           and pattern.fullmatch(item.get("version", ""))
+           and hash_pattern.fullmatch(item.get("hash", ""))]
+assert len(matches) == 1
+print(matches[0]["hash"])
+PY
+) || fail 'Requested version is not one unique stable Linux/amd64 release.'
+
 staged_files=$(mktemp -d /opt/.enb-head-install.XXXXXX)
-tar -xzf "$download/$archive" --no-same-owner --no-same-permissions -C "$staged_files"
+python3 - "$download/$archive" "$staged_files" <<'PY'
+import pathlib, sys, tarfile
+
+archive_path = pathlib.Path(sys.argv[1])
+root = pathlib.Path(sys.argv[2]).resolve()
+seen = set()
+total = 0
+with tarfile.open(archive_path, "r:gz") as archive:
+    members = archive.getmembers()
+    for member in members:
+        name = member.name
+        parts = pathlib.PurePosixPath(name).parts
+        target = (root / pathlib.Path(*parts)).resolve()
+        if (not name or pathlib.PurePosixPath(name).is_absolute() or ".." in parts
+                or target != root and root not in target.parents or name in seen):
+            raise SystemExit("unsafe path in release archive")
+        seen.add(name)
+        if member.issym() or member.islnk() or not (member.isdir() or member.isfile()):
+            raise SystemExit("unsupported entry in release archive")
+        if member.isfile():
+            total += member.size
+            if member.size > 256 * 1024 * 1024 or total > 512 * 1024 * 1024:
+                raise SystemExit("release archive expands beyond the allowed size")
+    for member in members:
+        target = root.joinpath(*pathlib.PurePosixPath(member.name).parts)
+        if member.isdir():
+            target.mkdir(parents=True, exist_ok=True)
+            target.chmod(0o755)
+            continue
+        source = archive.extractfile(member)
+        if source is None:
+            raise SystemExit("release archive entry is unreadable")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with source, target.open("xb") as destination:
+            while chunk := source.read(1024 * 1024):
+                destination.write(chunk)
+        target.chmod(0o755 if target.name in {"enb-head", "enb-updater.py"} else 0o644)
+PY
 [[ -f $staged_files/enb-head && ! -L $staged_files/enb-head && -x $staged_files/enb-head && -f $staged_files/$unit && ! -L $staged_files/$unit ]] || fail 'Release archive is incomplete.'
 [[ -f $staged_files/enb-updater.py && ! -L $staged_files/enb-updater.py && -f $staged_files/$updater_unit && ! -L $staged_files/$updater_unit ]] || fail 'This release has no bundled updater; use a release that includes native updater support.'
+if ! python3 - "$staged_files/enb-head" "$version" "$expected_hash" <<'PY'
+import subprocess, sys
+expected = f"{sys.argv[2]} ({sys.argv[3]})"
+actual = subprocess.run([sys.argv[1], "version"], check=True, capture_output=True,
+                        text=True, timeout=15).stdout.strip()
+if actual != expected:
+    raise SystemExit("native executable version/hash mismatch")
+print(actual)
+PY
+then
+    fail 'Native executable version/hash mismatch.'
+fi
 printf '%s\n' "$version" > "$staged_files/.installed-version"
 getent group enb-updater >/dev/null || groupadd --system enb-updater
 

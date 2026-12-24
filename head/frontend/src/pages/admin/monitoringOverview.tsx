@@ -222,9 +222,9 @@ export default function MonitoringOverview() {
             {nodeDetail.map((node) => <MenuItem key={node.uuid} value={node.uuid}>{node.name || node.uuid}</MenuItem>)}
           </TextField>
           <TextField select size="small" label={t("ping.task")} value={task} sx={{ flex: "2 1 200px", minWidth: 0 }}
-            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} onChange={(event) => setTask(event.target.value)}>
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} onChange={(event) => setTask(String(event.target.value))}>
             <MenuItem value="">{t("monitoring_overview.all_tasks")}</MenuItem>
-            {tasks?.map((item) => <MenuItem key={item.id} value={item.id}>{item.name} · {item.target}</MenuItem>)}
+            {tasks?.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name} · {item.target}</MenuItem>)}
           </TextField>
           <ToggleButtonGroup exclusive size="small" value={hours} aria-label={t("return_route.filter.range")}
             onChange={(_, value) => { if (value) setHours(value); }}>

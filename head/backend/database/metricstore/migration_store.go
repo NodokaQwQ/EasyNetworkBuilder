@@ -15,7 +15,7 @@ import (
 // 采样点按时间窗口分批拉取，避免一次性把整段序列读入内存。
 const storeMigrationWindow = 6 * time.Hour
 
-// configFromFingerprint 从目标指纹（driver|dsn）重建一个 MetricStoreConfig，
+// configFromFingerprint 从目标指纹（driver|dsn[|prefix]）重建一个 MetricStoreConfig，
 // 用于以只读方式打开“上一次的 metrics 目标库”。表前缀、保留天数、连接数等
 // 沿用当前配置（切换后端时这些通常不变）。
 func configFromFingerprint(fingerprint string, base *MetricStoreConfig) (*MetricStoreConfig, error) {
@@ -24,14 +24,22 @@ func configFromFingerprint(fingerprint string, base *MetricStoreConfig) (*Metric
 		return nil, fmt.Errorf("invalid target fingerprint: %q", fingerprint)
 	}
 	driver := fingerprint[:idx]
-	dsn := fingerprint[idx+1:]
+	rest := fingerprint[idx+1:]
+	dsn, prefix := rest, strings.TrimSpace(base.TablePrefix)
+	if separator := strings.LastIndex(rest, "|"); separator >= 0 {
+		dsn = rest[:separator]
+		prefix = strings.TrimSpace(rest[separator+1:])
+	}
+	if prefix == "" {
+		prefix = "metric_"
+	}
 	if strings.TrimSpace(driver) == "" {
 		return nil, fmt.Errorf("empty driver in target fingerprint: %q", fingerprint)
 	}
 	return &MetricStoreConfig{
 		Driver:       driver,
 		DSN:          dsn,
-		TablePrefix:  base.TablePrefix,
+		TablePrefix:  prefix,
 		MaxOpenConns: base.MaxOpenConns,
 		MaxIdleConns: base.MaxIdleConns,
 	}, nil

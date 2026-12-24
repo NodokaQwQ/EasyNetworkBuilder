@@ -1,8 +1,8 @@
 # 原生部署 ENB Head
 
-适用于 Linux/amd64。安装脚本需要 Bash、systemd、curl、Python 3.10+、常见 GNU 命令（含 `sha256sum`、`tar`）、`flock` 及 `getent` / `groupadd`；程序直接运行无需 systemd 或 Docker。访问 HTTPS 服务需宿主机 CA 证书；时区名称依赖宿主机 `tzdata`。如需发现或管理 EasyTier 网络，另装与该网络匹配的 `easytier-cli`。
+适用于 Linux/amd64。安装脚本需要 Bash、systemd、curl、Python 3.10+、常见 GNU 命令（含 `sha256sum`）、`flock` 及 `getent` / `groupadd`；程序直接运行无需 systemd 或 Docker。访问 HTTPS 服务需宿主机 CA 证书；时区名称依赖宿主机 `tzdata`。如需发现或管理 EasyTier 网络，另装与该网络匹配的 `easytier-cli`。
 
-安装和下载入口见[快速开始](../../README.md#快速开始)。两种原生方式都使用同一个含界面和公共主题的 `enb-head`，并默认按快速开始示例绑定回环地址。
+安装和下载入口见[快速开始](../../README.md#快速开始)。两种原生方式都使用同一个含界面和公共主题的 `enb-head`，并默认按快速开始示例绑定回环地址。安装器会从稳定清单确认 Linux/amd64 的版本/hash，拒绝路径穿越、链接和特殊文件归档，并在注册 systemd 前运行程序的 `version` 校验。
 
 | | 安装脚本 | 直接运行 |
 | --- | --- | --- |
@@ -17,7 +17,7 @@
 
 初始化后在面板「ENB 更新」中选择兼容版本并确认中断及回滚风险。更新器独立核验稳定清单，下载对应 GitHub Release 的原生归档和 SHA-256，校验可执行程序的 version/hash 后停止 Head，备份完整数据和旧程序，原子替换程序并重新启动。新版本未就绪时恢复旧程序、安装版本标记、完整数据及权限；失败数据另行保留。更新器重启会恢复未完成事务。
 
-systemd 的 `DynamicUser` 可能将 `/var/lib/enb-head` 链接到 `/var/lib/private/enb-head`，安装器会记录实际路径。不要手工移动运行中的目录。更新器代码和 unit 独立维护，Head 升级只替换 Head 程序。
+systemd 的 `DynamicUser` 可能将 `/var/lib/enb-head` 链接到 `/var/lib/private/enb-head`，安装器会记录实际路径。不要手工移动运行中的目录。更新器代码和 unit 独立维护，Head 升级只替换 Head 程序。更新器 Socket 仅允许 root 和 `enb-updater` 组访问，Socket 父目录及更新器配置必须保持 root 控制。
 
 ```sh
 sudo systemctl status enb-head enb-native-updater

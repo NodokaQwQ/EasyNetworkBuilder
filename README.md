@@ -13,9 +13,9 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **主仓库与 ENB Head 使用 MITNC-1.0**。完整 GPLv3 Node 位于独立的 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 仓库；第三方依赖和协议遵循各自许可证。完整范围见 [许可说明](docs/licensing.md)。
 
 > [!IMPORTANT]
-> 当前稳定版：**Head 0.2.24 · Node 0.2.21**（Linux/amd64），公共主题 1.2.2。安装包与变更见[发布目录](releases/README.md)。官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)。
+> 当前稳定版：**Head 0.4.2 · Node 0.4.1**（Linux/amd64）。安装包与变更见[发布目录](releases/README.md)。Head 官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，Node 由独立仓库发布。
 >
-> 可选预览版：[Head 0.3.0 Preview](releases/0.3.0.md)。0.2.24 用户可在面板中手动升级；默认安装仍使用正式版。
+> 版本选择以 stable catalog 的兼容性和 immutable digest 为准；不使用可变 `latest` 标签。
 
 ## 项目特点
 
@@ -82,7 +82,7 @@ curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
 脚本选择当前稳定版，下载并校验原生安装包，启动 `enb-head.service` 和独立的 `enb-native-updater.service`，数据位于 `/var/lib/enb-head/data`。初始化后可在面板升级 Head。指定版本时使用：
 
 ```sh
-curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.2.24
+curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.4.2
 ```
 
 **方式二：原生可执行程序**
@@ -210,7 +210,7 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
 | 受管 Node 升级、内核数据快照与回滚 | [Node 更新](deploy/updater/NODE.md) |
 | 稳定清单、构建发布、兼容来源与镜像校验 | [版本目录与发布流程](releases/README.md) |
 | 规则表单、在线来源、Shadowrocket 节点与配置订阅 | [规则管理](docs/rule-management.md) |
-| 当前 Head 版本变化与升级路径 | [Head 0.2.24](releases/0.2.24.md) |
+| 当前 Head 版本变化与升级路径 | [版本目录](releases/README.md) |
 
 - 一键安装和默认 Compose 均包含独立更新器，在面板从稳定清单选择兼容版本。先更新 Head，待就绪后再单独更新 Node。
 - Head 使用单实例和本地 SQLite；Compose 将完整数据放在一个 bind 目录。自定义部署的接入方式见更新器文档。
@@ -285,7 +285,7 @@ Hysteria2、TUIC、AnyTLS 使用 sing-box。为目标客户端选择订阅模板
 head/             Head 控制端
   backend/        后端（Go、Gin、GORM）
   frontend/       管理前端（React、TypeScript、MUI、Vite）
-node/             Node 与 Xray / sing-box 集成
+EasyNetworkBuilder-Node  独立 Node（不在本仓库）
 enb-theme/         ENB Material You 公共监控主题
 deploy/easytier/   接入、受管部署、镜像构建与验收工具
 deploy/updater/    独立 Head 更新器与 Node 更新说明
@@ -294,7 +294,7 @@ scripts/          ENB 版本验证、构建与发布工具
 docs/images/      仅含虚构数据的文档图片
 ```
 
-`head/` 和 `node/` 均为根仓库管理的普通源码目录，并非子模块。`head/backend/` 和 `node/` 使用独立 Go 模块，通过网络协议通信，不互相导入实现。构建以各目录的依赖文件和 Dockerfile 为准：Head 的 `go.mod` 要求 Go 1.26.10，Node 要求 Go 1.27；当前镜像使用 Go 1.27.3 与 Node.js 26。部分前端测试依赖较新的 Node.js API，建议使用镜像一致的工具链。
+`head/` 由根仓库管理；独立 Node 位于 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node)，不是本仓库源码目录。Head 使用独立 Go 模块，通过网络协议与 Node 通信，不互相导入实现。构建以 Head 的依赖文件和 Dockerfile 为准；当前 Head 镜像使用 Go 1.27.3 与 Node.js 26。
 
 在仓库根目录验证发布清单与更新器：
 

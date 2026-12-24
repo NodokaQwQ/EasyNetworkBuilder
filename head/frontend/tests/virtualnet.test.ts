@@ -98,9 +98,10 @@ test("managed server removal uses the highest-level virtual network action", () 
   const source = readFileSync(new URL("../src/pages/admin/EasyTierNetwork.tsx", import.meta.url), "utf8");
   const removal = readFileSync(new URL("../src/pages/admin/RemoveVirtualNetworkHost.tsx", import.meta.url), "utf8");
   assert.match(source, /RemoveVirtualNetworkHost/);
-  assert.match(removal, /admin:virtualnet\.network\.host\.remove/);
-  assert.match(removal, /updated_at: target\.updated_at/);
-  assert.match(removal, /confirmed: true/);
+  const request = readFileSync(new URL("../src/utils/virtualnetRemoval.ts", import.meta.url), "utf8");
+  assert.match(request, /admin:virtualnet\.network\.host\.remove/);
+  assert.match(request, /updated_at: host\.updated_at/);
+  assert.match(request, /confirmed: true/);
   assert.match(removal, /从虚拟内网移除服务器/);
 });
 
