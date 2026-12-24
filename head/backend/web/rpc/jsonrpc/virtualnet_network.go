@@ -24,6 +24,7 @@ func init() {
 	reg("virtualnet.network.hosts", virtualnetNetworkHosts, "List bootstrap hosts and redacted SSH credentials")
 	reg("virtualnet.network.fingerprint", virtualnetNetworkFingerprint, "Probe an explicitly authorized remote bootstrap host without credentials")
 	reg("virtualnet.network.host.save", virtualnetNetworkHostSave, "Save a pinned bootstrap SSH host before EasyTier membership exists")
+	reg("virtualnet.network.host.adopt_existing", virtualnetNetworkHostAdoptExisting, "Register an already discovered EasyTier member without changing the remote host")
 	reg("virtualnet.network.host.forget", virtualnetNetworkHostForget, "Forget bootstrap and linked SSH credentials without removing remote services")
 	reg("virtualnet.network.inspect", virtualnetNetworkInspect, "Preflight EasyTier installation and issue a session-bound confirmation")
 	reg("virtualnet.network.deploy", virtualnetNetworkDeploy, "Deploy EasyTier to a confirmed bootstrap host; Node installation remains separate")
@@ -161,6 +162,77 @@ func virtualnetNetworkHostSave(ctx context.Context, req *rpc.JsonRpcRequest) (an
 	}
 	virtualnetAudit(ctx, "save bootstrap SSH host", h.ID)
 	closeNetworkHostSessions(h.ID)
+	return h, nil
+}
+
+func virtualnetNetworkHostAdoptExisting(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	if e := denyAPIKey(ctx); e != nil {
+		return nil, e
+	}
+	if e := networkLock(); e != nil {
+		return nil, e
+	}
+	defer virtualnetDeployment.Unlock()
+	var in struct {
+		PeerID      string `json:"peer_id"`
+		Hostname    string `json:"hostname"`
+		IPv4        string `json:"ipv4"`
+		ListenPort  int    `json:"listen_port"`
+		WSPort      int    `json:"ws_port"`
+		WSSPort     int    `json:"wss_port"`
+		QUICPort    int    `json:"quic_port"`
+		FakeTCPPort int    `json:"faketcp_port"`
+		RPCPort     int    `json:"rpc_port"`
+	}
+	if req.BindParams(&in) != nil || strings.TrimSpace(in.PeerID) == "" {
+		return nil, virtualnetError(errors.New("discovered peer is required"))
+	}
+	db := dbcore.GetDBInstance()
+	n, err := virtualnet.LoadNetwork(db)
+	if err != nil || !n.HasSecret {
+		return nil, virtualnetError(errors.New("configure a deployable EasyTier network first"))
+	}
+	var profile virtualnet.Profile
+	if db.First(&profile, "peer_id = ?", in.PeerID).Error != nil || !profile.CredentialsPresent() || profile.HostID != "" {
+		return nil, virtualnetError(errors.New("save SSH credentials for this discovered peer first"))
+	}
+	discovery, err := virtualnet.Discover(ctx)
+	if err != nil {
+		return nil, virtualnetError(err)
+	}
+	var peer virtualnet.Peer
+	found := false
+	for _, candidate := range discovery.Peers {
+		if candidate.ID == in.PeerID {
+			peer, found = candidate, true
+			break
+		}
+	}
+	if !found || peer.Local || peer.IPv4 == "" {
+		return nil, virtualnetError(errors.New("the discovered peer is not currently visible as a remote EasyTier member"))
+	}
+	if in.Hostname == "" {
+		in.Hostname = peer.NodeName()
+	}
+	if in.IPv4 == "" {
+		in.IPv4 = peer.IPv4
+	}
+	h := virtualnet.NetworkHost{
+		ID:          in.PeerID,
+		Hostname:    in.Hostname,
+		IPv4:        in.IPv4,
+		ListenPort:  in.ListenPort,
+		WSPort:      in.WSPort,
+		WSSPort:     in.WSSPort,
+		QUICPort:    in.QUICPort,
+		FakeTCPPort: in.FakeTCPPort,
+		RPCPort:     in.RPCPort,
+	}
+	h.ID = uuid.NewString()
+	if err := virtualnet.AdoptExistingNetworkHost(db, n, h, profile); err != nil {
+		return nil, virtualnetError(err)
+	}
+	virtualnetAudit(ctx, "register discovered EasyTier member", in.PeerID)
 	return h, nil
 }
 

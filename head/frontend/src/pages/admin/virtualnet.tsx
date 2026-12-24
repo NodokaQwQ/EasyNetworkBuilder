@@ -33,6 +33,7 @@ type Peer = { id: string; hostname: string; ipv4: string; ipv6: string; version:
 type Profile = { peer_id: string; updated_at: string; host_id?: string; virtual_ipv4?: string; address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; node_uuid: string; has_credentials: boolean; paused: boolean };
 type Job = { id: string; peer_id: string; status: string; stage: string; error: string };
 type Form = Omit<Profile, "node_uuid" | "has_credentials" | "paused" | "updated_at"> & { password: string; private_key: string; passphrase: string; sudo_password: string };
+type ExistingHostForm = { peer_id: string; hostname: string; ipv4: string; listen_port: number; ws_port: number; wss_port: number; quic_port: number; faketcp_port: number; rpc_port: number };
 type DeploymentSettings = { control_url: string; control_ip: string; easytier_rpc?: string; easytier_instance?: string };
 type InstallationCheck = { confirmation_token: string; requires_overwrite: boolean; stale_devices?: Pick<Profile, "peer_id" | "node_uuid" | "updated_at">[]; directory: string; node_uuid: string; installation: { directory: boolean; compose: boolean; running: boolean } };
 type ManagerGroup = "node" | "server";
@@ -90,6 +91,7 @@ export default function VirtualNetwork() {
   const [busy, setBusy] = useState(false);
   const [permissionsBusy, setPermissionsBusy] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
+  const [existingHostForm, setExistingHostForm] = useState<ExistingHostForm | null>(null);
   const [verified, setVerified] = useState(false);
   const [confirm, setConfirm] = useState<Peer | null>(null);
   const [forgetConfirm, setForgetConfirm] = useState<Peer | null>(null);
@@ -270,6 +272,22 @@ export default function VirtualNetwork() {
     setMessage("");
     setManagerGroup("server");
     setServerTab("ssh");
+  };
+
+  const openExistingHostRegistration = (peer: Peer, profile: Profile) => {
+    setError("");
+    setMessage("");
+    setExistingHostForm({
+      peer_id: peer.id,
+      hostname: peer.hostname || profile.address,
+      ipv4: peer.ipv4 || profile.virtual_ipv4 || "",
+      listen_port: 11010,
+      ws_port: 0,
+      wss_port: 0,
+      quic_port: 0,
+      faketcp_port: 0,
+      rpc_port: 15888,
+    });
   };
 
   const sshRequiredNotice = (
@@ -530,6 +548,15 @@ export default function VirtualNetwork() {
 
           {managerGroup === "server" && serverTab === "danger" && (
             <Stack spacing={2}>
+              {managedPeer && managedProfile && !managedProfile.host_id && managedProfile.has_credentials && managedPeer.ipv4 && (
+                <Paper variant="outlined" sx={cardSx}>
+                  <Stack spacing={1.5}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>登记已有 EasyTier 成员</Typography>
+                    <Typography variant="body2" color="text.secondary">复用当前发现设备的 SSH 凭据和 Node 关联，只创建 Head 管理记录，不重装或修改远端。登记后可在上方 EasyTier 网络卡片中接管已有实例。</Typography>
+                    <Box><Button variant="outlined" color="primary" disabled={dialogBusy} onClick={() => openExistingHostRegistration(managedPeer, managedProfile)}>登记为 EasyTier 服务器</Button></Box>
+                  </Stack>
+                </Paper>
+              )}
               <Paper variant="outlined" sx={cardSx}>
                 <Stack spacing={1.5}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t("virtualnet.forget")}</Typography>
@@ -589,6 +616,24 @@ export default function VirtualNetwork() {
         </>}
       </Stack></DialogContent>
       <DialogActions><Button disabled={busy} onClick={() => setSettingsForm(null)}>{t("virtualnet.cancel")}</Button><Button variant="contained" disabled={busy} onClick={() => settingsForm && void action(async () => { await call("admin:virtualnet.settings.save", settingsForm); setSettingsForm(null); await refresh(); setMessage(t("virtualnet.settings_saved")); })}>{t("virtualnet.save_settings")}</Button></DialogActions>
+    </Dialog>
+
+    <Dialog open={existingHostForm !== null} onClose={() => !dialogBusy && setExistingHostForm(null)} maxWidth="sm" fullWidth>
+      <DialogTitle>登记已有 EasyTier 成员</DialogTitle>
+      <DialogContent sx={{ overflowY: "auto" }}><Stack spacing={2} sx={{ pt: 1 }}>
+        <Alert severity="info">只创建本地 EasyTier Host 管理记录并复用已有 SSH 凭据，不会重装、停止或修改远端实例。保存后请在 EasyTier 网络卡片中点击「接管已有实例」完成校验。</Alert>
+        {existingHostForm && <>
+          <TextField label="服务器名称" value={existingHostForm.hostname} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, hostname: e.target.value })} />
+          <TextField label="EasyTier 虚拟 IPv4" value={existingHostForm.ipv4} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, ipv4: e.target.value })} />
+          <TextField type="number" label="TCP / UDP 主监听端口" value={existingHostForm.listen_port} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, listen_port: Number(e.target.value) })} />
+          {([['ws_port', 'WS 监听端口'], ['wss_port', 'WSS 监听端口'], ['quic_port', 'QUIC 监听端口'], ['faketcp_port', 'FakeTCP 监听端口']] as const).map(([key, label]) => <TextField key={key} type="number" label={`${label}（0 表示关闭）`} value={existingHostForm[key]} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, [key]: Number(e.target.value) })} />)}
+          <TextField type="number" label="EasyTier RPC 端口" value={existingHostForm.rpc_port} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, rpc_port: Number(e.target.value) })} helperText="需要填写现有容器的 RPC 端口，默认 15888。" />
+        </>}
+      </Stack></DialogContent>
+      <DialogActions>
+        <Button disabled={dialogBusy} onClick={() => setExistingHostForm(null)}>{t("virtualnet.cancel")}</Button>
+        <Button variant="contained" disabled={dialogBusy || !existingHostForm?.hostname.trim() || !existingHostForm?.ipv4.trim()} onClick={() => existingHostForm && void action(async () => { await call("admin:virtualnet.network.host.adopt_existing", existingHostForm); setExistingHostForm(null); await refresh(); setMessage("已登记 EasyTier 成员，请在 EasyTier 网络卡片中接管已有实例"); })}>登记</Button>
+      </DialogActions>
     </Dialog>
 
     <Dialog open={!!confirm} onClose={() => !busy && setConfirm(null)} maxWidth="sm" fullWidth>

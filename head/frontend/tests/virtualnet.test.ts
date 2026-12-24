@@ -111,6 +111,13 @@ test("managed server removal uses the highest-level virtual network action", () 
   assert.match(removal, /从虚拟内网移除服务器/);
 });
 
+test("discovered SSH devices can be registered as existing EasyTier hosts without redeployment", () => {
+  assert.match(source, /登记已有 EasyTier 成员/);
+  assert.match(source, /登记为 EasyTier 服务器/);
+  assert.match(source, /admin:virtualnet\.network\.host\.adopt_existing/);
+  assert.match(source, /不会重装、停止或修改远端实例/);
+});
+
 test("deployment copy places Node under the SSH login user's home in every locale", () => {
   for (const locale of ["zh_CN", "zh_TW", "en", "ja_JP"]) {
     const data = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url), "utf8"));

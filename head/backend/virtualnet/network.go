@@ -341,17 +341,18 @@ func SaveNetworkHost(db *gorm.DB, in NetworkHostInput) (NetworkHost, error) {
 	if err != nil || n.ID == 0 || !n.HasSecret {
 		return NetworkHost{}, errors.New("configure a deployable EasyTier network first")
 	}
-	prefix, _ := netip.ParsePrefix(n.CIDR)
-	a, err := netip.ParseAddr(in.IPv4)
-	if err != nil || !a.Is4() || !prefix.Contains(a) || a == prefix.Addr() || a.Next().IsValid() && !prefix.Contains(a.Next()) || !hostLabel.MatchString(in.Hostname) || in.ListenPort < 1 || in.ListenPort > 65535 || in.RPCPort < 1 || in.RPCPort > 65535 || in.ListenPort == in.RPCPort || !validHostName(in.SSH.Address, true) {
-		return NetworkHost{}, errors.New("provide a valid hostname, unused network IPv4 and distinct listener/RPC ports")
-	}
 	if in.ID == "" {
 		in.ID = uuid.NewString()
 	} else if _, err := uuid.Parse(in.ID); err != nil {
 		return NetworkHost{}, errors.New("invalid host identity")
 	}
-	h := NetworkHost{ID: in.ID, Hostname: in.Hostname, IPv4: a.String(), ListenPort: in.ListenPort, WSPort: in.WSPort, WSSPort: in.WSSPort, QUICPort: in.QUICPort, FakeTCPPort: in.FakeTCPPort, RPCPort: in.RPCPort, State: "configured"}
+	if !validHostName(in.SSH.Address, true) {
+		return NetworkHost{}, errors.New("valid SSH host address required")
+	}
+	h := NetworkHost{ID: in.ID, Hostname: in.Hostname, IPv4: in.IPv4, ListenPort: in.ListenPort, WSPort: in.WSPort, WSSPort: in.WSSPort, QUICPort: in.QUICPort, FakeTCPPort: in.FakeTCPPort, RPCPort: in.RPCPort, State: "configured"}
+	if err := validateNetworkHost(n, &h); err != nil {
+		return NetworkHost{}, err
+	}
 	if _, err := plannedListeners(h); err != nil {
 		return h, err
 	}
@@ -401,6 +402,67 @@ func SaveNetworkHost(db *gorm.DB, in NetworkHostInput) (NetworkHost, error) {
 		return nil
 	})
 	return h, err
+}
+
+func validateNetworkHost(n Network, h *NetworkHost) error {
+	prefix, err := netip.ParsePrefix(n.CIDR)
+	a, addrErr := netip.ParseAddr(h.IPv4)
+	if err != nil || addrErr != nil || !a.Is4() || !prefix.Contains(a) || a == prefix.Addr() || a.Next().IsValid() && !prefix.Contains(a.Next()) || !hostLabel.MatchString(h.Hostname) || h.ListenPort < 1 || h.ListenPort > 65535 || h.RPCPort < 1 || h.RPCPort > 65535 || h.ListenPort == h.RPCPort {
+		return errors.New("provide a valid hostname, unused network IPv4 and distinct listener/RPC ports")
+	}
+	if _, err := plannedListeners(*h); err != nil {
+		return err
+	}
+	return nil
+}
+
+// AdoptExistingNetworkHost creates the local management records for a peer
+// that already has a verified SSH profile. It does not touch the remote host.
+func AdoptExistingNetworkHost(db *gorm.DB, n Network, h NetworkHost, existing Profile) error {
+	if existing.PeerID == "" || existing.HostID != "" || !existing.CredentialsPresent() {
+		return errors.New("an existing discovered SSH profile with credentials is required")
+	}
+	if h.ID == "" {
+		h.ID = uuid.NewString()
+	}
+	if _, err := uuid.Parse(h.ID); err != nil {
+		return errors.New("invalid host identity")
+	}
+	if err := validateNetworkHost(n, &h); err != nil {
+		return err
+	}
+	h.State = "configured"
+	h.PeerID = ""
+	now := time.Now().UTC()
+	return db.Transaction(func(tx *gorm.DB) error {
+		var count int64
+		if tx.Model(&NetworkHost{}).Where("ipv4 = ? OR peer_id = ?", h.IPv4, existing.PeerID).Count(&count).Error != nil || count != 0 {
+			return errors.New("this EasyTier member is already registered")
+		}
+		var current Profile
+		if tx.First(&current, "peer_id = ?", existing.PeerID).Error != nil || current.HostID != "" {
+			return errors.New("the discovered SSH profile changed; refresh before registering it")
+		}
+		hostProfile := existing
+		hostProfile.PeerID = h.ProfileID()
+		hostProfile.HostID = ""
+		hostProfile.VirtualIPv4 = h.IPv4
+		hostProfile.NodeUUID = ""
+		hostProfile.Paused = false
+		hostProfile.UpdatedAt = now
+		if err := tx.Create(&h).Error; err != nil {
+			return errors.New("could not create EasyTier host record")
+		}
+		if err := tx.Create(&hostProfile).Error; err != nil {
+			return errors.New("could not copy host SSH credentials")
+		}
+		result := tx.Model(&Profile{}).Where("peer_id = ? AND host_id = ''", existing.PeerID).
+			Updates(map[string]any{"host_id": h.ID, "virtual_ipv4": h.IPv4, "updated_at": now})
+		if result.Error != nil || result.RowsAffected != 1 {
+			return errors.New("could not link the discovered SSH profile")
+		}
+		return nil
+	})
 }
 
 // Forget all copies of a bootstrap host's credentials, retaining installation,
