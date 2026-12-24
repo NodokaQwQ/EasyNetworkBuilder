@@ -625,9 +625,9 @@ export default function VirtualNetwork() {
         {existingHostForm && <>
           <TextField label="服务器名称" value={existingHostForm.hostname} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, hostname: e.target.value })} />
           <TextField label="EasyTier 虚拟 IPv4" value={existingHostForm.ipv4} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, ipv4: e.target.value })} />
-          <TextField type="number" label="TCP / UDP 主监听端口" value={existingHostForm.listen_port} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, listen_port: Number(e.target.value) })} />
-          {([['ws_port', 'WS 监听端口'], ['wss_port', 'WSS 监听端口'], ['quic_port', 'QUIC 监听端口'], ['faketcp_port', 'FakeTCP 监听端口']] as const).map(([key, label]) => <TextField key={key} type="number" label={`${label}（0 表示关闭）`} value={existingHostForm[key]} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, [key]: Number(e.target.value) })} />)}
-          <TextField type="number" label="EasyTier RPC 端口" value={existingHostForm.rpc_port} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, rpc_port: Number(e.target.value) })} helperText="需要填写现有容器的 RPC 端口，默认 15888。" />
+          <TextField type="number" label="TCP / UDP 主监听端口" value={existingHostForm.listen_port} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, listen_port: Number(e.target.value) })} placeholder="11010" helperText="默认 11010。" />
+          {([['ws_port', 'WS 监听端口', '11011'], ['wss_port', 'WSS 监听端口', '11012'], ['quic_port', 'QUIC 监听端口', '11012'], ['faketcp_port', 'FakeTCP 监听端口', '11013']] as const).map(([key, label, defaultPort]) => <TextField key={key} type="number" label={`${label}（0 表示关闭）`} value={existingHostForm[key]} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, [key]: Number(e.target.value) })} placeholder={defaultPort} helperText={`${label.replace(" 监听端口", "")} 默认 ${defaultPort}，填 0 关闭。`} />)}
+          <TextField type="number" label="EasyTier RPC 端口" value={existingHostForm.rpc_port} disabled={dialogBusy} onChange={e => setExistingHostForm({ ...existingHostForm, rpc_port: Number(e.target.value) })} placeholder="15888" helperText="默认 15888，供 Head 通过 SSH 管理。" />
         </>}
       </Stack></DialogContent>
       <DialogActions>
