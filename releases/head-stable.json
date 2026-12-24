@@ -3,6 +3,19 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.6",
+      "hash": "1e9927676a2f504ff281a380f2b97e830109d0e9",
+      "image": "docker.io/nodokaqwq/enb@sha256:f8da94f84e8afbb00b2e8cfbb1a230b5dea73fbe37cfeb694581561ed001d41f",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": [
+        "0.4.5"
+      ],
+      "published_at": "2026-12-24T13:09:08Z",
+      "notes": "# ENB Head 0.4.6 发布记录\n\n受管 Node 升级成功后回收旧镜像和事务备份，回滚完成后清理失败的新镜像，正在被其他容器使用的镜像不会被强制删除。\n\n- 源码提交：`1e9927676a2f504ff281a380f2b97e830109d0e9`\n- Git 标签：`head-v0.4.6`\n- Docker Hub canonical 镜像：`docker.io/nodokaqwq/enb@sha256:f8da94f84e8afbb00b2e8cfbb1a230b5dea73fbe37cfeb694581561ed001d41f`\n- 平台：Linux/amd64\n- 升级来源：Head `0.4.5`\n"
+    },
+    {
       "version": "0.4.5",
       "hash": "56bb77cb3314e901c31e59de9f77655d52f81b73",
       "image": "docker.io/nodokaqwq/enb@sha256:0e65945d83d30cfb3d5715c11484bc0a51e5ed48ca184411390d008178751e10",
