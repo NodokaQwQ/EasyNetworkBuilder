@@ -175,7 +175,7 @@ func TestReconcileDiscoveredProfileMovesHostAndNodeAssociation(t *testing.T) {
 	host := NetworkHost{ID: "host-la2", Hostname: "Ncat-LA2", IPv4: "100.64.0.2", State: "configured"}
 	require.NoError(t, db.Create(&host).Error)
 	old := Profile{PeerID: "old", HostID: host.ID, VirtualIPv4: host.IPv4, Address: host.IPv4, Port: 22, Username: "root", Fingerprint: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", AuthType: "password", Password: "old", NodeUUID: "node-la2"}
-	current := Profile{PeerID: "current", Address: host.IPv4, Port: 22, Username: "root", Fingerprint: old.Fingerprint, AuthType: "password", Password: "current"}
+	current := Profile{PeerID: "current", Address: host.IPv4, Port: 22, Username: "root", Fingerprint: "SHA256:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", AuthType: "password", Password: "current"}
 	require.NoError(t, db.Create(&old).Error)
 	require.NoError(t, db.Create(&current).Error)
 	require.NoError(t, db.Create(&Policy{PeerID: old.PeerID, NodeTerminal: true, NodeDocker: true, Revision: 4}).Error)
@@ -196,4 +196,25 @@ func TestReconcileDiscoveredProfileMovesHostAndNodeAssociation(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, policy.NodeTerminal)
 	require.True(t, policy.NodeDocker)
+}
+
+func TestReconcileDiscoveredProfileCreatesMissingCurrentPeerProfile(t *testing.T) {
+	db := deviceDB(t)
+	host := NetworkHost{ID: "host-la4", Hostname: "Ncat-LA4", IPv4: "100.64.0.4", State: "configured"}
+	require.NoError(t, db.Create(&host).Error)
+	old := Profile{PeerID: "old", HostID: host.ID, VirtualIPv4: host.IPv4, Address: host.IPv4, Port: 22, Username: "root", Fingerprint: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", AuthType: "key", PrivateKey: "sealed-key", NodeUUID: "node-la4"}
+	require.NoError(t, db.Create(&old).Error)
+	require.NoError(t, db.Create(&Policy{PeerID: old.PeerID, NodeContainers: true}).Error)
+
+	require.NoError(t, ReconcileDiscoveredProfiles(db, []Peer{{ID: "current", IPv4: host.IPv4}}))
+
+	var got Profile
+	require.NoError(t, db.First(&got, "peer_id = ?", "current").Error)
+	require.Equal(t, host.ID, got.HostID)
+	require.Equal(t, "node-la4", got.NodeUUID)
+	require.Equal(t, old.PrivateKey, got.PrivateKey)
+	require.ErrorIs(t, db.First(&Profile{}, "peer_id = ?", old.PeerID).Error, gorm.ErrRecordNotFound)
+	var savedHost NetworkHost
+	require.NoError(t, db.First(&savedHost, "id = ?", host.ID).Error)
+	require.Equal(t, "current", savedHost.PeerID)
 }

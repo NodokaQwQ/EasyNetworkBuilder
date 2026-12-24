@@ -18,8 +18,9 @@ type StaleDevice struct {
 }
 
 // ReconcileDiscoveredProfiles moves a managed Node association when EasyTier
-// assigns a new route ID after a restart. The SSH identity and verified host
-// key must match exactly, and the previous route must no longer be visible.
+// assigns a new route ID after a restart. The stable SSH endpoint and account
+// must match, and the previous route must no longer be visible. SSH host-key
+// changes are handled by the separately verified credential-save flow.
 // Ambiguous or conflicting records are left untouched for explicit review.
 func ReconcileDiscoveredProfiles(db *gorm.DB, peers []Peer) error {
 	visible := make(map[string]Peer, len(peers))
@@ -33,26 +34,39 @@ func ReconcileDiscoveredProfiles(db *gorm.DB, peers []Peer) error {
 	if err := db.Where("host_id = '' OR host_id IS NULL").Find(&profiles).Error; err != nil {
 		return err
 	}
-	for _, current := range profiles {
-		peer, ok := visible[current.PeerID]
-		if !ok || current.NodeUUID != "" || current.HostID != "" || !current.CredentialsPresent() || peer.IPv4 == "" {
+	byPeerID := make(map[string]Profile, len(profiles))
+	for _, profile := range profiles {
+		byPeerID[profile.PeerID] = profile
+	}
+	for _, peer := range visible {
+		current, currentExists := byPeerID[peer.ID]
+		if peer.IPv4 == "" || currentExists && (current.NodeUUID != "" || current.HostID != "" || !current.CredentialsPresent()) {
 			continue
 		}
 
 		var candidates []Profile
-		if err := db.Where("peer_id <> ? AND node_uuid <> '' AND address = ? AND port = ? AND username = ? AND fingerprint = ? AND auth_type = ?", current.PeerID, current.Address, current.Port, current.Username, current.Fingerprint, current.AuthType).Find(&candidates).Error; err != nil {
+		query := db.Where("node_uuid <> ''")
+		if currentExists {
+			query = db.Where("peer_id <> ? AND node_uuid <> '' AND address = ? AND port = ? AND username = ? AND auth_type = ?", current.PeerID, current.Address, current.Port, current.Username, current.AuthType)
+		} else {
+			query = db.Where("(virtual_ipv4 = ? OR address = ?) AND node_uuid <> ''", peer.IPv4, peer.IPv4)
+		}
+		if err := query.Find(&candidates).Error; err != nil {
 			return err
 		}
 		matches := make([]Profile, 0, len(candidates))
 		for _, old := range candidates {
-			if _, stillVisible := visible[old.PeerID]; !stillVisible && old.CredentialsPresent() {
+			if old.PeerID != peer.ID && old.CredentialsPresent() {
+				if _, stillVisible := visible[old.PeerID]; stillVisible {
+					continue
+				}
 				matches = append(matches, old)
 			}
 		}
 		if len(matches) != 1 {
 			continue
 		}
-		if err := rebindDiscoveredProfile(db, matches[0], current, peer.IPv4); err != nil {
+		if err := rebindDiscoveredProfile(db, matches[0], Profile{PeerID: peer.ID}, peer.IPv4); err != nil {
 			return err
 		}
 	}
@@ -78,13 +92,17 @@ func rebindDiscoveredProfile(db *gorm.DB, old, current Profile, virtualIPv4 stri
 			}
 			return err
 		}
-		if err := tx.First(&currentRow, "peer_id = ?", current.PeerID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil
-			}
-			return err
+		currentErr := tx.First(&currentRow, "peer_id = ?", current.PeerID).Error
+		currentExists := currentErr == nil
+		if currentErr != nil && !errors.Is(currentErr, gorm.ErrRecordNotFound) {
+			return currentErr
 		}
-		if oldRow.NodeUUID == "" || currentRow.HostID != "" || currentRow.NodeUUID != "" || !sameSSHIdentity(oldRow, currentRow) {
+		if !currentExists {
+			currentRow.PeerID = current.PeerID
+		}
+		// A new route may be visible before its SSH profile is saved. The old
+		// verified profile supplies the complete identity in that case.
+		if oldRow.NodeUUID == "" || currentExists && (currentRow.HostID != "" || currentRow.NodeUUID != "" || !sameSSHIdentity(oldRow, currentRow)) {
 			return nil
 		}
 
@@ -128,8 +146,22 @@ func rebindDiscoveredProfile(db *gorm.DB, old, current Profile, virtualIPv4 stri
 		currentRow.NodeUUID = oldRow.NodeUUID
 		currentRow.Paused = oldRow.Paused
 		currentRow.UpdatedAt = now
-		if tx.Save(&currentRow).Error != nil {
-			return errors.New("could not save current Node association")
+		if currentExists {
+			if tx.Save(&currentRow).Error != nil {
+				return errors.New("could not save current Node association")
+			}
+		} else {
+			result := tx.Model(&Profile{}).Where("peer_id = ?", oldRow.PeerID).Updates(map[string]any{
+				"peer_id":      currentRow.PeerID,
+				"host_id":      oldRow.HostID,
+				"virtual_ipv4": virtualIPv4,
+				"node_uuid":    oldRow.NodeUUID,
+				"paused":       oldRow.Paused,
+				"updated_at":   now,
+			})
+			if result.Error != nil || result.RowsAffected != 1 {
+				return errors.New("could not create current Node association")
+			}
 		}
 		if hasHost {
 			host.PeerID = currentRow.PeerID
@@ -138,16 +170,18 @@ func rebindDiscoveredProfile(db *gorm.DB, old, current Profile, virtualIPv4 stri
 				return errors.New("could not save current EasyTier host association")
 			}
 		}
-		result := tx.Delete(&oldRow)
-		if result.Error != nil || result.RowsAffected != 1 {
-			return errors.New("could not retire stale Node association")
+		if currentExists {
+			result := tx.Delete(&oldRow)
+			if result.Error != nil || result.RowsAffected != 1 {
+				return errors.New("could not retire stale Node association")
+			}
 		}
 		return nil
 	})
 }
 
 func sameSSHIdentity(a, b Profile) bool {
-	return a.Address == b.Address && a.Port == b.Port && a.Username == b.Username && a.Fingerprint == b.Fingerprint && a.AuthType == b.AuthType
+	return a.Address == b.Address && a.Port == b.Port && a.Username == b.Username && a.AuthType == b.AuthType
 }
 
 func mergePeerPolicy(db *gorm.DB, oldID, currentID string) error {
