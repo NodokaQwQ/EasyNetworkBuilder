@@ -3,6 +3,25 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.4.3",
+      "hash": "068bf45dae8d88a7370c0374a56523fe76f8f44e",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "deprecated": false,
+      "line": "gpl",
+      "license": "GPL-3.0",
+      "installable": true,
+      "source_tag": "node-v0.4.3",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.4.2"
+      ],
+      "min_head": "0.4.3",
+      "published_at": "2026-12-24T12:30:05Z",
+      "notes": "独立 GPLv3 Node 维护版本，修复运行时资源回收、报告数值清洗、控制事件串行处理、事件 ACK、配置状态同步、核心安装流式校验与历史状态清理。\n\nfrom_versions: 0.4.2\nmin_head: 0.4.3",
+      "image": "docker.io/nodokaqwq/enb-node@sha256:2cb72e067ffdc932e1bfd89a4ea784c8902fcbf2e1b29d0e3c92e84830c22a8c"
+    },
+    {
       "version": "0.4.2",
       "hash": "86e8a989d57bd1c80b57498e7b51e28cc71086a7",
       "image": "docker.io/nodokaqwq/enb-node@sha256:be4a9934d12a4ad7ce6d1269772fa6491b4a84b06277bd6a6d37cfc893beff69",
