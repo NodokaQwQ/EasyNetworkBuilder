@@ -85,6 +85,9 @@ func virtualnetDiscover(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.J
 	if e != nil {
 		return nil, virtualnetError(e)
 	}
+	if e = virtualnet.ReconcileDiscoveredProfiles(dbcore.GetDBInstance(), d.Peers); e != nil {
+		return nil, virtualnetError(errors.New("could not reconcile discovered Node associations"))
+	}
 	return d, nil
 }
 func virtualnetProfiles(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {

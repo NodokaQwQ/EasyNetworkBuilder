@@ -17,6 +17,177 @@ type StaleDevice struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// ReconcileDiscoveredProfiles moves a managed Node association when EasyTier
+// assigns a new route ID after a restart. The SSH identity and verified host
+// key must match exactly, and the previous route must no longer be visible.
+// Ambiguous or conflicting records are left untouched for explicit review.
+func ReconcileDiscoveredProfiles(db *gorm.DB, peers []Peer) error {
+	visible := make(map[string]Peer, len(peers))
+	for _, peer := range peers {
+		if !peer.Local {
+			visible[peer.ID] = peer
+		}
+	}
+
+	var profiles []Profile
+	if err := db.Where("host_id = '' OR host_id IS NULL").Find(&profiles).Error; err != nil {
+		return err
+	}
+	for _, current := range profiles {
+		peer, ok := visible[current.PeerID]
+		if !ok || current.NodeUUID != "" || current.HostID != "" || !current.CredentialsPresent() || peer.IPv4 == "" {
+			continue
+		}
+
+		var candidates []Profile
+		if err := db.Where("peer_id <> ? AND node_uuid <> '' AND address = ? AND port = ? AND username = ? AND fingerprint = ? AND auth_type = ?", current.PeerID, current.Address, current.Port, current.Username, current.Fingerprint, current.AuthType).Find(&candidates).Error; err != nil {
+			return err
+		}
+		matches := make([]Profile, 0, len(candidates))
+		for _, old := range candidates {
+			if _, stillVisible := visible[old.PeerID]; !stillVisible && old.CredentialsPresent() {
+				matches = append(matches, old)
+			}
+		}
+		if len(matches) != 1 {
+			continue
+		}
+		if err := rebindDiscoveredProfile(db, matches[0], current, peer.IPv4); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func rebindDiscoveredProfile(db *gorm.DB, old, current Profile, virtualIPv4 string) error {
+	lockIDs := []string{old.PeerID, current.PeerID}
+	if old.HostID != "" {
+		lockIDs = append(lockIDs, "host:"+old.HostID)
+	}
+	unlock, err := lockDevices(lockIDs...)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		var oldRow, currentRow Profile
+		if err := tx.First(&oldRow, "peer_id = ?", old.PeerID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
+		}
+		if err := tx.First(&currentRow, "peer_id = ?", current.PeerID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
+		}
+		if oldRow.NodeUUID == "" || currentRow.HostID != "" || currentRow.NodeUUID != "" || !sameSSHIdentity(oldRow, currentRow) {
+			return nil
+		}
+
+		var host NetworkHost
+		hasHost := oldRow.HostID != ""
+		if hasHost {
+			if err := tx.First(&host, "id = ?", oldRow.HostID).Error; err != nil {
+				return err
+			}
+			if host.PeerID != "" && host.PeerID != oldRow.PeerID && host.PeerID != currentRow.PeerID {
+				return nil
+			}
+		}
+
+		for _, item := range []struct {
+			model  any
+			column string
+		}{{&ServicePolicy{}, "profile_id"}, {&ServiceTarget{}, "profile_id"}, {&ServiceTask{}, "profile_id"}, {&NginxSync{}, "profile_id"}} {
+			var oldCount, currentCount int64
+			if tx.Model(item.model).Where(item.column+" = ?", oldRow.PeerID).Count(&oldCount).Error != nil || tx.Model(item.model).Where(item.column+" = ?", currentRow.PeerID).Count(&currentCount).Error != nil {
+				return errors.New("could not inspect stale Node service associations")
+			}
+			if oldCount > 0 && currentCount > 0 {
+				return nil
+			}
+			if oldCount > 0 && tx.Model(item.model).Where(item.column+" = ?", oldRow.PeerID).Update(item.column, currentRow.PeerID).Error != nil {
+				return errors.New("could not move stale Node service associations")
+			}
+		}
+
+		if err := mergePeerPolicy(tx, oldRow.PeerID, currentRow.PeerID); err != nil {
+			return err
+		}
+		if tx.Model(&Job{}).Where("peer_id = ?", oldRow.PeerID).Update("peer_id", currentRow.PeerID).Error != nil {
+			return errors.New("could not move stale Node task history")
+		}
+
+		now := time.Now().UTC()
+		currentRow.HostID = oldRow.HostID
+		currentRow.VirtualIPv4 = virtualIPv4
+		currentRow.NodeUUID = oldRow.NodeUUID
+		currentRow.Paused = oldRow.Paused
+		currentRow.UpdatedAt = now
+		if tx.Save(&currentRow).Error != nil {
+			return errors.New("could not save current Node association")
+		}
+		if hasHost {
+			host.PeerID = currentRow.PeerID
+			host.UpdatedAt = now
+			if tx.Save(&host).Error != nil {
+				return errors.New("could not save current EasyTier host association")
+			}
+		}
+		result := tx.Delete(&oldRow)
+		if result.Error != nil || result.RowsAffected != 1 {
+			return errors.New("could not retire stale Node association")
+		}
+		return nil
+	})
+}
+
+func sameSSHIdentity(a, b Profile) bool {
+	return a.Address == b.Address && a.Port == b.Port && a.Username == b.Username && a.Fingerprint == b.Fingerprint && a.AuthType == b.AuthType
+}
+
+func mergePeerPolicy(db *gorm.DB, oldID, currentID string) error {
+	var oldPolicy, currentPolicy Policy
+	oldErr := db.First(&oldPolicy, "peer_id = ?", oldID).Error
+	currentErr := db.First(&currentPolicy, "peer_id = ?", currentID).Error
+	if errors.Is(oldErr, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if oldErr != nil || currentErr != nil && !errors.Is(currentErr, gorm.ErrRecordNotFound) {
+		return errors.New("could not read Node permissions")
+	}
+	if errors.Is(currentErr, gorm.ErrRecordNotFound) {
+		return db.Model(&Policy{}).Where("peer_id = ?", oldID).Update("peer_id", currentID).Error
+	}
+	oldPolicy.PeerID = currentID
+	oldPolicy.NodeTerminal = oldPolicy.NodeTerminal || currentPolicy.NodeTerminal
+	oldPolicy.NodeFiles = oldPolicy.NodeFiles || currentPolicy.NodeFiles
+	oldPolicy.NodeExec = oldPolicy.NodeExec || currentPolicy.NodeExec
+	oldPolicy.NodeMCP = oldPolicy.NodeMCP || currentPolicy.NodeMCP
+	oldPolicy.NodeFirewall = oldPolicy.NodeFirewall || currentPolicy.NodeFirewall
+	oldPolicy.NodeProtection = oldPolicy.NodeProtection || currentPolicy.NodeProtection
+	oldPolicy.NodeContainers = oldPolicy.NodeContainers || currentPolicy.NodeContainers
+	oldPolicy.NodeDocker = oldPolicy.NodeDocker || currentPolicy.NodeDocker
+	if oldPolicy.NodeImage == "" {
+		oldPolicy.NodeImage = currentPolicy.NodeImage
+	}
+	if oldPolicy.ComposeProjects == "" {
+		oldPolicy.ComposeProjects = currentPolicy.ComposeProjects
+	}
+	if oldPolicy.Revision < currentPolicy.Revision {
+		oldPolicy.Revision = currentPolicy.Revision
+	}
+	oldPolicy.Revision++
+	if err := db.Delete(&currentPolicy).Error; err != nil {
+		return err
+	}
+	return db.Save(&oldPolicy).Error
+}
+
 func StaleDevices(ctx context.Context, db *gorm.DB, p Profile) ([]StaleDevice, error) {
 	if p.HostID != "" || strings.Contains(p.PeerID, ":") || p.Fingerprint == "" {
 		return nil, nil

@@ -26,7 +26,7 @@ const (
 var releaseBaseURL = "https://github.com/nuomiiiii/Lite-Plus/releases/download"
 
 var (
-	versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?$`)
 	hashPattern    = regexp.MustCompile(`^[A-Za-z0-9]{7}$`)
 )
 

@@ -230,7 +230,10 @@ func TestVersionOrdering(t *testing.T) {
 	if c, ok := Compare("0.0.10", "0.0.2"); !ok || c <= 0 {
 		t.Fatal(c, ok)
 	}
-	for _, v := range []string{"v0.0.1", "00.0.1", "0.0.1-beta", "4294967296.0.0"} {
+	if c, ok := Compare("0.4.9.1", "0.4.9"); !ok || c <= 0 {
+		t.Fatal(c, ok)
+	}
+	for _, v := range []string{"v0.0.1", "00.0.1", "0.0.1-beta", "0.0.1.2.3", "4294967296.0.0"} {
 		if _, ok := Compare(v, v); ok {
 			t.Fatal("invalid version accepted", v)
 		}

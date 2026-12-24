@@ -22,10 +22,10 @@ import uuid
 
 IMAGE = re.compile(r"^docker\.io/nodokaqwq/enb@sha256:[0-9a-f]{64}$")
 LOCAL_IMAGE = re.compile(r"^sha256:[0-9a-f]{64}$")
-VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$")
 HASH = re.compile(r"^[A-Za-z0-9._-]{7,100}$")
 SOURCE_VERSION = re.compile(
-    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?"
     r"(?:-[A-Za-z0-9][A-Za-z0-9._-]{0,50})?$")
 TERMINAL = {"succeeded", "failed", "rolled_back", "rollback_failed"}
 RELEASE_HOSTS = {"github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
@@ -205,7 +205,7 @@ class Updater:
                 raise ValueError("duplicate release version/platform")
             seen.add(key)
             releases.append(item)
-        return sorted(releases, key=lambda r: tuple(int(v) for v in r["version"].split(".")), reverse=True)
+        return sorted(releases, key=lambda r: tuple(int(v) for v in r["version"].split(".")) + (0,) * (4 - len(r["version"].split("."))), reverse=True)
 
     def health(self):
         body = read_json_url(self.config["health_url"], 65536)

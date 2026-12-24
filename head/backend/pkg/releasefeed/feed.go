@@ -23,7 +23,7 @@ const BaseURL = "https://raw.githubusercontent.com/NodokaQwQ/EasyNetworkBuilder/
 const NodeBaseURL = BaseURL
 const TTL = 30 * time.Minute
 
-var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$`)
 var imagePattern = regexp.MustCompile(`^docker\.io/nodokaqwq/(enb|enb-node)@sha256:[0-9a-f]{64}$`)
 var hashPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]{7,100}$`)
 
@@ -57,7 +57,13 @@ func Compare(a, b string) (int, bool) {
 		return 0, false
 	}
 	x, y := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < 3; i++ {
+	for len(x) < 4 {
+		x = append(x, "0")
+	}
+	for len(y) < 4 {
+		y = append(y, "0")
+	}
+	for i := 0; i < 4; i++ {
 		// Bounded integers avoid overflow in untrusted release metadata.
 		left, e1 := strconv.ParseUint(x[i], 10, 32)
 		right, e2 := strconv.ParseUint(y[i], 10, 32)

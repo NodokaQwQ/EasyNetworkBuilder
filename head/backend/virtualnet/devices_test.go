@@ -169,3 +169,31 @@ func TestStaleDevicesRecheckRoutesAndNodePresence(t *testing.T) {
 	routes[1] = Peer{ID: "46", IPv4: current.Address}
 	require.Empty(t, check())
 }
+
+func TestReconcileDiscoveredProfileMovesHostAndNodeAssociation(t *testing.T) {
+	db := deviceDB(t)
+	host := NetworkHost{ID: "host-la2", Hostname: "Ncat-LA2", IPv4: "100.64.0.2", State: "configured"}
+	require.NoError(t, db.Create(&host).Error)
+	old := Profile{PeerID: "old", HostID: host.ID, VirtualIPv4: host.IPv4, Address: host.IPv4, Port: 22, Username: "root", Fingerprint: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", AuthType: "password", Password: "old", NodeUUID: "node-la2"}
+	current := Profile{PeerID: "current", Address: host.IPv4, Port: 22, Username: "root", Fingerprint: old.Fingerprint, AuthType: "password", Password: "current"}
+	require.NoError(t, db.Create(&old).Error)
+	require.NoError(t, db.Create(&current).Error)
+	require.NoError(t, db.Create(&Policy{PeerID: old.PeerID, NodeTerminal: true, NodeDocker: true, Revision: 4}).Error)
+	require.NoError(t, db.Create(&Policy{PeerID: current.PeerID, NodeDocker: true, Revision: 2}).Error)
+
+	require.NoError(t, ReconcileDiscoveredProfiles(db, []Peer{{ID: current.PeerID, IPv4: host.IPv4}}))
+
+	var got Profile
+	require.NoError(t, db.First(&got, "peer_id = ?", current.PeerID).Error)
+	require.Equal(t, host.ID, got.HostID)
+	require.Equal(t, "node-la2", got.NodeUUID)
+	require.Equal(t, host.IPv4, got.VirtualIPv4)
+	require.ErrorIs(t, db.First(&Profile{}, "peer_id = ?", old.PeerID).Error, gorm.ErrRecordNotFound)
+	var savedHost NetworkHost
+	require.NoError(t, db.First(&savedHost, "id = ?", host.ID).Error)
+	require.Equal(t, current.PeerID, savedHost.PeerID)
+	policy, err := LoadPolicy(db, current.PeerID)
+	require.NoError(t, err)
+	require.True(t, policy.NodeTerminal)
+	require.True(t, policy.NodeDocker)
+}
