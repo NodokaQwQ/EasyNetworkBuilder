@@ -63,6 +63,7 @@ export function useAdminShell() {
   const [checkGeneration, setCheckGeneration] = useState(0);
   const [releasesSince, setReleasesSince] = useState<GithubReleaseInfo[]>([]);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const initialReleaseCheckRef = useRef(false);
   const [extraMenuItems, setExtraMenuItems] = useState<MenuItem[]>([]);
   const previewUpdate = isSelfUpdatePreview();
 
@@ -271,6 +272,7 @@ export function useAdminShell() {
 
     const load = async (force = false) => {
       if (checking) return;
+      initialReleaseCheckRef.current = true;
       checking = true;
       try {
         const result = await call("admin:getENBReleases", { force }) as {
@@ -291,7 +293,9 @@ export function useAdminShell() {
       } finally { checking = false; }
     };
     const stop = scheduleIdleGithubReleasesLoad({
-      load: () => load(checkGeneration > 0 || updateDialogOpen),
+      // The first check after Head starts must bypass the process cache. A new
+      // stable catalog may have been published while this Head was offline.
+      load: () => load(checkGeneration > 0 || updateDialogOpen || !initialReleaseCheckRef.current),
       timers: {
         requestIdleCallback: window.requestIdleCallback?.bind(window),
         cancelIdleCallback: window.cancelIdleCallback?.bind(window),

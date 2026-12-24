@@ -363,6 +363,47 @@ func TestBootstrapHostIsIndependentAndCredentialsAreHidden(t *testing.T) {
 	}
 }
 
+func TestAdoptExistingNetworkHostLinksLegacyNullHostID(t *testing.T) {
+	db := networkTestDB(t)
+	n, err := SaveNetwork(db, NetworkInput{Mode: "create", Name: "test", CIDR: "100.64.0.0/24"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	password, err := secretcrypt.Seal("ssh-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	existing := Profile{
+		PeerID:      "42",
+		Address:     "192.0.2.42",
+		Port:        22,
+		Username:    "nodoka",
+		Fingerprint: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+		AuthType:    "password",
+		Password:    password,
+	}
+	if err := db.Create(&existing).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("UPDATE enb_virtualnet_profiles SET host_id = NULL WHERE peer_id = ?", existing.PeerID).Error; err != nil {
+		t.Fatal(err)
+	}
+	host := NetworkHost{ID: uuid.NewString(), Hostname: "server-42", IPv4: "100.64.0.42", ListenPort: 11010, RPCPort: 15888}
+	if err := AdoptExistingNetworkHost(db, n, host, existing); err != nil {
+		t.Fatal(err)
+	}
+	var linked Profile
+	if err := db.First(&linked, "peer_id = ?", existing.PeerID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if linked.HostID != host.ID || linked.VirtualIPv4 != host.IPv4 {
+		t.Fatalf("linked profile = %+v", linked)
+	}
+	if _, _, err := LoadNetworkHost(db, host.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNetworkObserverAndLinkedProfileAddressBinding(t *testing.T) {
 	old := NetworkObserver
 	t.Cleanup(func() { NetworkObserver = old })
