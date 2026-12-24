@@ -183,12 +183,19 @@ enb_id=$(enb_compose ps --status running -q node)
 test -n "$enb_id"
 test "$(docker inspect -f '{{.Image}}' "$enb_id")" = "$(docker image inspect -f '{{.Id}}' ` + quote(release.Image) + `)"
 mv "$enb_marker" "$enb_backup/committed"
+enb_old=$(sed -n 's/^    image: //p' "$enb_backup/old-image.yaml")
+if [ -n "$enb_old" ] && [ "$enb_old" != "$(docker inspect -f '{{.Image}}' "$enb_id")" ]; then
+  docker image rm "$enb_old" >/dev/null 2>&1 || true
+fi
+rm -rf "$enb_backup" || true
 sync
 `
 	case "finish_rollback":
 		script += `if [ ! -e "$enb_marker" ]; then exit 0; fi
 test "$(cat "$enb_marker")" = ` + quote(id) + `
 mv "$enb_marker" "$enb_backup/rolled-back"
+docker image rm ` + quote(release.Image) + ` >/dev/null 2>&1 || true
+rm -rf "$enb_backup" || true
 sync
 `
 	default:
