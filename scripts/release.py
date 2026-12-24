@@ -17,7 +17,7 @@ REPO = "docker.io/nodokaqwq/enb"
 NODE_REPO = "docker.io/nodokaqwq/enb-node"
 LOCAL_COMPONENTS = ("head",)
 CATALOG_COMPONENTS = ("head", "node")
-VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$")
+VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 HASH = re.compile(r"^[A-Za-z0-9._-]{7,100}$")
 EASYTIER = "easytier/easytier@sha256:387f48e84d4ef0896ef4c1d9be03876535a59f0ebdf8251adf581ea39b950f20"
@@ -33,7 +33,7 @@ def version_tuple(value):
     parts = tuple(map(int, value.split(".")))
     if max(parts) > 2**32 - 1:
         raise ValueError("version component too large")
-    return parts + (0,) * (4 - len(parts))
+    return parts
 
 
 def load(component):

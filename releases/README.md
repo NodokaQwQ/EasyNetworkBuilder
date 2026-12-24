@@ -2,11 +2,11 @@
 
 ## 当前稳定版本（2026-12-24）
 
-当前稳定版本为 Head `0.4.9`、Node `0.4.5`，均为 Linux/amd64。Head 镜像的 canonical registry 是 `docker.io/nodokaqwq/enb`，Node 镜像来自独立的 `EasyNetworkBuilder-Node` 仓库；面板和 Compose 始终使用稳定清单中的 immutable digest。
+当前稳定版本为 Head `0.4.10`、Node `0.4.5`，均为 Linux/amd64。Head 镜像的 canonical registry 是 `docker.io/nodokaqwq/enb`，Node 镜像来自独立的 `EasyNetworkBuilder-Node` 仓库；面板和 Compose 始终使用稳定清单中的 immutable digest。
 
-Head `0.4.9` 已发布 Docker 镜像和原生附件。尤其 `0.3.1`～`0.4.4` 的 Docker 与原生附件 hash 不同，严格校验的原生安装器会拒绝它们。不得将 catalog 中 Docker 的 hash 改成原生附件的 SHA。
+Head `0.4.10` 已发布 Docker 镜像。尤其 `0.3.1`～`0.4.4` 的 Docker 与原生附件 hash 不同，严格校验的原生安装器会拒绝它们。不得将 catalog 中 Docker 的 hash 改成原生附件的 SHA。
 
-- Head `0.4.9`：登记已有 EasyTier 成员、自动刷新发布清单并同步默认端口提示；镜像摘要见 [`head-stable.json`](head-stable.json)。
+- Head `0.4.10`：修复 EasyTier peer ID 重启后的 Node 关联；镜像摘要见 [`head-stable.json`](head-stable.json)。
 - Node `0.4.5`：稳定构建继续使用纯数字上报版本，并允许带 hash 的 Node `0.4.2/0.4.3/0.4.4` 迁移；镜像摘要见 [`node-stable.json`](node-stable.json)。
 
 以下为历史版本和验收记录。
@@ -39,7 +39,7 @@ Head `0.4.9` 已发布 Docker 镜像和原生附件。尤其 `0.3.1`～`0.4.4` �
 
 自动申请和续期证书改用 ECDSA P-384，同时包含界面、文档和 Node 更新状态调整。升级路径为 Head 0.2.2 → 0.2.21、Node 0.2.0 → 0.2.1；先更新 Head。镜像身份与验证记录见 [0.2.21.md](0.2.21.md)。
 
-Head、Node 的 ENB 正式版本分别从 **0.0.1** 起步，旧测试版本见历史清单。正式版本支持 `MAJOR.MINOR.PATCH` 和 `MAJOR.MINOR.PATCH.FIX`，第四段用于小修补版本。
+Head、Node 的 ENB 正式版本分别从 **0.0.1** 起步，旧测试版本见历史清单。正式版本按 `MAJOR.MINOR.PATCH` 递增。
 
 ## Head 0.2.2（2026-12-03）
 
@@ -87,7 +87,7 @@ GitHub Release：[Head 0.1.0](https://github.com/NodokaQwQ/EasyNetworkBuilder/re
 
 ## 文件与发现
 
-- 面板当前从 stable 清单读取 Head `0.4.9` / Node `0.4.5` 的适用版本，历史镜像身份与升级路径见对应版本说明。
+- 面板当前从 stable 清单读取 Head `0.4.10` / Node `0.4.5` 的适用版本，历史镜像身份与升级路径见对应版本说明。
 
 - `versions.json.head`：主仓库下一次 Head 发布游标。`node` 为历史参考值，Node 发布游标由独立仓库维护；Node catalog 同步不要求同步推进主仓库的 Node 游标。
 - `head-stable.json` / `node-stable.json`：Head 统一维护的已发布、已验证镜像目录，Node catalog 由 Node 仓库发布工作流自动提交更新。

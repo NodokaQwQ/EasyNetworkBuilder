@@ -51,8 +51,8 @@ jobs:
         run: |
           python3 scripts/release.py validate
           version="${TAG#head-v}"
-           if ! printf '%s' "$version" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?$'; then
-             echo "::error::Invalid Head version in tag '$TAG'; expected head-vMAJOR.MINOR.PATCH[.PATCH]"
+           if ! printf '%s' "$version" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+             echo "::error::Invalid Head version in tag '$TAG'; expected head-vMAJOR.MINOR.PATCH"
             exit 1
           fi
           catalog_version="$(jq -er .head releases/versions.json)"

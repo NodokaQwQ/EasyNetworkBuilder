@@ -49,7 +49,6 @@ class CatalogTests(unittest.TestCase):
         for value in ["00.0.1", "0.0.1-test", "0.0.1.2.3", "4294967296.0.0"]:
             with self.assertRaises(ValueError):
                 module.version_tuple(value)
-        self.assertGreater(module.version_tuple("0.4.9.1"), module.version_tuple("0.4.9"))
 
     def test_candidate_versions_must_be_newer_than_catalog(self):
         catalogs = {"head": {"releases": [{"version": "0.4.2"}]},
