@@ -3,6 +3,25 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.4.2",
+      "hash": "86e8a989d57bd1c80b57498e7b51e28cc71086a7",
+      "image": "docker.io/nodokaqwq/enb-node@sha256:be4a9934d12a4ad7ce6d1269772fa6491b4a84b06277bd6a6d37cfc893beff69",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "deprecated": false,
+      "line": "gpl",
+      "license": "GPL-3.0",
+      "installable": true,
+      "source_tag": "node-v0.4.2",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.4.1"
+      ],
+      "min_head": "0.4.3",
+      "published_at": "2026-12-24T07:24:59Z",
+      "notes": "# ENB Node 0.4.2\n\n独立 GPLv3 Node 维护版本，修复 Head v2 控制事件 ACK，并将容器内任务日志和月流量统计持久化到 `/app/nodemgt`。\n\n- 源码：[EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node)，提交 `86e8a989d57bd1c80b57498e7b51e28cc71086a7`。\n- 镜像：`docker.io/nodokaqwq/enb-node:node-v0.4.2`。\n- OCI digest：`sha256:be4a9934d12a4ad7ce6d1269772fa6491b4a84b06277bd6a6d37cfc893beff69`。\n- 最低 Head：`0.4.3`。\n"
+    },
+    {
       "version": "0.4.1",
       "hash": "535d96c",
       "image": "docker.io/nodokaqwq/enb-node@sha256:095dd2b397cffc5ff4228b3c1fa65c90f7ea36704eb4773f9b16dce24ae9ca31",
