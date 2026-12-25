@@ -18,7 +18,7 @@
 #   # 远程初始化请使用 SSH 隧道，对外服务由管理员配置 HTTPS 反向代理。
 #
 # ENB_HEAD_IMAGE / ENB_TZ 也可写入同目录 .env 文件（已被 gitignore）。
-# 下方默认 digest 为当前稳定版 Head 0.4.3（releases/head-stable.json），升级时请同步。
+# 下方默认 digest 为当前稳定版 Head 0.4.13（releases/head-stable.json），升级时请同步。
 
 name: enb-head
 

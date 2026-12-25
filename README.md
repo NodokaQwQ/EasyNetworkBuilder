@@ -13,7 +13,7 @@ ENB 基于 [Lite-Plus](https://github.com/nuomiiiii/Lite-Plus) 及其配套 Web�
 **主仓库与 ENB Head 使用 MITNC-1.0**。完整 GPLv3 Node 位于独立的 [EasyNetworkBuilder-Node](https://github.com/NodokaQwQ/EasyNetworkBuilder-Node) 仓库；第三方依赖和协议遵循各自许可证。完整范围见 [许可说明](docs/licensing.md)。
 
 > [!IMPORTANT]
-> 当前稳定版：**Head 0.4.2 · Node 0.4.1**（Linux/amd64）。安装包与变更见[发布目录](releases/README.md)。Head 官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，Node 由独立仓库发布。
+> 当前稳定版：**Head 0.4.13 · Node 0.4.6**（Linux/amd64）。安装包与变更见[发布目录](releases/README.md)。Head 官方镜像仓库：[`docker.io/nodokaqwq/enb`](https://hub.docker.com/r/nodokaqwq/enb)，Node 由独立仓库发布。
 >
 > 版本选择以 stable catalog 的兼容性和 immutable digest 为准；不使用可变 `latest` 标签。
 
@@ -82,7 +82,7 @@ curl -fsSL https://enb.oproxy.world/install.sh | sudo bash
 脚本选择当前稳定版，下载并校验原生安装包，启动 `enb-head.service` 和独立的 `enb-native-updater.service`，数据位于 `/var/lib/enb-head/data`。初始化后可在面板升级 Head。指定版本时使用：
 
 ```sh
-curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.4.2
+curl -fsSL https://enb.oproxy.world/install.sh | sudo bash -s -- --version 0.4.13
 ```
 
 **方式二：原生可执行程序**
