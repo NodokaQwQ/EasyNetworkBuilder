@@ -3,6 +3,25 @@
   "component": "node",
   "releases": [
     {
+      "version": "0.4.6",
+      "hash": "a901f23ff91558ed94270c6f7f0f21c9832a6d97",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "deprecated": false,
+      "line": "gpl",
+      "license": "GPL-3.0",
+      "installable": true,
+      "source_tag": "node-v0.4.6",
+      "rollback": "restore-nodemgt-v1",
+      "from_versions": [
+        "0.4.5"
+      ],
+      "min_head": "0.4.3",
+      "published_at": "2026-12-25T06:22:16Z",
+      "notes": "Node 0.4.6 refreshes public IPv4 and IPv6 detection for managed deployments.\n\n- Node probes its own public addresses instead of treating deployment-time custom addresses as permanent overrides.\n- Successful public addresses are cached for 24 hours.\n- Probe failures fall back to the last successful cached value and retry shortly.\n- Existing AGENT_CUSTOM_IPV4 / AGENT_CUSTOM_IPV6 values are retained only as first-success fallback values.\n- Updated documentation and release build defaults.\n\nfrom_versions: 0.4.5\nmin_head: 0.4.3",
+      "image": "docker.io/nodokaqwq/enb-node@sha256:d0918149dd44aca40d77481a31c95c6c55fbf01dd6734d6b76a851b7346b376c"
+    },
+    {
       "version": "0.4.5",
       "hash": "f0fcc3a18bfabe24525770ed7246b0d466450aa1",
       "platform": "linux/amd64",
