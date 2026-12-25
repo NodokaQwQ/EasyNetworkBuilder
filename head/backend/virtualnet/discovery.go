@@ -48,16 +48,19 @@ type Discovery struct {
 
 // boundedBuffer fails closed rather than retaining arbitrary CLI output (which can contain secrets).
 type boundedBuffer struct {
-	bytes.Buffer
-	limit int
+	buffer bytes.Buffer
+	limit  int
 }
 
 func (b *boundedBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.limit {
+	if len(p) > b.limit-b.buffer.Len() {
 		return 0, errors.New("output limit exceeded")
 	}
-	return b.Buffer.Write(p)
+	return b.buffer.Write(p)
 }
+
+func (b *boundedBuffer) Bytes() []byte  { return b.buffer.Bytes() }
+func (b *boundedBuffer) String() string { return b.buffer.String() }
 
 // Set once by database initialization; keeps discovery independent of dbcore.
 var DiscoverySettings func() (Settings, error)

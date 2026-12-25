@@ -254,7 +254,10 @@ exec "$@"
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			output := filepath.Join(dir, "compose.yaml")
-			err = run(ctx, client, Profile{Sudo: true, SudoPassword: sealed}, "test \"$1\" = "+quote(dir)+" || exit 1; umask 077; cat > "+quote(output), "test-token\n")
+			var report boundedBuffer
+			report.limit = 64
+			script := "test \"$1\" = " + quote(dir) + " || exit 1; umask 077; cat > " + quote(output) + "\nprintf '%s' report; printf '%s' diagnostic >&2"
+			err = runOutput(ctx, client, Profile{Sudo: true, SudoPassword: sealed}, script, "test-token\n", &report)
 			if mode == "wrong-password" {
 				if err == nil {
 					t.Fatal("incorrect sudo password accepted")
@@ -270,6 +273,9 @@ exec "$@"
 			}
 			if err = <-serverDone; err != nil {
 				t.Fatal(err)
+			}
+			if report.String() != "report" {
+				t.Fatal("SSH diagnostics contaminated the report")
 			}
 			data, err := os.ReadFile(output)
 			if err != nil || string(data) != "test-token\n" {

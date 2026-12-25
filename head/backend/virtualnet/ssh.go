@@ -142,7 +142,9 @@ func runStream(ctx context.Context, client *ssh.Client, p Profile, script string
 	}
 	defer s.Close()
 	s.Stdout = output
-	s.Stderr = output
+	// Structured output and image streams must contain stdout alone. SSH
+	// drains stderr concurrently, so sharing a buffer also races on its state.
+	s.Stderr = io.Discard
 	// Expand HOME in the original login shell, before sudo resets it to /root.
 	command := "sh -c " + quote(script) + " enb \"$HOME\""
 	if p.Sudo {
