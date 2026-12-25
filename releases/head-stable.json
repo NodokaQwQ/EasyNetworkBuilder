@@ -3,6 +3,17 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.13",
+      "hash": "72c553321c2985ca04dad9451df6ddb10d914ce5",
+      "image": "docker.io/nodokaqwq/enb@sha256:795bbb09ec133b5974e2e70c0f115eedcf906edd60535256129d2031ff78ea6b",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": ["0.4.12"],
+      "published_at": "2026-12-25T06:31:22Z",
+      "notes": "# ENB Head 0.4.13\n\n本版本修复服务商轮换公网 IPv6 后，受管 Node 继续上报部署时旧地址的问题。\n\n- Head 部署不再把部署时的 IPv6 写入 `ENB_HOST_IPV6` 或注入 `AGENT_CUSTOM_IPV6`。\n- Node 自行探测公网 IPv4/IPv6，完整地址缓存 24 小时。\n- 探测失败时继续使用最后一次成功缓存，并在短间隔后重试。\n- 旧部署中残留的 `AGENT_CUSTOM_IPV4` / `AGENT_CUSTOM_IPV6` 仅作为从未探测成功时的回退，不需要重新部署即可发现地址轮换。\n- 升级来源：Head `0.4.12`；配套 Node `0.4.6`。\n- 发布提交：`72c553321c2985ca04dad9451df6ddb10d914ce5`。\n- Docker Hub canonical 镜像：`docker.io/nodokaqwq/enb@sha256:795bbb09ec133b5974e2e70c0f115eedcf906edd60535256129d2031ff78ea6b`。\n- 原生 Linux/amd64 附件：`enb-head-linux-amd64.tar.gz`、`install-head.sh` 及校验文件。\n\n## 验证\n\n- Node 的 IP 探测、缓存、回退和地址变化上报测试通过。\n- Head virtualnet、JSON-RPC 相关测试通过。\n- LA-2 和 LA-4 的 IPv6 探测端点返回当前服务商分配地址。\n- 原生附件构建、安装包测试和 updater 校验由 `head-v0.4.13` 发布工作流完成；Docker 镜像 smoke test 通过。\n"
+    },
+    {
       "version": "0.4.12",
       "hash": "0c87ab33dc09a1ff901945f71ea37b0de3c7c8dc",
       "image": "docker.io/nodokaqwq/enb@sha256:a3f5b0c9e86d9e5dc53353f9e8092f57bd2bf7a5942733450a69d4293baa5dda",
