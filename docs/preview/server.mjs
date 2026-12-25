@@ -1,5 +1,6 @@
 // Serves source components only; never proxies /api to a running Head.
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -14,7 +15,23 @@ const server = await createServer({
   root,
   publicDir: path.join(theme, "public"),
   cacheDir: dependency(".vite-enb-docs"),
-  plugins: [{ name: "preview-theme-alias", enforce: "pre", async resolveId(source, importer) {
+  plugins: [
+    {
+      name: "preview-head-assets",
+      configureServer(viteServer) {
+        viteServer.middlewares.use("/assets/flags", (req, res, next) => {
+          const name = path.basename((req.url || "").split("?")[0]);
+          const file = path.join(web, "public/assets/flags", name);
+          if (name.endsWith(".svg") && existsSync(file)) {
+            res.setHeader("Content-Type", "image/svg+xml");
+            res.end(readFileSync(file));
+            return;
+          }
+          next();
+        });
+      },
+    },
+    { name: "preview-theme-alias", enforce: "pre", async resolveId(source, importer) {
     if (source.startsWith(web + "/src/") && importer?.startsWith(theme + "/")) {
       return this.resolve(path.join(theme, "src", source.slice((web + "/src/").length)), importer, { skipSelf: true });
     }

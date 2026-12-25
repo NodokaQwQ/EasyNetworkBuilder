@@ -1,5 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import MuiAppProvider from "@/theme/MuiAppProvider";
 import { RPC2Provider } from "@/contexts/RPC2Context";
@@ -28,7 +29,7 @@ document.documentElement.classList.toggle("dark", dark);
 const titles: Record<string, string> = { virtual: "EasyTier 虚拟内网", topology: "Mesh 直连拓扑", network: "Mesh 观测与 IPv4 规划", permissions: "Node 与宿主机分层授权", services: "容器与服务管理", cores: "代理内核独立管理", rules: "规则管理", subscription: "Shadowrocket 节点与配置订阅" };
 
 function Preview() {
-  return <MuiAppProvider appearance={dark ? "dark" : "light"}><RPC2Provider>
+  return <MemoryRouter initialEntries={["/admin/virtualnet"]}><MuiAppProvider appearance={dark ? "dark" : "light"}><RPC2Provider>
     <AdminChartTokens />
     <Box sx={{ maxWidth: 1160, mx: "auto", p: 4 }}>
       <Stack direction="row" sx={{ alignItems: "center", gap: 2, mb: 3 }}>
@@ -52,7 +53,7 @@ function Preview() {
       <Typography sx={{ mt: 3, textAlign: "right", color: "text.secondary", fontSize: 12 }}>ENB SOURCE PREVIEW · 虚构演示数据</Typography>
     </Box>
     <Box className="preview-badge">ENB SOURCE PREVIEW · 虚构演示数据</Box>
-  </RPC2Provider></MuiAppProvider>;
+  </RPC2Provider></MuiAppProvider></MemoryRouter>;
 }
 async function main() {
   await i18nReady;

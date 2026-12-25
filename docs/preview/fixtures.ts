@@ -1,7 +1,7 @@
 // Invented fixtures, not redacted production exports. No real credentials exist.
 const hostID = "demo-host-01";
 export const peer = { id: "demo-peer-01", hostname: "demo-edge-01" };
-const now = "2026-12-11T08:00:00Z";
+const now = "2026-12-25T08:00:00Z";
 const network = { revision: 1, name: "enb-demo-mesh", mode: "create", cidr: "10.144.144.0/24", peers: ["tcp://edge.example.com:11010"], has_secret: true, observer_host_id: hostID };
 const host = { id: hostID, hostname: peer.hostname, ipv4: "10.144.144.1", listen_port: 11010, rpc_port: 15888, peer_id: peer.id, state: "joined", ssh: { address: "192.0.2.11", port: 22, username: "operator", fingerprint: "", auth_type: "key", sudo: false, has_credentials: true } };
 const nodes = [
@@ -10,7 +10,17 @@ const nodes = [
   { id: "demo-peer-03", hostname: "demo-edge-03", ipv4: "10.144.144.3", local: false },
   { id: "demo-peer-04", hostname: "demo-edge-04", ipv4: "10.144.144.4", local: false },
 ];
-export const topology = { nodes, links: [{ source: peer.id, target: nodes[1].id, latency_ms: 12 }, { source: nodes[1].id, target: nodes[2].id, latency_ms: 24 }, { source: nodes[1].id, target: nodes[3].id, latency_ms: 18 }], partial: true };
+export const topology = {
+  nodes,
+  links: [
+    { source: peer.id, target: nodes[1].id, latency_ms: 12, protocol: "UDP" },
+    { source: peer.id, target: nodes[2].id, latency_ms: 21, protocol: "TCP/UDP" },
+    { source: nodes[1].id, target: nodes[2].id, latency_ms: 24 },
+    { source: nodes[1].id, target: nodes[3].id, latency_ms: 18 },
+  ],
+  observed_at: now,
+  partial: true,
+};
 const target = { id: "demo-app", profile_id: hostID, kind: "compose", name: "demo-web", directory: "/srv/demo-web", files: ["/srv/demo-web/compose.yaml"], env_files: [], container_id: "", revision: 1, health_url: "" };
 const container = { id: "a".repeat(64), name: "demo-web-1", image: "nginx:alpine", state: "running", health: "healthy", project: "demo-web", service: "web", directory: target.directory, config_files: target.files[0], environment_file: "", protected: "", forced_protected: false, command: ["nginx", "-g", "daemon off;"], entrypoint: ["/docker-entrypoint.sh"], working_dir: "", size_rw: 256000, config_digest: "fictional-digest", metrics: { cpu: 1.8, memory: 25165824, memory_limit: 1073741824, sampled_at: now }, mounts: [], networks: { "demo-web_default": { NetworkID: "demo-network" } }, ports: { "80/tcp": [{ HostIp: "127.0.0.1", HostPort: "8080" }] } };
 const retention: Record<string, number> = { [container.id]: 1, ["c".repeat(64)]: 3 };
@@ -93,7 +103,7 @@ function rpc(method: string, params: Record<string, any> = {}): unknown {
     case "admin:virtualnet.jobs": return [];
     case "admin:virtualnet.network.topology": return topology;
     case "admin:virtualnet.discover": return { rpc: "127.0.0.1:15888", instance: "default", peers: nodes.map((n, i) => ({ ...n, ipv6: `2001:db8::${i + 1}`, version: "demo-version", hops: i ? 1 : 0, latency_ms: i ? 12 + i * 6 : 0 })) };
-    case "admin:virtualnet.profiles": return nodes.slice(1).map((n, i) => ({ peer_id: n.id, address: n.ipv4, port: 22, username: "operator", fingerprint: "", auth_type: "key", sudo: false, has_credentials: true, paused: false, node_uuid: `demo-node-0${i + 2}` }));
+    case "admin:virtualnet.profiles": return nodes.slice(1).map((n, i) => ({ peer_id: n.id, updated_at: now, address: n.ipv4, port: 22, username: "operator", fingerprint: "", auth_type: "key", sudo: false, has_credentials: true, paused: false, node_uuid: `demo-node-0${i + 2}`, node_order: i }));
     case "admin:virtualnet.settings": return { control_url: "https://head.example.com", control_ip: "10.144.144.1", easytier_rpc: "127.0.0.1:15888", easytier_instance: "default" };
     case "admin:virtualnet.network.addresses": return { cidr: network.cidr, next: "10.144.144.5", reserved: { "10.144.144.1": peer.hostname }, observed: Object.fromEntries(nodes.map(n => [n.ipv4, n.id])), conflicts: [], discovery_error: false };
     case "admin:virtualnet.network.template": return { config: 'ipv4 = "10.144.144.1/24"\n[network_identity]\nnetwork_name = "enb-demo-mesh"\nnetwork_secret = "<masked>"\n' };
@@ -102,7 +112,18 @@ function rpc(method: string, params: Record<string, any> = {}): unknown {
       node_associated: true,
       agent: { remote_control_enabled: true, remote_permissions: "terminal" },
     };
-    case "admin:services.list": return params.profile_id ? { policy, targets: [target], tasks: [] } : { hosts: [{ id: hostID, name: peer.hostname, address: "10.144.144.1", sudo: false }, { id: "demo-host-02", name: "demo-relay-02", address: "10.144.144.2", sudo: false }] };
+    case "admin:services.list": return params.profile_id
+      ? { policy, targets: [target], tasks: [] }
+      : {
+        nodes: [
+          { id: "demo-node-01", name: peer.hostname, address: "192.0.2.11", virtual_ip: "10.144.144.1", region: "JP", profile_id: hostID },
+          { id: "demo-node-02", name: "demo-relay-02", address: "192.0.2.12", virtual_ip: "10.144.144.2", region: "SG", profile_id: "demo-host-02" },
+        ],
+        hosts: [
+          { id: hostID, name: peer.hostname, address: "10.144.144.1", sudo: false },
+          { id: "demo-host-02", name: "demo-relay-02", address: "10.144.144.2", sudo: false },
+        ],
+      };
     case "admin:services.nginx": {
       if (params.action === "status") return { status: { package: "apt", version: "1.28.0", service: "active", apt_available: true, can_manage: true } };
       if (params.action === "proxy-list") return { sites: [proxySite] };
@@ -122,6 +143,7 @@ function rpc(method: string, params: Record<string, any> = {}): unknown {
     } : { settings: { "dns-server": "system", ipv6: true }, rules: shadowContent.split("[Rule]\n")[1].trim().split("\n"), providers: [], policies: ["DIRECT", "REJECT", "PROXY"] }, rule_sets: ruleSets };
     case "admin:nodemgt.ruleset.list": return { rule_sets: ruleSets, references: { "demo-sites": [{ id: "demo-mihomo", name: "日常分流 · Mihomo" }] } };
     case "admin:nodemgt.template.preview": return { body: params.template.content, warnings: [] };
+    case "admin:containers.catalog": return { revision: "demo-catalog", source: "bundled", apps: [] };
     case "admin:containers.operation": {
       let data: unknown;
       if (params.action === "inventory") data = policy.containers;
@@ -159,7 +181,7 @@ export function installFixtures() {
     let result: unknown;
     if (url.pathname === "/api/me") result = { logged_in: true, uuid: "demo-admin", username: "Demo Admin", has_password: true, language: "zh-CN" };
     else if (url.pathname === "/api/admin/client/list") result = [{ uuid: "demo-node-01", name: peer.hostname, deployment_status: "applied", region: "", region_override: "" }];
-    else if (url.pathname === "/api/admin/client/remote/authorize") result = { data: { grant: "fictional-preview-grant" } };
+    else if (url.pathname === "/api/admin/client/remote/authorize") result = body?.resume ? { data: {} } : { data: { grant: "fictional-preview-grant", remaining_ms: 1800000 } };
     else if (url.pathname === "/api/admin/client/remote/revoke") result = {};
     else if (url.pathname === "/api/rpc2") result = Array.isArray(body) ? body.map(item => ({ jsonrpc: "2.0", id: item.id, result: rpc(item.method, item.params) })) : { jsonrpc: "2.0", id: body.id, result: rpc(body.method, body.params) };
     else throw Error(`Unmocked request blocked: ${url.pathname}`);

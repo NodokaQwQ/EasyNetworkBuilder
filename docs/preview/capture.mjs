@@ -15,7 +15,7 @@ const browser = await chromium.launch({ headless: true, ...(process.env.ENB_CHRO
 const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1, reducedMotion: "reduce", locale: "zh-CN", timezoneId: "Asia/Shanghai" });
 await context.addInitScript(() => {
   const NativeDate = Date;
-  const fixed = NativeDate.parse("2026-12-11T08:00:00Z");
+  const fixed = NativeDate.parse("2026-12-25T08:00:00Z");
   window.Date = class extends NativeDate {
     constructor(...args) { super(...(args.length ? args : [fixed])); }
     static now() { return fixed; }
@@ -65,6 +65,7 @@ try {
   await page.getByRole("button", { name: "校验配置", exact: true }).click();
   await shot("service-config-diff.png");
   await serviceList(); await page.getByRole("tab", { name: "部署与资源", exact: true }).click();
+  await page.getByRole("tab", { name: "镜像 / 网络 / 卷", exact: true }).click();
   await page.getByRole("button", { name: "读取镜像、网络和数据卷", exact: true }).click();
   await page.getByText("nginx:alpine", { exact: false }).filter({ visible: true }).first().waitFor();
   await shot("container-resources.png");
@@ -78,7 +79,13 @@ try {
   await page.getByRole("option", { name: /demo-web-1/ }).click();
   await page.getByLabel("命令参数（JSON 数组，不自动套 shell）", { exact: true }).fill('["id"]'); await shot("container-command.png");
 
-  await serviceList(); await page.getByRole("tab", { name: "本机 Nginx", exact: true }).click();
+  await serviceList();
+  await page.getByRole("tab", { name: "部署与资源", exact: true }).click();
+  await page.getByRole("tab", { name: "镜像 / 网络 / 卷", exact: true }).click();
+  await page.getByRole("button", { name: "验证高级操作身份", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "验证身份", exact: true }).click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.getByRole("tab", { name: "本机 Nginx", exact: true }).click();
   await page.getByRole("button", { name: "立即同步", exact: true }).waitFor();
   await page.getByText("app.example.com", { exact: true }).filter({ visible: true }).first().waitFor();
   await shot("nginx-management.png");
