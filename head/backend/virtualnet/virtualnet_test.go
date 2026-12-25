@@ -193,10 +193,13 @@ func TestComposeAndEndpoint(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, s := range []string{"a$$b", "--disable-auto-update", "./nodemgt:/app/nodemgt", "@sha256:", `AGENT_CUSTOM_IPV6: "${ENB_HOST_IPV6:-}"`, "network_mode: host", `AGENT_INCLUDE_NICS: "${ENB_HOST_NICS:?host uplink NICs must be configured}"`} {
+	for _, s := range []string{"a$$b", "--disable-auto-update", "./nodemgt:/app/nodemgt", "@sha256:", "network_mode: host", `AGENT_INCLUDE_NICS: "${ENB_HOST_NICS:?host uplink NICs must be configured}"`} {
 		if !strings.Contains(c, s) {
 			t.Fatalf("missing %s", s)
 		}
+	}
+	if strings.Contains(c, "AGENT_CUSTOM_IPV6") || strings.Contains(c, "ENB_HOST_IPV6") {
+		t.Fatal("managed Node deployment must let the Node probe its own IP addresses")
 	}
 	if strings.Contains(c, "docker.sock") || strings.Contains(c, "privileged:") {
 		t.Fatal("excessive permissions")

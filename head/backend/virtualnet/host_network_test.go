@@ -57,7 +57,7 @@ func TestHostNetworkRealCompose(t *testing.T) {
 	if b, e := run("config", "--quiet"); e == nil {
 		t.Fatalf("missing NICs accepted: %s", b)
 	}
-	if err = os.WriteFile(filepath.Join(dir, ".env"), []byte("ENB_HOST_NICS=ens3,enp1s0\nENB_HOST_IPV6=2602::1\n"), 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(dir, ".env"), []byte("ENB_HOST_NICS=ens3,enp1s0\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	b, err := run("config", "--format", "json")
@@ -139,7 +139,7 @@ func TestHostNICReport(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "ip"), []byte(fake), 0700); err != nil {
 				t.Fatal(err)
 			}
-			os.WriteFile(filepath.Join(dir, ".env"), []byte("ENB_HOST_IPV6=\n"), 0600)
+			os.WriteFile(filepath.Join(dir, ".env"), []byte("stale-env\n"), 0600)
 			script := strings.ReplaceAll(hostNICReport, "/sys/class/net/", dir+"/net/")
 			cmd := exec.Command("sh", "-c", "set -eu\n"+script)
 			cmd.Dir = dir
@@ -153,9 +153,9 @@ func TestHostNICReport(t *testing.T) {
 				t.Fatalf("discovery failed: %v %s", err, out)
 			}
 			data, _ := os.ReadFile(filepath.Join(dir, ".env"))
-			want := "ENB_HOST_IPV6=\n"
+			want := "stale-env\n"
 			if tc.want != "" {
-				want += "ENB_HOST_NICS=" + tc.want + "\n"
+				want = "ENB_HOST_NICS=" + tc.want + "\n"
 			}
 			if string(data) != want {
 				t.Fatalf("bad env: %q", data)

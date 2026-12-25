@@ -316,30 +316,3 @@ func TestDeploymentUsesLoginHome(t *testing.T) {
 		t.Fatal("legacy install guard missing")
 	}
 }
-
-func TestHostIPv6Report(t *testing.T) {
-	for _, address := range []string{"2602:f32b::1", "fd00::1", "fe80::1", "", "2602:bad;command"} {
-		dir := t.TempDir()
-		fakeIP := "#!/bin/sh\nprintf '%s\\n' " + quote("2606:4700:4700::1111 via fe80::1 dev eth0 src "+address) + "\n"
-		if err := os.WriteFile(filepath.Join(dir, "ip"), []byte(fakeIP), 0700); err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.Command("sh", "-c", "set -eu; umask 077; "+hostIPv6Report)
-		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
-		if err := cmd.Run(); err != nil {
-			t.Fatal(err)
-		}
-		b, err := os.ReadFile(filepath.Join(dir, ".env"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := "ENB_HOST_IPV6=\n"
-		if address == "2602:f32b::1" {
-			want = "ENB_HOST_IPV6=" + address + "\n"
-		}
-		if string(b) != want {
-			t.Fatalf("unexpected IPv6 report: %q", b)
-		}
-	}
-}

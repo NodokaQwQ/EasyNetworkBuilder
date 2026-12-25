@@ -299,17 +299,6 @@ func managedBaseImageGuard() string {
 	return managedComposeImageGuard("docker compose -p enb-managed-node -f compose.yaml")
 }
 
-// Only the host's default-route public IPv6 is advertised, not overlay/bridge IPs.
-const hostIPv6Report = `
-enb_ipv6=""
-if command -v ip >/dev/null 2>&1; then
-  enb_ipv6=$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src") {print $(i+1); exit}}' || true)
-fi
-case "$enb_ipv6" in 2*:*|3*:*) ;; *) enb_ipv6="";; esac
-case "$enb_ipv6" in *[!0-9a-fA-F:]*) enb_ipv6="";; esac
-printf 'ENB_HOST_IPV6=%s\n' "$enb_ipv6" > .env
-`
-
 // Count only device-backed default-route NICs. Ignore overlay/tunnel routes
 // when a physical default-route NIC is also present (e.g. tunneled IPv6).
 // Never count both tunnel payload and underlying traffic; tunnel-only layouts
@@ -328,7 +317,7 @@ for enb_nic in $enb_nics; do
   enb_include="${enb_include:+$enb_include,}$enb_nic"
 done
 test -n "$enb_include" || exit 72
-printf 'ENB_HOST_NICS=%s\n' "$enb_include" >> .env
+printf 'ENB_HOST_NICS=%s\n' "$enb_include" > .env
 `
 
 func Compose(token string, settings Settings) (string, error) {
@@ -370,7 +359,6 @@ func composeWithImage(token string, settings Settings, image string) (string, er
 %s    environment:
       AGENT_ENDPOINT: %s
       AGENT_TOKEN: %s
-      AGENT_CUSTOM_IPV6: "${ENB_HOST_IPV6:-}"
       AGENT_INCLUDE_NICS: "${ENB_HOST_NICS:?host uplink NICs must be configured}"
     volumes:
       - ./nodemgt:/app/nodemgt
@@ -434,7 +422,7 @@ enb_stage=$(mktemp -d "$enb_parent/.node-install.XXXXXXXX")
 trap 'rm -rf -- "$enb_stage"' EXIT
 cat > "$enb_stage/compose.yaml"
 (cd "$enb_stage"
-` + hostIPv6Report + hostNICReport + `
+` + hostNICReport + `
 )
 docker compose --env-file "$enb_stage/.env" -p enb-managed-node -f "$enb_stage/compose.yaml" config --quiet || exit 74
 ` + managedComposeImageGuard("docker compose --env-file \"$enb_stage/.env\" -p enb-managed-node -f \"$enb_stage/compose.yaml\"") + `
