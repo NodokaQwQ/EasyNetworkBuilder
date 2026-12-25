@@ -1,5 +1,5 @@
 export type MeshNode = { id: string; hostname: string; ipv4: string; local: boolean };
-export type MeshLink = { source: string; target: string; latency_ms: number };
+export type MeshLink = { source: string; target: string; latency_ms: number; protocol?: string };
 export type MeshTopology = { nodes: MeshNode[]; links: MeshLink[]; warning?: string; observed_at?: string; partial: boolean };
 export type Point = { x: number; y: number };
 
@@ -40,6 +40,12 @@ export function meshConnections(id: string, nodes: MeshNode[], links: MeshLink[]
 
 export function meshLatency(value: number) {
   return Number.isFinite(value) && value >= 0 ? `${Number(value.toFixed(1))} ms` : "未知延迟";
+}
+
+export function meshLinkLabel(link: Pick<MeshLink, "latency_ms" | "protocol">) {
+  const latency = meshLatency(link.latency_ms);
+  const protocol = link.protocol?.trim();
+  return protocol ? `${latency} · ${protocol}` : latency;
 }
 
 // End lines at the card boundary, rather than drawing through node labels.

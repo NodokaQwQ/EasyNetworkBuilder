@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Box, Button, Chip, FormControlLabel, Stack, Switch, Typography } from "@mui/material";
-import { CARD_HEIGHT, CARD_WIDTH, layoutMesh, meshConnections, meshLatency, meshPath, visibleMeshLinks } from "./easyTierTopologyLayout";
+import { CARD_HEIGHT, CARD_WIDTH, layoutMesh, meshConnections, meshLatency, meshLinkLabel, meshPath, visibleMeshLinks } from "./easyTierTopologyLayout";
 import type { MeshTopology } from "./easyTierTopologyLayout";
 
 const primary = "var(--md-sys-color-primary)";
@@ -48,7 +48,7 @@ export default function EasyTierTopology({ topology }: { topology: MeshTopology 
       <FormControlLabel sx={{ m: 0 }} control={<Switch size="small" checked={showAll} onChange={(_, value) => setShowAll(value)} />} label={<Typography variant="body2">全网连线</Typography>} />
     </Stack>
 
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 248px" }, border: "1px solid", borderColor: "divider", borderRadius: "16px", overflow: "hidden", bgcolor: surface }}>
+    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 280px" }, border: "1px solid", borderColor: "divider", borderRadius: "16px", overflow: "hidden", bgcolor: surface }}>
       <Box sx={{ minWidth: 0, fontFamily: "var(--font-sans)", "& .mesh-mark": { transition: "stroke 150ms cubic-bezier(0.2, 0, 0, 1), fill 150ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms cubic-bezier(0.2, 0, 0, 1)" }, "& .mesh-focus-ring": { transition: "opacity 150ms cubic-bezier(0.2, 0, 0, 1)" }, "& .mesh-node:focus": { outline: "none" }, "& .mesh-node:focus-visible .mesh-focus-ring": { opacity: 1 }, "@media (prefers-reduced-motion: reduce)": { "& .mesh-mark, & .mesh-focus-ring": { transition: "none" } } }}>
         <Stack direction="row" sx={{ px: 2, pt: 1.5, gap: 1, alignItems: "center", flexWrap: "wrap" }}>
           <Box sx={{ width: 18, borderTop: `2px solid ${directColor}` }} />
@@ -66,12 +66,16 @@ export default function EasyTierTopology({ topology }: { topology: MeshTopology 
             })}
             {links.filter(link => showAll || link.source === focus?.id || link.target === focus?.id).map(link => {
               const key = `${link.source}:${link.target}`;
-              return <path key={key} d={meshPath(positions.get(link.source)!, positions.get(link.target)!)} fill="none" stroke="transparent" strokeWidth="14" onMouseEnter={() => setHoveredLink(key)} onMouseLeave={() => setHoveredLink("")}><title>{`${shown.find(node => node.id === link.source)?.hostname || link.source} ↔ ${shown.find(node => node.id === link.target)?.hostname || link.target} · ${meshLatency(link.latency_ms)}`}</title></path>;
+              return <path key={key} d={meshPath(positions.get(link.source)!, positions.get(link.target)!)} fill="none" stroke="transparent" strokeWidth="14" onMouseEnter={() => setHoveredLink(key)} onMouseLeave={() => setHoveredLink("")}><title>{`${shown.find(node => node.id === link.source)?.hostname || link.source} ↔ ${shown.find(node => node.id === link.target)?.hostname || link.target} · ${meshLinkLabel(link)}`}</title></path>;
             })}
-            {activeLink && activeA && activeB && <g pointerEvents="none" transform={`translate(${(activeA.x + activeB.x) / 2}, ${(activeA.y + activeB.y) / 2})`}>
-              <rect x="-44" y="-14" width="88" height="28" rx="12" fill="var(--md-sys-color-surface-container-highest)" stroke={outline} strokeWidth="1" />
-              <text textAnchor="middle" y="4" fill={text} fontSize="12" fontFamily="var(--font-mono)">{meshLatency(activeLink.latency_ms)}</text>
-            </g>}
+            {activeLink && activeA && activeB && (() => {
+              const label = meshLinkLabel(activeLink);
+              const pillWidth = Math.max(88, Math.ceil(label.length * 7.5 + 24));
+              return <g pointerEvents="none" transform={`translate(${(activeA.x + activeB.x) / 2}, ${(activeA.y + activeB.y) / 2})`}>
+                <rect x={-pillWidth / 2} y="-14" width={pillWidth} height="28" rx="12" fill="var(--md-sys-color-surface-container-highest)" stroke={outline} strokeWidth="1" />
+                <text textAnchor="middle" y="4" fill={text} fontSize="12" fontFamily="var(--font-mono)">{label}</text>
+              </g>;
+            })()}
             {shown.map(node => {
               const p = positions.get(node.id)!;
               const isFocus = node.id === focus?.id;
@@ -106,7 +110,10 @@ export default function EasyTierTopology({ topology }: { topology: MeshTopology 
         <Stack spacing={0.5} sx={{ maxHeight: 340, overflowY: "auto" }}>
           {connections.map(({ node, link }) => <Button key={node.id} onClick={() => setSelectedID(node.id)} sx={{ justifyContent: "space-between", gap: 1, px: 1, py: 1, textTransform: "none", color: "text.primary", borderRadius: "8px" }}>
             <Typography variant="body2" noWrap sx={{ minWidth: 0, textAlign: "left" }}>{node.hostname || node.id}</Typography>
-            <Typography variant="caption" sx={{ flexShrink: 0, fontFamily: "var(--font-mono)", color: "text.secondary" }}>{meshLatency(link.latency_ms)}</Typography>
+            <Stack direction="row" spacing={0.75} sx={{ flexShrink: 0, alignItems: "center" }}>
+              <Typography variant="caption" sx={{ fontFamily: "var(--font-mono)", color: "text.secondary" }}>{meshLatency(link.latency_ms)}</Typography>
+              {link.protocol && <Chip size="small" variant="outlined" className="enb-mono" label={link.protocol} sx={{ height: 20, fontSize: 11, "& .MuiChip-label": { px: 0.75 } }} />}
+            </Stack>
           </Button>)}
           {!connections.length && <Typography variant="body2" color="text.secondary">当前快照中没有该节点的直连记录。</Typography>}
         </Stack>

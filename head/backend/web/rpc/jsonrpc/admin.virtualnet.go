@@ -104,7 +104,11 @@ func virtualnetProfiles(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.J
 	for i := range rows {
 		rows[i].HasCredentials = rows[i].CredentialsPresent()
 	}
-	return rows, nil
+	clientList, err := listAdminClients()
+	if err != nil {
+		return nil, virtualnetError(errors.New("could not load server order"))
+	}
+	return annotateAndSortProfiles(rows, clientList), nil
 }
 func virtualnetFingerprint(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	if e := denyAPIKey(ctx); e != nil {

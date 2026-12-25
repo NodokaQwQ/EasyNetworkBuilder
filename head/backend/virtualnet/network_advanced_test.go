@@ -116,11 +116,24 @@ func TestAddressPlanningExcludesReservedObservedAndBroadcast(t *testing.T) {
 }
 
 func TestTopologyOnlyContainsReportedKnownDirectEdges(t *testing.T) {
-	peers := []Peer{{ID: "1"}, {ID: "2"}, {ID: "3"}}
-	raw := []byte(`[{"node_id":"1","direct_peers":[{"node_id":"2","latency_ms":4},{"node_id":"999","latency_ms":1}]},{"node_id":"2","direct_peers":[{"node_id":"1","latency_ms":4}]}]`)
+	peers := []Peer{{ID: "1", Local: true, IPv4: "10.0.0.1"}, {ID: "2", IPv4: "10.0.0.2"}, {ID: "3", IPv4: "10.0.0.3"}}
+	raw := []byte(`[{"node_id":"1","direct_peers":[{"node_id":"2","latency_ms":4},{"node_id":"999","latency_ms":1}]},{"node_id":"2","direct_peers":[{"node_id":"1","latency_ms":4},{"node_id":"3","latency_ms":9}]}]`)
 	topology, err := ParseMeshTopology(raw, peers)
-	if err != nil || len(topology.Links) != 1 || topology.Links[0].Source != "1" || !topology.Partial {
+	if err != nil || len(topology.Links) != 2 || topology.Links[0].Source != "1" || !topology.Partial {
 		t.Fatal(topology, err)
+	}
+	peerRaw := []byte(`[
+		{"id":"1","cost":"Local","tunnel_proto":"-"},
+		{"id":"2","cost":"p2p","tunnel_proto":"tcp,udp"},
+		{"id":"3","cost":"relay(1)","tunnel_proto":"udp"},
+		{"id":"999","cost":"p2p","tunnel_proto":"quic"}
+	]`)
+	enriched := applyPeerProtocols(topology, peerRaw)
+	if enriched.Links[0].Source != "1" || enriched.Links[0].Target != "2" || enriched.Links[0].Protocol != "TCP/UDP" {
+		t.Fatalf("expected observer direct link protocol TCP/UDP, got %+v", enriched.Links[0])
+	}
+	if enriched.Links[1].Source != "2" || enriched.Links[1].Target != "3" || enriched.Links[1].Protocol != "" {
+		t.Fatalf("remote-to-remote link must not infer protocol, got %+v", enriched.Links[1])
 	}
 	if _, err := ParseMeshTopology([]byte(`{"config":"SECRET"}`), peers); err == nil || strings.Contains(err.Error(), "SECRET") {
 		t.Fatal("unexpected schema accepted")

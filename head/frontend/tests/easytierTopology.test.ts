@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { CARD_HEIGHT, CARD_WIDTH, layoutMesh, meshConnections, meshLatency, meshPath, visibleMeshLinks } from "../src/pages/admin/easyTierTopologyLayout.ts";
+import { CARD_HEIGHT, CARD_WIDTH, layoutMesh, meshConnections, meshLatency, meshLinkLabel, meshPath, visibleMeshLinks } from "../src/pages/admin/easyTierTopologyLayout.ts";
 import type { MeshNode } from "../src/pages/admin/easyTierTopologyLayout.ts";
 
 const nodes: MeshNode[] = Array.from({ length: 9 }, (_, i) => ({ id: String(i), hostname: `demo-${i}`, ipv4: `192.0.2.${i + 1}`, local: i === 3 }));
@@ -64,6 +64,9 @@ test("Mesh connection details are bidirectional, sorted, and only use reported l
   assert.equal(meshLatency(0), "0 ms");
   assert.equal(meshLatency(NaN), "未知延迟");
   assert.equal(meshLatency(-1), "未知延迟");
+  assert.equal(meshLinkLabel({ latency_ms: 9.12, protocol: "UDP" }), "9.1 ms · UDP");
+  assert.equal(meshLinkLabel({ latency_ms: 9.12, protocol: "  " }), "9.1 ms");
+  assert.equal(meshLinkLabel({ latency_ms: 9.12 }), "9.1 ms");
 });
 
 test("Mesh paths end outside cards for horizontal, vertical and diagonal links", () => {

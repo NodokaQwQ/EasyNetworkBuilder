@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
@@ -34,6 +35,8 @@ async function mutate(method: string, params: object) {
 
 export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = false }: { onChanged: () => Promise<void>; hasDiscoveredNetwork?: boolean }) {
   const { call } = useRPC2Call();
+  const { pathname } = useLocation();
+  const wasActiveRoute = useRef(pathname.startsWith("/admin/virtualnet"));
   const [network, setNetwork] = useState<Network>();
   const [hosts, setHosts] = useState<Host[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -72,6 +75,13 @@ export default function EasyTierNetwork({ onChanged, hasDiscoveredNetwork = fals
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void run(); }, 5000);
     return () => { active = false; window.clearInterval(timer); const token = grant.current; if (token) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: token }), keepalive: true }); };
   }, [refresh]);
+  useEffect(() => {
+    const isActive = pathname.startsWith("/admin/virtualnet");
+    if (isActive && !wasActiveRoute.current) {
+      void refresh().catch(e => setError(String(e)));
+    }
+    wasActiveRoute.current = isActive;
+  }, [pathname, refresh]);
   async function action(fn: () => Promise<void>) { setBusy(true); setError(""); setMessage(""); try { await fn(); } catch (e) { setError(String(e)); } finally { setBusy(false); } }
   function editNetwork() {
     if (!network) return;

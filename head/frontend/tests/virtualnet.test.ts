@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { virtualnetErrorKey } from "../src/utils/virtualnet.ts";
+import { orderVirtualnetTableRows, virtualnetErrorKey } from "../src/utils/virtualnet.ts";
 
 const source = readFileSync(new URL("../src/pages/admin/virtualnet.tsx", import.meta.url), "utf8");
 
@@ -126,4 +126,29 @@ test("deployment copy places Node under the SSH login user's home in every local
     assert.match(data.virtualnet.deploy_notice, /host/);
     assert.match(data.virtualnet.deploy_notice, /iproute2/);
   }
+});
+
+test("virtual network device table follows Servers page order and places peers without Node last", () => {
+  assert.match(source, /orderVirtualnetTableRows\(visible, missing, profiles\)/);
+  const visible = [
+    { id: "head:self" },
+    { id: "peer-no-node" },
+    { id: "peer-second" },
+    { id: "peer-first" },
+  ];
+  const profiles = [
+    { peer_id: "peer-first", node_order: 0 },
+    { peer_id: "missing-third", node_order: 2 },
+    { peer_id: "peer-second", node_order: 1 },
+    { peer_id: "missing-no-node" },
+  ];
+  const missing = [
+    { peer_id: "missing-third", node_order: 2 },
+    { peer_id: "missing-no-node" },
+  ];
+  const rows = orderVirtualnetTableRows(visible, missing, profiles);
+  assert.deepEqual(
+    rows.map((r) => (r.kind === "visible" ? r.peer.id : r.profile.peer_id)),
+    ["peer-first", "peer-second", "missing-third", "head:self", "peer-no-node", "missing-no-node"],
+  );
 });

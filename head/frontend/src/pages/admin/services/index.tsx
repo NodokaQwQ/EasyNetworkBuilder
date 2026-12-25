@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, LinearProgress, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import Flag from "@/components/Flag";
@@ -93,6 +94,8 @@ function containerStateColor(state: string): "success" | "warning" | "default" {
 
 export default function ServiceManagement() {
   const { call, callViaHTTP } = useRPC2Call();
+  const { pathname } = useLocation();
+  const wasActiveRoute = useRef(pathname.startsWith("/admin/services"));
   const [nodes, setNodes] = useState<Host[]>([]), [sshHosts, setSSHHosts] = useState<Host[]>([]);
   const [nodeID, setNodeID] = useState(""), [sshID, setSSHID] = useState("");
   const [unsupportedVersion, setUnsupportedVersion] = useState<string>();
@@ -173,6 +176,7 @@ export default function ServiceManagement() {
     finally { if (active.current === hostID) active.current = ""; if (currentHost.current === hostID) setLoading(false); }
   }, [hostID, profileID, operate]);
 
+  const refreshHostsRef = useRef<() => Promise<void>>(() => Promise.resolve());
   useEffect(() => {
     let live = true, fetching = false;
     const refreshHosts = async () => {
@@ -189,6 +193,7 @@ export default function ServiceManagement() {
       } catch (e) { if (live) setError(String(e)); }
       finally { fetching = false; }
     };
+    refreshHostsRef.current = refreshHosts;
     void refreshHosts();
     window.addEventListener("focus", refreshHosts);
     document.addEventListener("visibilitychange", refreshHosts);
@@ -198,6 +203,13 @@ export default function ServiceManagement() {
       document.removeEventListener("visibilitychange", refreshHosts);
     };
   }, [call]);
+  useEffect(() => {
+    const isActive = pathname.startsWith("/admin/services");
+    if (isActive && !wasActiveRoute.current) {
+      void refreshHostsRef.current();
+    }
+    wasActiveRoute.current = isActive;
+  }, [pathname]);
   useEffect(() => { setLoading(false); setRows([]); setUnsupportedVersion(undefined); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); setError(""); setNotice(""); }, [hostID, profileID]);
   useEffect(() => {
     if (!showContainers) return;

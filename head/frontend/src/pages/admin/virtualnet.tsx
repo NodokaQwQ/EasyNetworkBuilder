@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField as MuiTextField, Typography } from "@mui/material";
 import type { TextFieldProps } from "@mui/material/TextField";
 import { useTranslation } from "react-i18next";
 import AdminPageTitle, { AdminSectionTitle } from "@/components/admin/AdminPageTitle";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
-import { virtualnetErrorKey } from "@/utils/virtualnet";
+import { orderVirtualnetTableRows, virtualnetErrorKey } from "@/utils/virtualnet";
 import NodePermissions, { type NodePermissionPanel } from "./NodePermissions";
 import { taskStageLabel, taskStatusLabel } from "@/utils/operationLabels";
 import EasyTierNetwork from "./EasyTierNetwork";
@@ -30,9 +31,9 @@ function TextField(props: TextFieldProps) {
 }
 
 type Peer = { id: string; hostname: string; ipv4: string; ipv6: string; version: string; local: boolean; hops: number; latency_ms: number };
-type Profile = { peer_id: string; updated_at: string; host_id?: string; virtual_ipv4?: string; address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; node_uuid: string; has_credentials: boolean; paused: boolean };
+type Profile = { peer_id: string; updated_at: string; host_id?: string; virtual_ipv4?: string; address: string; port: number; username: string; fingerprint: string; auth_type: string; sudo: boolean; node_uuid: string; node_order?: number; has_credentials: boolean; paused: boolean };
 type Job = { id: string; peer_id: string; status: string; stage: string; error: string };
-type Form = Omit<Profile, "node_uuid" | "has_credentials" | "paused" | "updated_at"> & { password: string; private_key: string; passphrase: string; sudo_password: string };
+type Form = Omit<Profile, "node_uuid" | "node_order" | "has_credentials" | "paused" | "updated_at"> & { password: string; private_key: string; passphrase: string; sudo_password: string };
 type ExistingHostForm = { peer_id: string; hostname: string; ipv4: string; listen_port: number; ws_port: number; wss_port: number; quic_port: number; faketcp_port: number; rpc_port: number };
 type DeploymentSettings = { control_url: string; control_ip: string; easytier_rpc?: string; easytier_instance?: string };
 type InstallationCheck = { confirmation_token: string; requires_overwrite: boolean; stale_devices?: Pick<Profile, "peer_id" | "node_uuid" | "updated_at">[]; directory: string; node_uuid: string; installation: { directory: boolean; compose: boolean; running: boolean } };
@@ -81,6 +82,8 @@ function profilePeer(profile: Profile): Peer {
 export default function VirtualNetwork() {
   const { t } = useTranslation();
   const { call } = useRPC2Call();
+  const { pathname } = useLocation();
+  const wasActiveRoute = useRef(pathname.startsWith("/admin/virtualnet"));
   const [discovery, setDiscovery] = useState<{ rpc: string; instance: string; peers: Peer[] }>();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -181,6 +184,14 @@ export default function VirtualNetwork() {
   }, [refreshAssociations]);
 
   useEffect(() => {
+    const isActive = pathname.startsWith("/admin/virtualnet");
+    if (isActive && !wasActiveRoute.current) {
+      void refreshAssociations().catch(e => setError(String(e)));
+    }
+    wasActiveRoute.current = isActive;
+  }, [pathname, refreshAssociations]);
+
+  useEffect(() => {
     if (!jobs.some(j => j.status === "running")) return;
     const timer = window.setInterval(() => { void refreshAssociations().catch(e => setError(String(e))); }, 3000);
     return () => window.clearInterval(timer);
@@ -230,6 +241,7 @@ export default function VirtualNetwork() {
   const visible = [headHostPeer, ...(discovery?.peers || [])];
   const visibleIDs = new Set(visible.map(peer => peer.id));
   const missing = profiles.filter(p => !visibleIDs.has(p.peer_id));
+  const tableRows = orderVirtualnetTableRows(visible, missing, profiles);
   const managedProfile = managedPeer && profiles.find(p => p.peer_id === managedPeer.id);
 
   const activePermissionPanel: NodePermissionPanel | null = !managedPeer
@@ -348,27 +360,31 @@ export default function VirtualNetwork() {
             </Stack>
           </TableCell>
         </TableRow>
-      ) : null}{visible.map(peer => {
-        const profile = profiles.find(p => p.peer_id === peer.id);
-        return <TableRow key={peer.id} hover>
-          <TableCell>{peer.hostname || peer.id}{peer.local && ` (${t("virtualnet.local")})`}<Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>{peer.id}</Typography></TableCell>
-          <TableCell className="enb-mono">{peer.id === headHostID ? profile?.address || "SSH 待配置" : peer.ipv4 || "—"}<br />{peer.ipv6 || "—"}</TableCell>
-          <TableCell className="enb-mono">{peer.local || peer.id === headHostID ? "—" : `${peer.hops} hop · ${peer.latency_ms} ms`}</TableCell>
-          <TableCell className="enb-mono">{peer.version}</TableCell>
-          <TableCell><span className={profile?.has_credentials ? "enb-mono" : undefined}>{profile?.has_credentials ? `${profile.username}@${profile.address}:${profile.port}` : t("virtualnet.not_configured")}</span>{profile?.node_uuid && <Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>Node: {profile.node_uuid}</Typography>}{profile?.paused && <Typography variant="caption" color="warning.main">{t("virtualnet.paused")}</Typography>}</TableCell>
-          <TableCell>{!peer.local && (
-            <Button size="small" variant="outlined" startIcon={<ManageIcon />} disabled={busy} onClick={() => openDeviceManager(peer)}>{t("common.manage")}</Button>
-          )}</TableCell>
+      ) : null}{tableRows.map(row => {
+        if (row.kind === "visible") {
+          const { peer, profile } = row;
+          return <TableRow key={peer.id} hover>
+            <TableCell>{peer.hostname || peer.id}{peer.local && ` (${t("virtualnet.local")})`}<Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>{peer.id}</Typography></TableCell>
+            <TableCell className="enb-mono">{peer.id === headHostID ? profile?.address || "SSH 待配置" : peer.ipv4 || "—"}<br />{peer.ipv6 || "—"}</TableCell>
+            <TableCell className="enb-mono">{peer.local || peer.id === headHostID ? "—" : `${peer.hops} hop · ${peer.latency_ms} ms`}</TableCell>
+            <TableCell className="enb-mono">{peer.version}</TableCell>
+            <TableCell><span className={profile?.has_credentials ? "enb-mono" : undefined}>{profile?.has_credentials ? `${profile.username}@${profile.address}:${profile.port}` : t("virtualnet.not_configured")}</span>{profile?.node_uuid && <Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>Node: {profile.node_uuid}</Typography>}{profile?.paused && <Typography variant="caption" color="warning.main">{t("virtualnet.paused")}</Typography>}</TableCell>
+            <TableCell>{!peer.local && (
+              <Button size="small" variant="outlined" startIcon={<ManageIcon />} disabled={busy} onClick={() => openDeviceManager(peer)}>{t("common.manage")}</Button>
+            )}</TableCell>
+          </TableRow>;
+        }
+        const p = row.profile;
+        return <TableRow key={p.peer_id} hover>
+          <TableCell><Chip size="small" variant="outlined" label={t("virtualnet.not_discovered")} /><Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>{p.peer_id}</Typography></TableCell>
+          <TableCell className="enb-mono">{p.virtual_ipv4 || p.address}</TableCell>
+          <TableCell>—</TableCell><TableCell>—</TableCell>
+          <TableCell><span className={p.has_credentials ? "enb-mono" : undefined}>{p.has_credentials ? `${p.username}@${p.address}:${p.port}` : t("virtualnet.not_configured")}</span>{p.node_uuid && <Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>Node: {p.node_uuid}</Typography>}</TableCell>
+          <TableCell>
+            <Button size="small" variant="outlined" startIcon={<ManageIcon />} disabled={busy} onClick={() => openDeviceManager(profilePeer(p))}>{t("common.manage")}</Button>
+          </TableCell>
         </TableRow>;
-      })}{missing.map(p => <TableRow key={p.peer_id} hover>
-        <TableCell><Chip size="small" variant="outlined" label={t("virtualnet.not_discovered")} /><Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>{p.peer_id}</Typography></TableCell>
-        <TableCell className="enb-mono">{p.virtual_ipv4 || p.address}</TableCell>
-        <TableCell>—</TableCell><TableCell>—</TableCell>
-        <TableCell><span className={p.has_credentials ? "enb-mono" : undefined}>{p.has_credentials ? `${p.username}@${p.address}:${p.port}` : t("virtualnet.not_configured")}</span>{p.node_uuid && <Typography variant="caption" className="enb-mono" sx={{ display: "block", color: "text.secondary" }}>Node: {p.node_uuid}</Typography>}</TableCell>
-        <TableCell>
-          <Button size="small" variant="outlined" startIcon={<ManageIcon />} disabled={busy} onClick={() => openDeviceManager(profilePeer(p))}>{t("common.manage")}</Button>
-        </TableCell>
-      </TableRow>)}</TableBody>
+      })}</TableBody>
     </Table></Paper>
     <AdminSectionTitle>{t("virtualnet.jobs")}</AdminSectionTitle>
     {jobs.filter(job => !job.stage.startsWith("easytier_")).map(job => <Paper key={job.id} variant="outlined" sx={{ p: 2, borderRadius: "16px", bgcolor: "background.paper" }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><Typography className="enb-mono" variant="body2" sx={{ fontWeight: 600 }}>{job.peer_id}</Typography><Chip size="small" color={job.status === "succeeded" ? "success" : job.status === "running" ? "primary" : "warning"} label={taskStatusLabel(job.status)} /><Typography variant="body2" color="text.secondary">{taskStageLabel(job.stage)}</Typography></Stack>{job.stage !== "node_update_complete" && job.error && <Alert severity="warning">{job.error}</Alert>}<Box component="details" sx={{ fontSize: 12.5, color: "text.secondary", "& summary": { cursor: "pointer", userSelect: "none", fontWeight: 500, py: 0.25 } }}><summary>任务详情</summary><Box component="span" className="enb-mono" sx={{ display: "block", pt: 0.5 }}>{job.id} · {job.status} / {job.stage}</Box></Box></Stack></Paper>)}

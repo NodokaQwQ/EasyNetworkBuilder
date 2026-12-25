@@ -43,6 +43,10 @@ func servicesList(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonR
 		if err != nil {
 			return nil, virtualnetError(err)
 		}
+		hosts, err = sortServiceHostsByClients(db, hosts, clients)
+		if err != nil {
+			return nil, virtualnetError(err)
+		}
 		nodes, err := containerServers(db, clients)
 		if err != nil {
 			return nil, virtualnetError(err)

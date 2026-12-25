@@ -103,6 +103,14 @@ func virtualnetNetworkHosts(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *r
 		}
 		hosts[i].SSH.HasCredentials = hosts[i].SSH.CredentialsPresent()
 	}
+	clientList, err := listAdminClients()
+	if err != nil {
+		return nil, virtualnetError(errors.New("could not load server order"))
+	}
+	hosts, err = sortNetworkHostsByClients(db, hosts, clientList)
+	if err != nil {
+		return nil, virtualnetError(errors.New("could not sort bootstrap hosts"))
+	}
 	return hosts, nil
 }
 
