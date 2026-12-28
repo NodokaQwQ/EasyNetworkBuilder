@@ -17,7 +17,8 @@ const (
 	ScopeRemote         = "remote"
 	ScopeExec           = "exec"
 	ScopeVirtualnetNode = "virtualnet_node"
-	nodeConfirmationTTL = 30 * time.Minute
+	ScopeNginx          = "nginx"
+	confirmationTTL     = 30 * time.Minute
 	GrantTTL            = 10 * time.Minute
 	grantSecretSize     = 32
 )
@@ -61,9 +62,13 @@ type storedGrant struct {
 	epoch        uint64
 }
 
-// A confirmation survives closing the Node dialog. Each dialog still gets its
-// own rotating grant, bounded by the original confirmation deadline.
-type nodeConfirmation struct {
+// Each page gets a rotating grant bounded by the original confirmation deadline.
+type confirmationKey struct {
+	loginSession string
+	scope        string
+}
+
+type confirmation struct {
 	userUUID  string
 	expiresAt time.Time
 	epoch     uint64
@@ -80,11 +85,15 @@ type execPermit struct {
 }
 
 var (
-	grantMu           sync.Mutex
-	grants            = make(map[string]storedGrant) // keyed by hex(hash)
-	execPermits       = make(map[string]execPermit)
-	nodeConfirmations = make(map[string]nodeConfirmation) // keyed by login lookup key
+	grantMu       sync.Mutex
+	grants        = make(map[string]storedGrant) // keyed by hex(hash)
+	execPermits   = make(map[string]execPermit)
+	confirmations = make(map[confirmationKey]confirmation)
 )
+
+func resumableScope(scope string) bool {
+	return scope == ScopeVirtualnetNode || scope == ScopeNginx
+}
 
 func execPermitKey(userUUID, loginSession, pageID string) string {
 	return userUUID + "\x00" + loginSession + "\x00" + pageID
@@ -97,8 +106,8 @@ func IssueGrant(userUUID, loginSession, scope, pageID string) (string, time.Time
 // IssueGrantAtEpoch stores a grant only when the account is still at the
 // security generation observed before the credential check.
 func IssueGrantAtEpoch(userUUID, loginSession, scope, pageID string, epoch uint64) (string, time.Time, error) {
-	if scope == ScopeVirtualnetNode {
-		prepared, err := prepareGrant(userUUID, loginSession, scope, pageID, time.Now().Add(nodeConfirmationTTL))
+	if resumableScope(scope) {
+		prepared, err := prepareGrant(userUUID, loginSession, scope, pageID, time.Now().Add(confirmationTTL))
 		if err != nil {
 			return "", time.Time{}, err
 		}
@@ -108,20 +117,23 @@ func IssueGrantAtEpoch(userUUID, loginSession, scope, pageID string, epoch uint6
 			return "", time.Time{}, ErrGrantInvalid
 		}
 		prepared.epoch = epoch
-		nodeConfirmations[prepared.loginSession] = nodeConfirmation{userUUID, prepared.expiresAt, epoch}
+		confirmations[confirmationKey{prepared.loginSession, scope}] = confirmation{userUUID, prepared.expiresAt, epoch}
 		return storeGrantLocked(prepared)
 	}
 	return issueGrant(userUUID, loginSession, scope, pageID, time.Now().Add(GrantTTL), epoch)
 }
 
-func ResumeNodeGrant(userUUID, loginSession, pageID string) (string, time.Time, error) {
+func ResumeGrant(userUUID, loginSession, scope, pageID string) (string, time.Time, error) {
+	if !resumableScope(scope) {
+		return "", time.Time{}, ErrGrantScope
+	}
 	grantMu.Lock()
 	defer grantMu.Unlock()
-	confirmation, ok := nodeConfirmations[accounts.SessionLookupKey(loginSession)]
+	confirmation, ok := confirmations[confirmationKey{accounts.SessionLookupKey(loginSession), scope}]
 	if !ok || confirmation.userUUID != userUUID || accounts.UserSecurityEpoch(userUUID) != confirmation.epoch {
 		return "", time.Time{}, ErrGrantInvalid
 	}
-	prepared, err := prepareGrant(userUUID, loginSession, ScopeVirtualnetNode, pageID, confirmation.expiresAt)
+	prepared, err := prepareGrant(userUUID, loginSession, scope, pageID, confirmation.expiresAt)
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -139,8 +151,8 @@ func issueGrant(userUUID, loginSession, scope, pageID string, expires time.Time,
 	if accounts.UserSecurityEpoch(prepared.userUUID) != epoch {
 		return "", time.Time{}, ErrGrantInvalid
 	}
-	if scope == ScopeVirtualnetNode {
-		confirmation, ok := nodeConfirmations[prepared.loginSession]
+	if resumableScope(scope) {
+		confirmation, ok := confirmations[confirmationKey{prepared.loginSession, scope}]
 		if !ok || confirmation.userUUID != userUUID || confirmation.epoch != epoch || expires.After(confirmation.expiresAt) {
 			return "", time.Time{}, ErrGrantInvalid
 		}
@@ -165,7 +177,7 @@ func prepareGrant(userUUID, loginSession, scope, pageID string, expires time.Tim
 		return preparedGrant{}, ErrGrantPrincipal
 	}
 	loginSession = accounts.SessionLookupKey(loginSession)
-	if scope != ScopeRemote && scope != ScopeExec && scope != ScopeVirtualnetNode {
+	if scope != ScopeRemote && scope != ScopeExec && !resumableScope(scope) {
 		return preparedGrant{}, ErrGrantScope
 	}
 	pageID = strings.TrimSpace(pageID)
@@ -316,7 +328,11 @@ func RevokeLogin(loginSession string) {
 	}
 	loginSession = accounts.SessionLookupKey(loginSession)
 	grantMu.Lock()
-	delete(nodeConfirmations, loginSession)
+	for key := range confirmations {
+		if key.loginSession == loginSession {
+			delete(confirmations, key)
+		}
+	}
 	for key, stored := range grants {
 		if stored.loginSession == loginSession {
 			delete(grants, key)
@@ -341,9 +357,9 @@ func RevokeUser(userUUID string) {
 		return
 	}
 	grantMu.Lock()
-	for key, confirmation := range nodeConfirmations {
+	for key, confirmation := range confirmations {
 		if confirmation.userUUID == userUUID {
-			delete(nodeConfirmations, key)
+			delete(confirmations, key)
 		}
 	}
 	for key, stored := range grants {
@@ -364,7 +380,7 @@ func RevokeUser(userUUID string) {
 
 func RevokeAll() {
 	grantMu.Lock()
-	clear(nodeConfirmations)
+	clear(confirmations)
 	grants = make(map[string]storedGrant)
 	execPermits = make(map[string]execPermit)
 	grantMu.Unlock()
@@ -377,9 +393,9 @@ func RevokeAll() {
 }
 
 func pruneGrantsLocked(now time.Time) {
-	for key, confirmation := range nodeConfirmations {
+	for key, confirmation := range confirmations {
 		if !confirmation.expiresAt.After(now) {
-			delete(nodeConfirmations, key)
+			delete(confirmations, key)
 		}
 	}
 	for key, stored := range grants {
@@ -391,7 +407,7 @@ func pruneGrantsLocked(now time.Time) {
 
 func ResetForTest() {
 	grantMu.Lock()
-	clear(nodeConfirmations)
+	clear(confirmations)
 	grants = make(map[string]storedGrant)
 	execPermits = make(map[string]execPermit)
 	grantMu.Unlock()

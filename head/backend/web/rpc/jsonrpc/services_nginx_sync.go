@@ -10,6 +10,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/api/remote"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/remotectl"
 )
 
 func init() {
@@ -65,7 +66,7 @@ func servicesNginxConfig(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rp
 		result["sync"] = state
 		return result, nil
 	}
-	result, err = authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+	result, err = authorizeHostGrant(ctx, in.virtualnetHostAuth, remotectl.ScopeNginx)
 	if err != nil {
 		return nil, virtualnetError(err)
 	}

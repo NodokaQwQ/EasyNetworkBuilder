@@ -162,11 +162,7 @@ func Authorize(c *gin.Context) {
 	}
 	_ = c.ShouldBindJSON(&request)
 	if request.Resume {
-		if request.Scope != remotectl.ScopeVirtualnetNode {
-			respondGrantError(c, remotectl.ErrGrantScope)
-			return
-		}
-		grant, expires, err := remotectl.ResumeNodeGrant(principal.UserUUID, loginSession, request.PageID)
+		grant, expires, err := remotectl.ResumeGrant(principal.UserUUID, loginSession, request.Scope, request.PageID)
 		if errors.Is(err, remotectl.ErrGrantInvalid) || errors.Is(err, remotectl.ErrGrantExpired) {
 			api.RespondSuccess(c, gin.H{"authorized": false})
 			return

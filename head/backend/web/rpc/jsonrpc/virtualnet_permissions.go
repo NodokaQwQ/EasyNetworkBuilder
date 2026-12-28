@@ -37,6 +37,13 @@ func authorizeVirtualnetHost(ctx context.Context, a virtualnetHostAuth) (map[str
 }
 
 func authorizeHostOperation(ctx context.Context, a virtualnetHostAuth, allowNodeGrant bool) (map[string]any, error) {
+	if allowNodeGrant {
+		return authorizeHostGrant(ctx, a, remotectl.ScopeVirtualnetNode)
+	}
+	return authorizeHostGrant(ctx, a, "")
+}
+
+func authorizeHostGrant(ctx context.Context, a virtualnetHostAuth, additionalScope string) (map[string]any, error) {
 	if e := denyAPIKey(ctx); e != nil {
 		return nil, errors.New(e.Message)
 	}
@@ -45,8 +52,8 @@ func authorizeHostOperation(ctx context.Context, a virtualnetHostAuth, allowNode
 	}
 	m := rpc.MetaFromContext(ctx)
 	grant, expires, err := remotectl.ConsumeAndRotateGrant(a.Grant, m.Principal.UserUUID, m.SessionToken, remotectl.ScopeRemote, a.PageID)
-	if allowNodeGrant && errors.Is(err, remotectl.ErrGrantScope) {
-		grant, expires, err = remotectl.ConsumeAndRotateGrant(a.Grant, m.Principal.UserUUID, m.SessionToken, remotectl.ScopeVirtualnetNode, a.PageID)
+	if additionalScope != "" && errors.Is(err, remotectl.ErrGrantScope) {
+		grant, expires, err = remotectl.ConsumeAndRotateGrant(a.Grant, m.Principal.UserUUID, m.SessionToken, additionalScope, a.PageID)
 	}
 	if err != nil {
 		return nil, err

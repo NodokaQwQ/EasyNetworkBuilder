@@ -5,7 +5,41 @@ import { sourceDiff } from "../src/pages/admin/services/types.ts";
 import { serviceMessages } from "../src/pages/admin/services/messages.ts";
 import { isRemoteManagementPath } from "../src/utils/allowRemoteManagement.ts";
 import { imageParts, bytes, portBindings } from "../src/pages/admin/services/containerUtils.ts";
-import { withNginxGrant } from "../src/pages/admin/services/nginxGrant.ts";
+import { nginxGrantLive, requestNginxGrant, withNginxGrant } from "../src/pages/admin/services/nginxGrant.ts";
+
+test("Nginx resumes only the remaining confirmation window, including after a refresh", async t => {
+  const clock = t.mock.method(Date, "now", () => 1000);
+  const requests: object[] = [];
+  const responses = [
+    { authorized: false },
+    { scope: "nginx", grant: "first", remaining_ms: 1_800_000 },
+    { scope: "nginx", grant: "resumed", remaining_ms: 60_000 },
+    { authorized: false },
+  ];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    requests.push(JSON.parse(String(init.body)));
+    return Response.json({ data: responses.shift() });
+  });
+  const first = { current: "", expiresAt: 0 };
+  assert.equal(await requestNginxGrant(first, "a"), false);
+  assert.equal(await requestNginxGrant(first, "a", { password: "test", otp: "otp" }), true);
+  clock.mock.mockImplementation(() => 1_741_000);
+  await withNginxGrant(first, "a", async () => ({ next_grant: "second" }));
+  assert.equal(await requestNginxGrant(first, "a"), true);
+  assert.equal(requests.length, 2);
+  const refreshed = { current: "", expiresAt: 0 };
+  assert.equal(await requestNginxGrant(refreshed, "b"), true);
+  assert.equal(refreshed.expiresAt, first.expiresAt);
+  clock.mock.mockImplementation(() => 1_801_000);
+  assert.equal(nginxGrantLive(first), false);
+  assert.equal(await requestNginxGrant(refreshed, "b"), false);
+  assert.deepEqual(requests, [
+    { scope: "nginx", page_id: "a", resume: true },
+    { scope: "nginx", page_id: "a", password: "test", otp: "otp" },
+    { scope: "nginx", page_id: "b", resume: true },
+    { scope: "nginx", page_id: "b", resume: true },
+  ]);
+});
 
 test("a pending Nginx request owns its grant until the server rotates it, even on business errors", async () => {
   const grant = { current: "first" };

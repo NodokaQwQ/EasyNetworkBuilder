@@ -1,3 +1,26 @@
+export type NginxGrant = { current: string; expiresAt: number };
+
+export function nginxGrantLive(grant: NginxGrant) {
+  return !!grant.current && grant.expiresAt > Date.now();
+}
+
+export async function requestNginxGrant(grant: NginxGrant, pageID: string, credentials?: object) {
+  if (!credentials && nginxGrantLive(grant)) return true;
+  const started = Date.now();
+  const response = await fetch("/api/admin/client/remote/authorize", {
+    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...(credentials ?? { resume: true }), scope: "nginx", page_id: pageID }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.message || `HTTP ${response.status}`);
+  const data = result.data;
+  if (!data?.grant || data.scope !== "nginx" || !Number.isFinite(data.remaining_ms)) return false;
+  grant.current = data.grant;
+  grant.expiresAt = started + data.remaining_ms;
+  return nginxGrantLive(grant);
+}
+
 export async function withNginxGrant<T extends { next_grant?: string }>(
   grant: { current: string },
   pageID: string,

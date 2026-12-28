@@ -12,6 +12,7 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/pkg/rpc"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/virtualnet"
 	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/api/remote"
+	"github.com/NodokaQwQ/EasyNetworkBuilder/head/backend/web/remotectl"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -88,7 +89,7 @@ func servicesNginx(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.Json
 		if !in.Confirmed {
 			return nil, virtualnetError(errors.New("explicit Nginx operation confirmation required"))
 		}
-		result, err = authorizeVirtualnetHost(ctx, in.virtualnetHostAuth)
+		result, err = authorizeHostGrant(ctx, in.virtualnetHostAuth, remotectl.ScopeNginx)
 		if err != nil {
 			return nil, virtualnetError(err)
 		}

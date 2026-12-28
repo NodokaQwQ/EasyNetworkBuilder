@@ -31,13 +31,13 @@ func TestAuthorizeRejectsAPIKeyPrincipal(t *testing.T) {
 	}
 }
 
-func TestResumeNodeAuthorization(t *testing.T) {
+func TestResumeScopedAuthorization(t *testing.T) {
 	remotectl.ResetForTest()
 	t.Cleanup(remotectl.ResetForTest)
-	resume := func() string {
+	resume := func(scope string) string {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
-		c.Request = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:27777/api/admin/client/remote/authorize", strings.NewReader(`{"scope":"virtualnet_node","resume":true,"page_id":"new"}`))
+		c.Request = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:27777/api/admin/client/remote/authorize", strings.NewReader(`{"scope":"`+scope+`","resume":true,"page_id":"new"}`))
 		c.Request.Header.Set("Origin", "http://127.0.0.1:27777")
 		c.Request.AddCookie(&http.Cookie{Name: "session_token", Value: "login"})
 		api.SetPrincipal(c, rpc.NewUserPrincipal("admin"))
@@ -52,20 +52,22 @@ func TestResumeNodeAuthorization(t *testing.T) {
 		}
 		return response.Data.Grant
 	}
-	if resume() != "" {
+	if resume(remotectl.ScopeVirtualnetNode) != "" {
 		t.Fatal("resumed without authentication")
 	}
 	if _, _, err := remotectl.IssueGrant("admin", "login", remotectl.ScopeRemote, "old"); err != nil {
 		t.Fatal(err)
 	}
-	if resume() != "" {
-		t.Fatal("remote grant started a Node confirmation")
-	}
-	if _, _, err := remotectl.IssueGrant("admin", "login", remotectl.ScopeVirtualnetNode, "old"); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := remotectl.ConsumeAndRotateGrant(resume(), "admin", "login", remotectl.ScopeVirtualnetNode, "new"); err != nil {
-		t.Fatal(err)
+	for _, scope := range []string{remotectl.ScopeVirtualnetNode, remotectl.ScopeNginx} {
+		if resume(scope) != "" {
+			t.Fatalf("unrelated grant started a %s confirmation", scope)
+		}
+		if _, _, err := remotectl.IssueGrant("admin", "login", scope, "old"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := remotectl.ConsumeAndRotateGrant(resume(scope), "admin", "login", scope, "new"); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

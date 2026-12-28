@@ -16,39 +16,54 @@ func consumeGrant(plain, userUUID, loginSession, scope, pageID string) error {
 	return err
 }
 
-func TestNodeConfirmationAcrossDialogs(t *testing.T) {
+func TestConfirmationAcrossPages(t *testing.T) {
+	for _, scope := range []string{ScopeVirtualnetNode, ScopeNginx} {
+		t.Run(scope, func(t *testing.T) { testConfirmationAcrossPages(t, scope) })
+	}
+}
+
+func testConfirmationAcrossPages(t *testing.T, scope string) {
 	ResetForTest()
 	t.Cleanup(ResetForTest)
 	start := time.Now()
-	first, expires, err := IssueGrant("admin", "login", ScopeVirtualnetNode, "first")
+	first, expires, err := IssueGrant("admin", "login", scope, "first")
 	if err != nil || expires.Before(start.Add(30*time.Minute)) || expires.After(time.Now().Add(30*time.Minute)) {
 		t.Fatalf("initial expiry %v: %v", expires, err)
 	}
 	RevokeGrant(first) // closing one dialog discards only its page grant
 	for _, identity := range [][2]string{{"other", "login"}, {"admin", "other"}} {
-		if _, _, err := ResumeNodeGrant(identity[0], identity[1], "second"); err == nil {
+		if _, _, err := ResumeGrant(identity[0], identity[1], scope, "second"); err == nil {
 			t.Fatal("confirmation crossed logins")
 		}
 	}
-	second, deadline, err := ResumeNodeGrant("admin", "login", "second")
+	second, deadline, err := ResumeGrant("admin", "login", scope, "second")
 	if err != nil || !deadline.Equal(expires) || second == first {
 		t.Fatalf("resume changed deadline or reused grant: %v", err)
 	}
-	for _, scope := range []string{ScopeRemote, ScopeExec} {
-		if err := consumeGrant(second, "admin", "login", scope, "second"); !errors.Is(err, ErrGrantScope) {
-			t.Fatalf("accepted grant outside Node management: %v", err)
+	for _, other := range []string{ScopeRemote, ScopeExec, ScopeVirtualnetNode, ScopeNginx} {
+		if other == scope {
+			continue
+		}
+		if _, _, err := ResumeGrant("admin", "login", other, "second"); err == nil {
+			t.Fatalf("resumed unrelated scope %s", other)
+		}
+		if err := consumeGrant(second, "admin", "login", other, "second"); !errors.Is(err, ErrGrantScope) {
+			t.Fatalf("accepted grant outside %s: %v", scope, err)
 		}
 	}
-	next, rotated, err := ConsumeAndRotateGrant(second, "admin", "login", ScopeVirtualnetNode, "second")
+	if err := consumeGrant(second, "admin", "login", scope, "first"); !errors.Is(err, ErrGrantWorkspace) {
+		t.Fatalf("resumed grant crossed pages: %v", err)
+	}
+	next, rotated, err := ConsumeAndRotateGrant(second, "admin", "login", scope, "second")
 	if err != nil || !rotated.Equal(expires) || next == second {
 		t.Fatalf("rotation changed deadline or reused grant: %v", err)
 	}
-	if err := consumeGrant(second, "admin", "login", ScopeVirtualnetNode, "second"); err == nil {
+	if err := consumeGrant(second, "admin", "login", scope, "second"); err == nil {
 		t.Fatal("replayed consumed grant")
 	}
 }
 
-func TestNodeConfirmationInvalidation(t *testing.T) {
+func TestConfirmationInvalidation(t *testing.T) {
 	for name, revoke := range map[string]func(){
 		"logout":         func() { RevokeLogin("login") },
 		"user":           func() { RevokeUser("admin") },
@@ -57,21 +72,31 @@ func TestNodeConfirmationInvalidation(t *testing.T) {
 		"expiry": func() {
 			grantMu.Lock()
 			defer grantMu.Unlock()
-			key := accounts.SessionLookupKey("login")
-			c := nodeConfirmations[key]
-			c.expiresAt = time.Now().Add(-time.Second)
-			nodeConfirmations[key] = c
+			for key, c := range confirmations {
+				c.expiresAt = time.Now().Add(-time.Second)
+				confirmations[key] = c
+			}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ResetForTest()
 			t.Cleanup(ResetForTest)
-			if _, _, err := IssueGrant("admin", "login", ScopeVirtualnetNode, "page"); err != nil {
-				t.Fatal(err)
+			scopes := []string{ScopeVirtualnetNode, ScopeNginx}
+			for _, scope := range scopes {
+				if _, _, err := IssueGrant("admin", "login", scope, "page"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, scope := range scopes {
+				if _, _, err := ResumeGrant("admin", "login", scope, "new"); err != nil {
+					t.Fatal(err)
+				}
 			}
 			revoke()
-			if _, _, err := ResumeNodeGrant("admin", "login", "new"); err == nil {
-				t.Fatal("resumed invalidated Node confirmation")
+			for _, scope := range scopes {
+				if _, _, err := ResumeGrant("admin", "login", scope, "new"); err == nil {
+					t.Fatalf("resumed invalidated %s confirmation", scope)
+				}
 			}
 		})
 	}

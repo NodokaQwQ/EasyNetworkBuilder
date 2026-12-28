@@ -16,7 +16,7 @@ import (
 )
 
 func TestServicesRequiresHumanAndReauthentication(t *testing.T) {
-	for _, handler := range []rpc.Handler{servicesList, servicesOperation, servicesNginx} {
+	for _, handler := range []rpc.Handler{servicesList, servicesOperation, servicesNginx, servicesNginxConfig} {
 		if _, e := handler(context.Background(), &rpc.JsonRpcRequest{}); e == nil {
 			t.Fatal("anonymous accepted")
 		}
@@ -73,6 +73,37 @@ func TestServicesRequiresHumanAndReauthentication(t *testing.T) {
 	if _, e := servicesOperation(ctx, request("")); e == nil {
 		t.Fatal("missing grant accepted")
 	}
+	t.Run("Nginx confirmation covers proxy and sync only", func(t *testing.T) {
+		// Stop both handlers after authorization, before any SSH connection.
+		unlock, err := virtualnet.LockServiceHost(p.PeerID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer unlock()
+		grant, deadline, err := remotectl.IssueGrant(user.UUID, login, remotectl.ScopeNginx, "services-page")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, step := range []struct {
+			handler rpc.Handler
+			action  string
+		}{{servicesNginx, "proxy-list"}, {servicesNginxConfig, "sync"}} {
+			if _, e := servicesOperation(ctx, request(grant)); e == nil || e.Message != remotectl.ErrGrantScope.Error() {
+				t.Fatal("Nginx grant was not isolated from other host operations")
+			}
+			req := &rpc.JsonRpcRequest{Params: map[string]any{"profile_id": p.PeerID, "action": step.action, "confirmed": true, "page_id": "services-page", "grant": grant}}
+			value, e := step.handler(ctx, req)
+			if e != nil {
+				t.Fatal(e.Message)
+			}
+			result := value.(map[string]any)
+			next, _ := result["next_grant"].(string)
+			if next == "" || next == grant || result["grant_expires"] != deadline {
+				t.Fatalf("%s failed to rotate within the original window", step.action)
+			}
+			grant = next
+		}
+	})
 	grant, _, err := remotectl.IssueGrant(user.UUID, login, remotectl.ScopeRemote, "services-page")
 	if err != nil {
 		t.Fatal(err)

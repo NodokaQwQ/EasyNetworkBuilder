@@ -10,7 +10,7 @@ import { createRandomId } from "@/utils/randomId";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import { bytes, imageParts, portBindings, portRows, type PortRow } from "./containerUtils";
 import { sourceDiff, type ConfigFile, type Container, type NginxAction, type NginxConfigOperation, type NginxConfigResult, type NginxProxy, type NginxProxyOperation, type NginxResult, type Preview } from "./types";
-import { withNginxGrant } from "./nginxGrant";
+import { nginxGrantLive, requestNginxGrant, withNginxGrant } from "./nginxGrant";
 import ContainerManager from "./ContainerManager";
 import CommunityApps from "./CommunityApps";
 import NginxManager from "./NginxManager";
@@ -52,10 +52,10 @@ function hostAddresses(host: Host) {
   ].filter(Boolean).join("\n");
 }
 type Result = { data: unknown; notes?: Record<string, string>; retention?: Record<string, number>; protected_ids?: string[]; next_grant?: string; error?: string; community_unsupported_version?: string };
-type PendingOperation =
-  | { action: string; payload: Record<string, unknown>; label: string }
+type PendingNginx =
   | { nginx: NginxAction | NginxProxyOperation; onSites?: (sites: NginxProxy[]) => void; label: string }
   | { config: NginxConfigOperation; complete: (result: NginxConfigResult) => void; label: string };
+type PendingOperation = PendingNginx | { action: string; payload: Record<string, unknown>; label: string };
 
 const sectionCardSx = {
   p: { xs: 2, md: 3 },
@@ -145,6 +145,7 @@ export default function ServiceManagement() {
   }
   const containersVisible = useRef(showContainers);
   const grant = useRef(""), pageID = useRef(createRandomId()), currentHost = useRef(hostID), active = useRef(""), paused = useRef(false);
+  const nginxGrant = useRef({ current: "", expiresAt: 0 }).current;
   containersVisible.current = showContainers;
   currentHost.current = hostID;
   paused.current = busy || !!selected;
@@ -212,14 +213,18 @@ export default function ServiceManagement() {
     }
     wasActiveRoute.current = isActive;
   }, [pathname]);
-  useEffect(() => { setLoading(false); setRows([]); setUnsupportedVersion(undefined); setNotes({}); setSelected(undefined); setPending(undefined); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); setError(""); setNotice(""); }, [hostID, profileID]);
+  useEffect(() => { setLoading(false); setRows([]); setUnsupportedVersion(undefined); setNotes({}); setSelected(undefined); setPending(undefined); setAuth(false); queuedPending.current = undefined; setPreview(undefined); setUpdated(""); setError(""); setNotice(""); }, [hostID, profileID]);
   useEffect(() => {
     if (!showContainers) return;
     void reload();
     const timer = window.setInterval(() => { if (document.visibilityState === "visible" && !paused.current) void reload(); }, 15000);
     return () => window.clearInterval(timer);
   }, [reload, showContainers]);
-  useEffect(() => () => { if (grant.current) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: grant.current }), keepalive: true }); }, []);
+  useEffect(() => () => {
+    for (const token of [grant.current, nginxGrant.current]) {
+      if (token) void fetch("/api/admin/client/remote/revoke", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: token }), keepalive: true }).catch(() => {});
+    }
+  }, [nginxGrant]);
 
   async function run(fn: () => Promise<void>) { setBusy(true); setError(""); try { await fn(); } catch (e) { setError(String(e)); } finally { setBusy(false); } }
   function open(c: Container) { formBaseline.current = {}; queuedPending.current = undefined; setSelected(c); setNote(notes[c.id] || ""); setRetentionCount(String(retention[c.id] ?? 1)); setCommand(c.command || []); setPorts(portRows(c)); setNetworks(Object.keys(c.networks || {}).join("\n")); setComposeImage(c.image); setPreview(undefined); setFiles([]); setValidated(false); setNotice(""); }
@@ -291,12 +296,18 @@ export default function ServiceManagement() {
   );
 
   async function authorize(passkey = false) {
+    const operation = queuedPending.current;
     const credentials = passkey ? await confirmAdminPasskey() : { password, otp }; setPassword(""); setOTP("");
-    const response = await fetch("/api/admin/client/remote/authorize", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...credentials, scope: "remote", page_id: pageID.current }) });
-    const data = await response.json(); if (!response.ok || !data.data?.grant) throw Error(data.message || "身份验证失败");
-    grant.current = data.data.grant; setAuth(false);
-    if (queuedPending.current) {
-      setPending(queuedPending.current);
+    if (operation && !("action" in operation)) {
+      if (!await requestNginxGrant(nginxGrant, pageID.current, credentials)) throw Error("身份验证失败");
+    } else {
+      const response = await fetch("/api/admin/client/remote/authorize", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...credentials, scope: "remote", page_id: pageID.current }) });
+      const data = await response.json(); if (!response.ok || !data.data?.grant) throw Error(data.message || "身份验证失败");
+      grant.current = data.data.grant;
+    }
+    setAuth(false);
+    if (operation && operation === queuedPending.current) {
+      setPending(operation);
       queuedPending.current = undefined;
     }
   }
@@ -305,28 +316,40 @@ export default function ServiceManagement() {
     setAuth(false);
     queuedPending.current = undefined;
   }
+  function queueNginx(operation: PendingNginx) {
+    setNotice("");
+    void run(async () => {
+      const authorized = await requestNginxGrant(nginxGrant, pageID.current);
+      if (hostID !== currentHost.current) return;
+      if (authorized) setPending(operation);
+      else {
+        queuedPending.current = operation;
+        setAuth(true);
+      }
+    });
+  }
   function confirmNginx(nginx: NginxAction | NginxProxyOperation, onSites?: (sites: NginxProxy[]) => void) {
     if (typeof nginx !== "string" && nginx.profile_id !== currentHost.current) return;
-    setError("");
-    setNotice("");
     const labels = { "proxy-list": "读取反向代理站点", "proxy-save": "应用反向代理", "proxy-remove": "删除反向代理" };
     const label = typeof nginx === "string" ? nginxActionLabels[nginx] : labels[nginx.action];
-    queuedPending.current = { nginx, label, onSites };
-    setAuth(true);
+    queueNginx({ nginx, label, onSites });
   }
   function confirmConfig(config: NginxConfigOperation, complete: (result: NginxConfigResult) => void) {
     if (config.profile_id !== currentHost.current) return;
-    setError("");
-    setNotice("");
     const labels = { sync: "同步现有 Nginx 配置", read: "读取 Nginx 源码", save: "应用 Nginx 配置", schedule: "保存定期同步设置" };
-    queuedPending.current = { config, complete, label: labels[config.action] };
-    setAuth(true);
+    queueNginx({ config, complete, label: labels[config.action] });
   }
   async function applyPending(operation: PendingOperation) {
+    if (!("action" in operation) && !nginxGrantLive(nginxGrant)) {
+      setPending(undefined);
+      queuedPending.current = operation;
+      setAuth(true);
+      return;
+    }
     if ("config" in operation) {
       setPending(undefined);
       if (operation.config.profile_id !== hostID) throw Error("所选服务器已变化，请重新确认操作");
-      const result = await withNginxGrant(grant, pageID.current, auth =>
+      const result = await withNginxGrant(nginxGrant, pageID.current, auth =>
         callViaHTTP<unknown, NginxConfigResult>("admin:services.nginx_config", { ...operation.config, ...auth }, { timeout: 100_000 }));
       operation.complete(result);
       if (result.error) throw Error(result.error);
@@ -339,7 +362,7 @@ export default function ServiceManagement() {
       const input = typeof operation.nginx === "string" ? { action: operation.nginx } : operation.nginx;
       if ("profile_id" in input && input.profile_id !== hostID) throw Error("所选服务器已变化，请重新确认操作");
       try {
-        const result = await withNginxGrant(grant, pageID.current, auth =>
+        const result = await withNginxGrant(nginxGrant, pageID.current, auth =>
           callViaHTTP<unknown, NginxResult>("admin:services.nginx", { ...input, profile_id: hostID, ...auth }, { timeout: proxy ? 70_000 : 40_000 }));
         if (result.error) throw Error(result.error);
         operation.onSites?.(result.sites ?? []);
@@ -782,7 +805,7 @@ export default function ServiceManagement() {
     </Dialog>
 
     <Dialog open={auth} onClose={closeAuth} fullWidth maxWidth="sm">
-      <DialogTitle>验证高级操作身份</DialogTitle>
+      <DialogTitle>{tab === 2 ? "验证 Nginx 操作身份（30 分钟内有效）" : "验证高级操作身份"}</DialogTitle>
       <Box component="form" onSubmit={e => { e.preventDefault(); if (!busy) void run(() => authorize()); }}>
         <DialogContent sx={{ overflowY: "auto" }}>
           <Stack spacing={2} sx={{ pt: 1 }}>
