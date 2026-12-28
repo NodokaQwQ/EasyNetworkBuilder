@@ -3,6 +3,17 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.14",
+      "hash": "58ddef5c6e8f2c100d3c4581a4eb0c64ec5c2524",
+      "image": "docker.io/nodokaqwq/enb@sha256:66c87a2d1ee7d65f3bd8051c31ef3bc417fe2c5f9082e9909fc67b78d4dfde8e",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": ["0.4.13"],
+      "published_at": "2026-12-28T13:42:29Z",
+      "notes": "修复「服务管理 → 本机 Nginx」中多个请求重复使用一次性授权导致的 `remote grant is invalid`，并补齐「立即同步」的身份验证。\n\n从 Head 0.4.13 升级后刷新管理页面。查看反向代理时点击「加载站点」，保存或删除后列表自动更新。无需升级 Node。\n"
+    },
+    {
       "version": "0.4.13",
       "hash": "72c553321c2985ca04dad9451df6ddb10d914ce5",
       "image": "docker.io/nodokaqwq/enb@sha256:795bbb09ec133b5974e2e70c0f115eedcf906edd60535256129d2031ff78ea6b",
