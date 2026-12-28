@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, Chip, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
-import type { NginxProxy, NginxProxyOperation, NginxResult } from "./types";
+import type { NginxProxy, NginxProxyOperation } from "./types";
 
 const AltRouteIcon = materialSymbol("AltRoute");
+const RefreshIcon = materialSymbol("Refresh");
 const AddIcon = materialSymbol("Add");
 const EditIcon = materialSymbol("Edit");
 const DeleteIcon = materialSymbol("Delete");
@@ -28,18 +29,14 @@ type LibraryCertificate = { id: string; domain: string; not_after?: string; stat
 type ProxyPreview = { site: NginxProxy; config: string };
 const emptySite: NginxProxy = { domain: "", upstream: "", tls: "off" };
 
-export default function NginxProxyManager({ hostID, refresh, grantVersion, grant, pageID, onGrant, disabled, onAction }: {
+export default function NginxProxyManager({ hostID, busy, canApply, onAction }: {
   hostID: string;
-  grantVersion: number;
-  grant: string;
-  pageID: string;
-  onGrant: (grant: string) => void;
-  refresh: number;
-  disabled: boolean;
-  onAction: (action: NginxProxyOperation) => void;
+  busy: boolean;
+  canApply: boolean;
+  onAction: (action: NginxProxyOperation, onSites: (sites: NginxProxy[]) => void) => void;
 }) {
   const { callViaHTTP } = useRPC2Call();
-  const [sites, setSites] = useState<NginxProxy[]>([]);
+  const [sites, setSites] = useState<NginxProxy[]>();
   const [certificates, setCertificates] = useState<LibraryCertificate[]>([]);
   const [site, setSite] = useState<NginxProxy>(emptySite);
   const [chain, setChain] = useState<File>();
@@ -47,30 +44,7 @@ export default function NginxProxyManager({ hostID, refresh, grantVersion, grant
   const [preview, setPreview] = useState<ProxyPreview>();
   const [error, setError] = useState("");
   const [certError, setCertError] = useState("");
-  const [loading, setLoading] = useState(true);
   const [preparing, setPreparing] = useState(false);
-  const [listReady, setListReady] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    setLoading(true);
-    setListReady(false);
-    setError("");
-    if (!grant) {
-      setError("请先完成远程管理授权");
-      setLoading(false);
-      return () => { live = false; };
-    }
-    void callViaHTTP<unknown, NginxResult>("admin:services.nginx", { profile_id: hostID, action: "proxy-list", confirmed: true, grant, page_id: pageID }, { timeout: 70_000 }).then(result => {
-      if (result.error) throw Error(result.error);
-      if (result.next_grant) onGrant(result.next_grant);
-      if (live) {
-        setSites(result.sites ?? []);
-        setListReady(true);
-      }
-    }).catch(e => { if (live) setError(String(e)); }).finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [callViaHTTP, hostID, refresh, grantVersion, grant, pageID, onGrant]);
 
   useEffect(() => {
     if (site.tls !== "library") return;
@@ -96,7 +70,14 @@ export default function NginxProxyManager({ hostID, refresh, grantVersion, grant
     setError("");
   }
 
-  const locked = disabled || loading || preparing || !listReady;
+  function request(operation: NginxProxyOperation) {
+    onAction(operation, rows => {
+      setSites(rows);
+      if (operation.action !== "proxy-list") select(emptySite);
+    });
+  }
+
+  const locked = busy || !canApply || preparing || !sites;
   const upload = site.tls === "upload";
   const https = window.location.protocol === "https:";
   async function prepare(apply: boolean) {
@@ -106,13 +87,13 @@ export default function NginxProxyManager({ hostID, refresh, grantVersion, grant
       if (!apply) {
         setPreview(await callViaHTTP<unknown, ProxyPreview>("admin:services.nginx", { profile_id: hostID, action: "proxy-preview", site }, { timeout: 15_000 }));
       } else if (preview) {
-        let pem: NginxProxyOperation["pem"];
+        let pem: { chain: string; key: string } | undefined;
         if (upload) {
           if (!https || !chain || !key) throw Error("请通过 HTTPS 选择证书链和私钥文件");
           if (chain.size > 128 * 1024 || key.size > 16 * 1024) throw Error("证书链不能超过 128 KiB，私钥不能超过 16 KiB");
           pem = { chain: await chain.text(), key: await key.text() };
         }
-        onAction({ action: "proxy-save", profile_id: hostID, site: preview.site, pem });
+        request({ action: "proxy-save", profile_id: hostID, site: preview.site, pem });
       }
     } catch (e) {
       setError(String(e));
@@ -124,14 +105,14 @@ export default function NginxProxyManager({ hostID, refresh, grantVersion, grant
   return (
     <Paper component="section" aria-label="反向代理" variant="outlined" sx={{ borderRadius: "16px", p: { xs: 2, md: 3 }, bgcolor: "background.paper" }}>
       <Stack spacing={2}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
           <AltRouteIcon sx={{ fontSize: 20, color: "primary.main" }} />
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>反向代理</Typography>
+          <Typography variant="h6" sx={{ fontWeight: 700, flex: 1 }}>反向代理</Typography>
+          <Button variant="outlined" size="small" startIcon={<RefreshIcon />} disabled={busy || preparing} onClick={() => request({ action: "proxy-list", profile_id: hostID })}>{sites ? "刷新站点" : "加载站点"}</Button>
         </Stack>
         <Typography variant="body2" color="text.secondary">按域名配置反向代理。此处列出 ENB 创建的站点；已有站点请在「同步现有配置」中查看和编辑。</Typography>
-        {loading && <LinearProgress sx={{ borderRadius: "9999px" }} />}
         {error && <Alert severity="error">{error}</Alert>}
-        {sites.map(row => (
+        {sites?.map(row => (
           <Box key={row.domain} sx={{ p: 1.5, borderRadius: "12px", bgcolor: "var(--md-sys-color-surface-container-low)", border: "1px solid", borderColor: "divider" }}>
             <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
               <Box sx={{ flex: "1 1 180px", minWidth: 0, overflowWrap: "anywhere" }}>
@@ -140,13 +121,13 @@ export default function NginxProxyManager({ hostID, refresh, grantVersion, grant
               </Box>
               <Chip size="small" color={row.tls === "off" ? "default" : "secondary"} label={row.tls === "off" ? "HTTP" : "HTTPS"} />
               <Button disabled={locked} size="small" variant="outlined" startIcon={<EditIcon />} onClick={() => select(row)}>编辑</Button>
-              <Button disabled={locked} size="small" color="error" startIcon={<DeleteIcon />} onClick={() => onAction({ action: "proxy-remove", profile_id: hostID, site: row })}>删除</Button>
+              <Button disabled={locked} size="small" color="error" startIcon={<DeleteIcon />} onClick={() => request({ action: "proxy-remove", profile_id: hostID, site: row })}>删除</Button>
             </Stack>
           </Box>
         ))}
-        {!loading && !sites.length && !error && <Typography variant="body2" color="text.secondary">暂无 ENB 创建的站点，填写下方表单添加。</Typography>}
-        {disabled && !loading && <Typography variant="body2" color="text.secondary">需要运行中的 nginx.service 和 root SSH 或 sudo 权限才能应用配置。</Typography>}
-        <Box sx={subPanelSx}>
+        {sites?.length === 0 && <Typography variant="body2" color="text.secondary">暂无 ENB 创建的站点。</Typography>}
+        {!canApply && <Typography variant="body2" color="text.secondary">需要运行中的 nginx.service 和 root SSH 或 sudo 权限才能应用配置。</Typography>}
+        {sites && <Box sx={subPanelSx}>
           <Stack component="form" spacing={2} onSubmit={event => { event.preventDefault(); if (!locked) void prepare(false); }}>
             <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{site.digest ? "编辑站点" : "新增站点"}</Typography>
@@ -197,7 +178,7 @@ export default function NginxProxyManager({ hostID, refresh, grantVersion, grant
               <Button variant="contained" startIcon={<SaveIcon />} disabled={locked || !preview || (upload && (!chain || !key || !https))} onClick={() => void prepare(true)}>应用配置</Button>
             </Stack>
           </Stack>
-        </Box>
+        </Box>}
       </Stack>
     </Paper>
   );

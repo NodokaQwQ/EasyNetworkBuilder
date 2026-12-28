@@ -5,7 +5,7 @@ import { materialSymbol } from "@/theme/MaterialSymbol";
 import { nginxActionLabels } from "./messages";
 import NginxProxyManager from "./NginxProxyManager";
 import NginxSyncManager from "./NginxSyncManager";
-import type { NginxAction, NginxConfigOperation, NginxConfigResult, NginxProxyOperation, NginxResult } from "./types";
+import type { NginxAction, NginxConfigOperation, NginxConfigResult, NginxProxy, NginxProxyOperation, NginxResult } from "./types";
 
 const PublicIcon = materialSymbol("Public");
 const RefreshIcon = materialSymbol("Refresh");
@@ -29,16 +29,11 @@ function serviceStateColor(state: string): "success" | "warning" | "error" | "de
   return "default";
 }
 
-export default function NginxManager({ hostID, busy, refresh, proxySaved, grantVersion, grant, pageID, onGrant, onAction, onConfig }: {
+export default function NginxManager({ hostID, busy, refresh, onAction, onConfig }: {
   hostID: string;
   busy: boolean;
   refresh: number;
-  proxySaved: number;
-  grantVersion: number;
-  grant: string;
-  pageID: string;
-  onGrant: (grant: string) => void;
-  onAction: (action: NginxAction | NginxProxyOperation) => void;
+  onAction: (action: NginxAction | NginxProxyOperation, onSites?: (sites: NginxProxy[]) => void) => void;
   onConfig: (operation: NginxConfigOperation, complete: (result: NginxConfigResult) => void) => void;
 }) {
   const { callViaHTTP } = useRPC2Call();
@@ -95,7 +90,7 @@ export default function NginxManager({ hostID, busy, refresh, proxySaved, grantV
           <Button variant="outlined" size="small" startIcon={<RefreshIcon />} disabled={busy || loading} onClick={() => setRefreshCount(n => n + 1)}>刷新状态</Button>
         </Stack>
         <Typography variant="body2" color="text.secondary">查看所选服务器宿主机上由 APT 安装的 Nginx。</Typography>
-        {(loading || installing) && <LinearProgress sx={{ borderRadius: "9999px" }} />}
+        {disabled && <LinearProgress sx={{ borderRadius: "9999px" }} />}
         {result?.error && <Alert severity="error">{result.error}</Alert>}
         {installing && <Alert severity="info">正在目标服务器上安装 Nginx，安装完成后会自动刷新状态。</Alert>}
         {(task?.status === "failed" || task?.status === "interrupted") && <Alert severity="warning">上次安装未确认完成：{task.message}</Alert>}
@@ -128,7 +123,7 @@ export default function NginxManager({ hostID, busy, refresh, proxySaved, grantV
       <NginxSyncManager hostID={hostID} busy={disabled} canSync={status?.can_manage === true} canApply={status?.service === "active"} onConfig={onConfig} />
     )}
     {status?.package === "apt" && (
-      <NginxProxyManager key={proxySaved} hostID={hostID} refresh={refresh} grantVersion={grantVersion} grant={grant} pageID={pageID} onGrant={onGrant} disabled={disabled || !status.can_manage || status.service !== "active"} onAction={onAction} />
+      <NginxProxyManager hostID={hostID} busy={disabled} canApply={status.can_manage && status.service === "active"} onAction={onAction} />
     )}
   </Stack>);
 }

@@ -8,7 +8,9 @@ export type Snapshot = { policy: Policy; targets: Target[]; tasks: Task[] };
 
 export type NginxAction = "install" | "test" | "start" | "reload";
 export type NginxProxy = { domain: string; upstream: string; digest?: string; tls: "off" | "library" | "upload"; cert_id?: string };
-export type NginxProxyOperation = { action: "proxy-save" | "proxy-remove"; profile_id: string; site: NginxProxy; pem?: { chain: string; key: string } };
+export type NginxProxyOperation =
+  | { action: "proxy-list"; profile_id: string }
+  | { action: "proxy-save" | "proxy-remove"; profile_id: string; site: NginxProxy; pem?: { chain: string; key: string } };
 export type NginxConfigFile = {
   path: string;
   digest: string;
@@ -19,7 +21,7 @@ export type NginxConfigFile = {
 export type NginxSync = { files: NginxConfigFile[] | null; minutes: number; synced_at?: string; error?: string };
 export type NginxConfigResult = { sync?: NginxSync; content?: string; error?: string; next_grant?: string };
 export type NginxConfigOperation = {
-  action: "read" | "save" | "schedule";
+  action: "sync" | "read" | "save" | "schedule";
   profile_id: string;
   path?: string;
   digest?: string;

@@ -9,7 +9,8 @@ import { useRPC2Call } from "@/contexts/RPC2Context";
 import { createRandomId } from "@/utils/randomId";
 import { confirmAdminPasskey } from "@/utils/webauthn";
 import { bytes, imageParts, portBindings, portRows, type PortRow } from "./containerUtils";
-import { sourceDiff, type ConfigFile, type Container, type NginxAction, type NginxConfigOperation, type NginxConfigResult, type NginxProxyOperation, type NginxResult, type Preview } from "./types";
+import { sourceDiff, type ConfigFile, type Container, type NginxAction, type NginxConfigOperation, type NginxConfigResult, type NginxProxy, type NginxProxyOperation, type NginxResult, type Preview } from "./types";
+import { withNginxGrant } from "./nginxGrant";
 import ContainerManager from "./ContainerManager";
 import CommunityApps from "./CommunityApps";
 import NginxManager from "./NginxManager";
@@ -51,7 +52,10 @@ function hostAddresses(host: Host) {
   ].filter(Boolean).join("\n");
 }
 type Result = { data: unknown; notes?: Record<string, string>; retention?: Record<string, number>; protected_ids?: string[]; next_grant?: string; error?: string; community_unsupported_version?: string };
-type PendingOperation = { action: string; payload: Record<string, unknown>; label: string } | { nginx: NginxAction | NginxProxyOperation; label: string } | { config: NginxConfigOperation; complete: (result: NginxConfigResult) => void; label: string };
+type PendingOperation =
+  | { action: string; payload: Record<string, unknown>; label: string }
+  | { nginx: NginxAction | NginxProxyOperation; onSites?: (sites: NginxProxy[]) => void; label: string }
+  | { config: NginxConfigOperation; complete: (result: NginxConfigResult) => void; label: string };
 
 const sectionCardSx = {
   p: { xs: 2, md: 3 },
@@ -112,7 +116,6 @@ export default function ServiceManagement() {
   const queuedPending = useRef<PendingOperation | undefined>(undefined);
   const [auth, setAuth] = useState(false), [password, setPassword] = useState(""), [otp, setOTP] = useState("");
   const [nginxRefresh, setNginxRefresh] = useState(0);
-  const [proxySaved, setProxySaved] = useState(0);
   const showContainers = tab !== 2;
   const hosts = showContainers ? nodes : sshHosts;
   const hostID = showContainers ? nodeID : sshID;
@@ -142,7 +145,6 @@ export default function ServiceManagement() {
   }
   const containersVisible = useRef(showContainers);
   const grant = useRef(""), pageID = useRef(createRandomId()), currentHost = useRef(hostID), active = useRef(""), paused = useRef(false);
-  const [grantVersion, setGrantVersion] = useState(0);
   containersVisible.current = showContainers;
   currentHost.current = hostID;
   paused.current = busy || !!selected;
@@ -292,7 +294,7 @@ export default function ServiceManagement() {
     const credentials = passkey ? await confirmAdminPasskey() : { password, otp }; setPassword(""); setOTP("");
     const response = await fetch("/api/admin/client/remote/authorize", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...credentials, scope: "remote", page_id: pageID.current }) });
     const data = await response.json(); if (!response.ok || !data.data?.grant) throw Error(data.message || "身份验证失败");
-    grant.current = data.data.grant; setGrantVersion(value => value + 1); setAuth(false);
+    grant.current = data.data.grant; setAuth(false);
     if (queuedPending.current) {
       setPending(queuedPending.current);
       queuedPending.current = undefined;
@@ -303,19 +305,20 @@ export default function ServiceManagement() {
     setAuth(false);
     queuedPending.current = undefined;
   }
-  function confirmNginx(nginx: NginxAction | NginxProxyOperation) {
+  function confirmNginx(nginx: NginxAction | NginxProxyOperation, onSites?: (sites: NginxProxy[]) => void) {
     if (typeof nginx !== "string" && nginx.profile_id !== currentHost.current) return;
     setError("");
     setNotice("");
-    const label = typeof nginx === "string" ? nginxActionLabels[nginx] : nginx.action === "proxy-save" ? "应用反向代理" : "删除反向代理";
-    queuedPending.current = { nginx, label };
+    const labels = { "proxy-list": "读取反向代理站点", "proxy-save": "应用反向代理", "proxy-remove": "删除反向代理" };
+    const label = typeof nginx === "string" ? nginxActionLabels[nginx] : labels[nginx.action];
+    queuedPending.current = { nginx, label, onSites };
     setAuth(true);
   }
   function confirmConfig(config: NginxConfigOperation, complete: (result: NginxConfigResult) => void) {
     if (config.profile_id !== currentHost.current) return;
     setError("");
     setNotice("");
-    const labels = { read: "读取 Nginx 源码", save: "应用 Nginx 配置", schedule: "保存定期同步设置" };
+    const labels = { sync: "同步现有 Nginx 配置", read: "读取 Nginx 源码", save: "应用 Nginx 配置", schedule: "保存定期同步设置" };
     queuedPending.current = { config, complete, label: labels[config.action] };
     setAuth(true);
   }
@@ -323,10 +326,8 @@ export default function ServiceManagement() {
     if ("config" in operation) {
       setPending(undefined);
       if (operation.config.profile_id !== hostID) throw Error("所选服务器已变化，请重新确认操作");
-      const result = await callViaHTTP<unknown, NginxConfigResult>("admin:services.nginx_config", {
-        ...operation.config, confirmed: true, grant: grant.current, page_id: pageID.current,
-      }, { timeout: 100_000 });
-       if (result.next_grant) { grant.current = result.next_grant; setGrantVersion(value => value + 1); }
+      const result = await withNginxGrant(grant, pageID.current, auth =>
+        callViaHTTP<unknown, NginxConfigResult>("admin:services.nginx_config", { ...operation.config, ...auth }, { timeout: 100_000 }));
       operation.complete(result);
       if (result.error) throw Error(result.error);
       if (operation.config.action !== "read") setNotice(`${operation.label}成功`);
@@ -338,15 +339,13 @@ export default function ServiceManagement() {
       const input = typeof operation.nginx === "string" ? { action: operation.nginx } : operation.nginx;
       if ("profile_id" in input && input.profile_id !== hostID) throw Error("所选服务器已变化，请重新确认操作");
       try {
-        const result = await callViaHTTP<unknown, NginxResult>("admin:services.nginx", {
-          ...input, profile_id: hostID, confirmed: true, grant: grant.current, page_id: pageID.current,
-        }, { timeout: proxy ? 70_000 : 40_000 });
-         if (result.next_grant) { grant.current = result.next_grant; setGrantVersion(value => value + 1); }
+        const result = await withNginxGrant(grant, pageID.current, auth =>
+          callViaHTTP<unknown, NginxResult>("admin:services.nginx", { ...input, profile_id: hostID, ...auth }, { timeout: proxy ? 70_000 : 40_000 }));
         if (result.error) throw Error(result.error);
-        if (proxy) setProxySaved(n => n + 1);
+        operation.onSites?.(result.sites ?? []);
         if (operation.nginx !== "install") setNotice([`${operation.label}成功`, result.warning].filter(Boolean).join("\n"));
       } finally {
-        setNginxRefresh(n => n + 1);
+        if (input.action !== "proxy-list") setNginxRefresh(n => n + 1);
       }
       return;
     }
@@ -617,7 +616,7 @@ export default function ServiceManagement() {
             />
           )}
           {tab === 2 && (hostID ? (
-            <NginxManager key={hostID} hostID={hostID} busy={busy} refresh={nginxRefresh} proxySaved={proxySaved} grantVersion={grantVersion} grant={grant.current} pageID={pageID.current} onGrant={next => { grant.current = next; setGrantVersion(value => value + 1); }} onAction={confirmNginx} onConfig={confirmConfig} />
+            <NginxManager key={hostID} hostID={hostID} busy={busy} refresh={nginxRefresh} onAction={confirmNginx} onConfig={confirmConfig} />
           ) : <Alert severity="info">请先在虚拟内网配置服务器的 SSH 连接。</Alert>)}
         </Stack>
       </Box>
@@ -763,16 +762,16 @@ export default function ServiceManagement() {
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
           <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-            <Typography className="enb-mono" variant="body2" sx={{ overflowWrap: "anywhere" }}>{pending && "nginx" in pending ? "nginx.service" : selected?.name} · {identity}</Typography>
+            <Typography className="enb-mono" variant="body2" sx={{ overflowWrap: "anywhere" }}>{pending && ("nginx" in pending || "config" in pending) ? "nginx.service" : selected?.name} · {identity}</Typography>
           </Box>
           {pending && "nginx" in pending && pending.nginx === "install" && (
             <Typography variant="body2" color="text.secondary">将在此服务器上更新 APT 软件包索引并安装 nginx。安装完成后，系统可能自动启动 nginx.service 并监听 80 端口。</Typography>
           )}
-          {pending && "nginx" in pending && typeof pending.nginx !== "string" && (
+          {pending && "nginx" in pending && typeof pending.nginx !== "string" && "site" in pending.nginx && (
             <Typography variant="body2" color="text.secondary">站点：{pending.nginx.site.domain}。操作将校验并重载所选服务器上的 Nginx。</Typography>
           )}
           {pending && "config" in pending && (
-            <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>{pending.config.path || "按服务器保存定期同步设置"}{pending.config.action === "save" && " · 校验并重载所选服务器的 Nginx"}</Typography>
+            <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>{pending.config.action === "sync" ? "通过 nginx -T 读取文件与站点清单" : pending.config.path || "按服务器保存定期同步设置"}{pending.config.action === "save" && " · 校验并重载所选服务器的 Nginx"}</Typography>
           )}
         </Stack>
       </DialogContent>

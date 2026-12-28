@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, Chip, LinearProgress, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useRPC2Call } from "@/contexts/RPC2Context";
 import { materialSymbol } from "@/theme/MaterialSymbol";
 import { sourceDiff, type NginxConfigFile, type NginxConfigOperation, type NginxConfigResult, type NginxSync } from "./types";
@@ -38,8 +38,6 @@ export default function NginxSyncManager({ hostID, busy, canSync, canApply, onCo
   const [state, setState] = useState<NginxSync>();
   const [minutes, setMinutes] = useState<string>();
   const [editor, setEditor] = useState<Editor>();
-  const [reading, setReading] = useState(false);
-  const [error, setError] = useState("");
   const [listError, setListError] = useState("");
 
   useEffect(() => {
@@ -56,25 +54,18 @@ export default function NginxSyncManager({ hostID, busy, canSync, canApply, onCo
         if (mounted) setListError(e instanceof Error ? e.message : String(e));
       }
     };
-    if (!busy && !reading) void read();
+    if (busy) return;
+    void read();
     const timer = window.setInterval(() => {
-      if (!busy && !reading && document.visibilityState === "visible") void read();
+      if (document.visibilityState === "visible") void read();
     }, 15_000);
     return () => { mounted = false; window.clearInterval(timer); };
-  }, [callViaHTTP, hostID, busy, reading]);
+  }, [callViaHTTP, hostID, busy]);
 
-  async function sync() {
-    setReading(true);
-    setError("");
-    try {
-      const result = await callViaHTTP<unknown, NginxConfigResult>("admin:services.nginx_config", { profile_id: hostID, action: "sync" }, { timeout: 100_000 });
+  function sync() {
+    onConfig({ profile_id: hostID, action: "sync" }, result => {
       if (result.sync) setState(result.sync);
-      if (result.error) setError(result.error);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setReading(false);
-    }
+    });
   }
 
   function openSource(file: NginxConfigFile) {
@@ -83,7 +74,7 @@ export default function NginxSyncManager({ hostID, busy, canSync, canApply, onCo
     });
   }
 
-  const locked = busy || reading || !canSync;
+  const locked = busy || !canSync;
   const interval = minutes ?? String(state?.minutes ?? 0);
   const validInterval = /^\d+$/.test(interval) && Number(interval) <= 1440;
   const files = state?.files ?? [];
@@ -110,17 +101,15 @@ export default function NginxSyncManager({ hostID, busy, canSync, canApply, onCo
             <DescriptionIcon sx={{ fontSize: 20, color: "primary.main" }} />
             <Typography variant="h6" sx={{ fontWeight: 700 }}>同步现有配置</Typography>
           </Stack>
-          <Button variant="outlined" size="small" startIcon={<RefreshIcon />} disabled={locked} onClick={() => void sync()}>立即同步</Button>
+          <Button variant="outlined" size="small" startIcon={<RefreshIcon />} disabled={locked} onClick={sync}>立即同步</Button>
         </Stack>
         <Typography variant="body2" color="text.secondary">通过 <span className="enb-mono">nginx -T</span> 读取所选服务器磁盘上的配置，更新文件与站点清单。编辑后点击「校验并应用」生效。</Typography>
-        {reading && <LinearProgress sx={{ borderRadius: "9999px" }} />}
-        {error && <Alert severity="error">{error}</Alert>}
         {listError && <Alert severity="warning">无法读取最新同步状态：{listError}</Alert>}
-        {state?.error && state.error !== error && <Alert severity="warning">保留上次成功结果：{state.error}</Alert>}
+        {state?.error && <Alert severity="warning">保留上次成功结果：{state.error}</Alert>}
         {state?.synced_at && <Typography variant="caption" color="text.secondary">最近成功同步：<span className="enb-mono">{new Date(state.synced_at).toLocaleString()}</span> · <span className="enb-mono">{files.length}</span> 个文件</Typography>}
         <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-          <TextField label="定期同步（分钟）" size="small" sx={monoInputSx} value={interval} disabled={busy || reading} onChange={e => setMinutes(e.target.value)} />
-          <Button variant="outlined" size="small" startIcon={<SaveIcon />} disabled={busy || reading || !validInterval || Number(interval) === (state?.minutes ?? 0) || (Number(interval) > 0 && !state?.synced_at)} onClick={() => onConfig({ action: "schedule", profile_id: hostID, minutes: Number(interval) }, result => {
+          <TextField label="定期同步（分钟）" size="small" sx={monoInputSx} value={interval} disabled={busy} onChange={e => setMinutes(e.target.value)} />
+          <Button variant="outlined" size="small" startIcon={<SaveIcon />} disabled={busy || !validInterval || Number(interval) === (state?.minutes ?? 0) || (Number(interval) > 0 && !state?.synced_at)} onClick={() => onConfig({ action: "schedule", profile_id: hostID, minutes: Number(interval) }, result => {
             if (result.sync) setState(result.sync);
             if (!result.error) setMinutes(undefined);
           })}>保存间隔</Button>

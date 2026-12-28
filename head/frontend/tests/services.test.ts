@@ -5,6 +5,35 @@ import { sourceDiff } from "../src/pages/admin/services/types.ts";
 import { serviceMessages } from "../src/pages/admin/services/messages.ts";
 import { isRemoteManagementPath } from "../src/utils/allowRemoteManagement.ts";
 import { imageParts, bytes, portBindings } from "../src/pages/admin/services/containerUtils.ts";
+import { withNginxGrant } from "../src/pages/admin/services/nginxGrant.ts";
+
+test("a pending Nginx request owns its grant until the server rotates it, even on business errors", async () => {
+  const grant = { current: "first" };
+  const response = Promise.withResolvers<{ error: string; next_grant: string }>();
+  const list = withNginxGrant(grant, "page", auth => {
+    assert.deepEqual(auth, { grant: "first", page_id: "page", confirmed: true });
+    return response.promise;
+  });
+  await assert.rejects(withNginxGrant(grant, "page", () => assert.fail("reused pending grant")), /重新验证/);
+  response.resolve({ error: "host busy", next_grant: "second" });
+  assert.equal((await list).error, "host busy");
+  await withNginxGrant(grant, "page", async auth => {
+    assert.equal(auth.grant, "second");
+    return { next_grant: "third" };
+  });
+  assert.equal(grant.current, "third");
+});
+
+test("a lost Nginx response requires reauthentication and a late rotation cannot replace it", async () => {
+  const grant = { current: "first" };
+  await assert.rejects(withNginxGrant(grant, "page", async () => { throw Error("timeout"); }), /timeout/);
+  await assert.rejects(withNginxGrant(grant, "page", () => assert.fail("replayed after timeout")), /重新验证/);
+  grant.current = "second";
+  const late = withNginxGrant(grant, "page", async () => ({ next_grant: "old rotation" }));
+  grant.current = "new login";
+  await late;
+  assert.equal(grant.current, "new login");
+});
 
 test("service menu is between nodes and remote management and guarded", () => {
   const config = JSON.parse(readFileSync("src/config/menuConfig.json", "utf8"));
