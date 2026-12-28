@@ -3,6 +3,17 @@
   "component": "head",
   "releases": [
     {
+      "version": "0.4.15",
+      "hash": "9108b886692e6b356296315013bbe92d0ea6d93a",
+      "image": "docker.io/nodokaqwq/enb@sha256:51e73b1bc9ea4ff22c7acb19dae325691ca3e05d93e2a2f2640a113e3f01a860",
+      "platform": "linux/amd64",
+      "channel": "stable",
+      "rollback": "restore-data-v1",
+      "from_versions": ["0.4.14"],
+      "published_at": "2026-12-28T14:36:42Z",
+      "notes": "# ENB Head 0.4.15\n\n「服务管理 → 本机 Nginx」验证一次后，同一登录会话内 30 分钟免重复输入密码、动态口令或使用通行密钥。\n\n- 校验、重载、配置同步、编辑和反向代理操作共用这段验证时间。切换服务器或刷新页面后，仍可使用剩余时间。\n- 每次执行前仍需确认目标和操作。30 分钟从验证成功时算起，操作不会延长有效期。退出登录或账号安全设置变更后需重新验证。\n- Nginx 的验证独立于终端、容器和 Node 管理。\n\n从 Head `0.4.14` 升级后刷新管理页面即可。Node `0.4.6` 无需升级。\n"
+    },
+    {
       "version": "0.4.14",
       "hash": "58ddef5c6e8f2c100d3c4581a4eb0c64ec5c2524",
       "image": "docker.io/nodokaqwq/enb@sha256:66c87a2d1ee7d65f3bd8051c31ef3bc417fe2c5f9082e9909fc67b78d4dfde8e",
